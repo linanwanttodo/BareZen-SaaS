@@ -49,6 +49,16 @@
             </dependency>
             <dependency>
                 <groupId>com.barezen.saas</groupId>
+                <artifactId>barezen-common-web</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.barezen.saas</groupId>
+                <artifactId>barezen-common-test</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.barezen.saas</groupId>
                 <artifactId>barezen-api-contracts</artifactId>
                 <version>${project.version}</version>
             </dependency>

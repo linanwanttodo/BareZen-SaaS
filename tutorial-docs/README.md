@@ -39,7 +39,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 00 | [00-baseline.md](00-baseline.md) | 在 IDEA 新建 Java 21 项目并初始化 Git 仓库 | 已提交 |
 | 01 | [01-maven-foundation.md](01-maven-foundation.md) | Maven 聚合与版本基线 | 已提交 |
 | 02 | [02-contracts.md](02-contracts.md) | API 与事件契约 | 已提交 |
-| 03 | 03-web-and-test.md | 统一 Web 基础设施 | 待创建 |
+| 03 | [03-web-and-test.md](03-web-and-test.md) | 统一 Web 基础设施 | 已提交 |
 | 04 | 04-security-observability.md | 安全与可观测性基础 | 待创建 |
 | 05 | 05-messaging.md | 消息基础与拓扑验证 | 待创建 |
 | 06 | 06-infrastructure.md | 本地基础设施与数据库初始化 | 待创建 |
