@@ -1,0 +1,64 @@
+# BareZen-SaaS
+
+BareZen-SaaS 是一个面向 SaaS 开发者的订阅、计费、支付、账单、用量与权益管理平台。
+它把第三方 SaaS 产品需要的订阅基础设施集中起来：产品与套餐、价格、客户、结账会话、订阅生命周期、
+支付、账单、用量计费、权益与配额、Webhook 事件和通知。
+
+设计理念是「极简、模块化、可组合」：每个业务领域由独立服务负责，服务之间只通过 HTTP 契约和事件契约协作，
+每个服务拥有自己的数据库，不跨服务直接访问数据。
+
+## 当前状态
+
+项目处于**基础骨架阶段**：Maven 工程、网关、10 个服务骨架、四个前端应用、本地基础设施与可观测性基线。
+业务功能（注册登录、产品套餐、订阅、支付、账单、用量、权益、Webhook 投递等）尚未实现，
+不会以假数据、假接口或空页面冒充已完成。
+
+## 技术栈
+
+| 层 | 技术 |
+|---|---|
+| 语言 | Java 21、TypeScript、SQL |
+| 构建 | Maven（Wrapper 固定 3.9.12）、pnpm |
+| 框架 | Spring Boot 4.0.x、Spring Cloud 2025.1.x、Spring Cloud Alibaba 2025.1.x |
+| 服务治理 | Nacos 3.1.x（注册与配置） |
+| 网关 | Spring Cloud Gateway |
+| 数据 | PostgreSQL 16、Flyway |
+| 消息 | RabbitMQ 4.x |
+| 缓存 | Redis 7（按需接入） |
+| 可观测性 | Micrometer、Prometheus、Grafana、OpenTelemetry |
+| 前端 | Vue 3、Vite、TypeScript、Element Plus、Tailwind CSS、VitePress、Scalar |
+
+具体版本与兼容性依据见 [docs/TECH_STACK.md](docs/TECH_STACK.md)。
+
+## 架构概览
+
+```text
+四个前端应用 -> barezen-gateway -> 10 个独立业务服务 -> 各自的 PostgreSQL 逻辑库
+                        |                    |
+                   Nacos 服务发现         RabbitMQ 事件
+```
+
+业务服务：identity、tenant、catalog、subscription、payment、billing、usage、entitlement、
+webhook、notification。
+
+## 仓库结构
+
+```text
+backend/          Maven 聚合、BOM、Parent、公共模块、契约、网关、业务服务
+frontend/         pnpm Workspace、四个前端应用与共享包
+infrastructure/   Docker Compose、数据库初始化、Nacos、RabbitMQ、Prometheus、Grafana、OTel
+docs/             架构、数据库、API、事件、安全、部署等正式文档
+tutorial-docs/    从 0 到 1 的构建记录，跟随每次提交
+scripts/          本地启动、停止、构建脚本
+```
+
+## 从 0 复现
+
+[tutorial-docs/](tutorial-docs/README.md) 按时间顺序记录仓库的每一次操作与提交：
+做了什么、创建了哪些文件、执行了什么命令、预期输出、如何验证、对应哪个提交。
+按编号顺序阅读即可从空目录复现整个项目。
+
+## 文档
+
+- [技术栈与兼容性基线](docs/TECH_STACK.md)
+- [构建记录](tutorial-docs/README.md)
