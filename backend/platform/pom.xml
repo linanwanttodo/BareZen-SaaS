@@ -20,6 +20,8 @@
     <modules>
         <module>barezen-common-core</module>
         <module>barezen-common-web</module>
+        <module>barezen-common-security</module>
+        <module>barezen-common-observability</module>
         <module>barezen-common-test</module>
     </modules>
 </project>

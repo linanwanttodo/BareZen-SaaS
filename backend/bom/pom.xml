@@ -54,6 +54,16 @@
             </dependency>
             <dependency>
                 <groupId>com.barezen.saas</groupId>
+                <artifactId>barezen-common-security</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.barezen.saas</groupId>
+                <artifactId>barezen-common-observability</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.barezen.saas</groupId>
                 <artifactId>barezen-common-test</artifactId>
                 <version>${project.version}</version>
             </dependency>

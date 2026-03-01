@@ -40,7 +40,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 01 | [01-maven-foundation.md](01-maven-foundation.md) | Maven 聚合与版本基线 | 已提交 |
 | 02 | [02-contracts.md](02-contracts.md) | API 与事件契约 | 已提交 |
 | 03 | [03-web-and-test.md](03-web-and-test.md) | 统一 Web 基础设施 | 已提交 |
-| 04 | 04-security-observability.md | 安全与可观测性基础 | 待创建 |
+| 04 | [04-security-observability.md](04-security-observability.md) | 安全与可观测性基础 | 已提交 |
 | 05 | 05-messaging.md | 消息基础与拓扑验证 | 待创建 |
 | 06 | 06-infrastructure.md | 本地基础设施与数据库初始化 | 待创建 |
 | 07 | 07-gateway.md | 网关骨架与安全边界 | 待创建 |

@@ -8,7 +8,7 @@
 | 01 | 01-maven-foundation.md | build: 建立 Maven 聚合与版本基线 | 已提交 |
 | 02 | 02-contracts.md | feat: 添加 API 与事件契约 | 已提交 |
 | 03 | 03-web-and-test.md | feat: 添加统一 Web 基础设施 | 已提交 |
-| 04 | 04-security-observability.md | feat: 添加安全与可观测性基础 | 未开始 |
+| 04 | 04-security-observability.md | feat: 添加安全与可观测性基础 | 已提交 |
 | 05 | 05-messaging.md | feat: 添加消息基础与拓扑验证 | 未开始 |
 | 06 | 06-infrastructure.md | build: 添加本地基础设施与数据库初始化 | 未开始 |
 | 07 | 07-gateway.md | feat: 添加网关骨架与安全边界 | 未开始 |

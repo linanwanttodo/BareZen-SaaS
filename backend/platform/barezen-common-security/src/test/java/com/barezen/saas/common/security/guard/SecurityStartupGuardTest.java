@@ -1,0 +1,61 @@
+package com.barezen.saas.common.security.guard;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.env.MockEnvironment;
+
+class SecurityStartupGuardTest {
+
+    private BareZenSecurityProperties fullProperties() {
+        BareZenSecurityProperties properties = new BareZenSecurityProperties();
+        properties.setJwtPublicKey("public-key");
+        properties.setJwtIssuer("https://issuer.example");
+        properties.setJwtAudience("barezen");
+        properties.setApiKeyConfig("config-ref");
+        properties.setCorsAllowedOrigins(List.of("https://app.example"));
+        return properties;
+    }
+
+    @Test
+    void devAllowsDisabledAuthentication() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("dev");
+        BareZenSecurityProperties properties = new BareZenSecurityProperties();
+
+        assertDoesNotThrow(() -> new SecurityStartupGuard(properties, environment).check());
+    }
+
+    @Test
+    void prodWithoutSecurityConfigFails() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod");
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> new SecurityStartupGuard(new BareZenSecurityProperties(), environment).check());
+        assertTrue(exception.getMessage().contains("jwt-public-key"));
+        assertTrue(exception.getMessage().contains("cors.allowed-origins"));
+    }
+
+    @Test
+    void prodWithFullSecurityConfigPasses() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod");
+
+        assertDoesNotThrow(() -> new SecurityStartupGuard(fullProperties(), environment).check());
+    }
+
+    @Test
+    void prodWithoutCorsFails() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod");
+        BareZenSecurityProperties properties = fullProperties();
+        properties.setCorsAllowedOrigins(List.of());
+
+        assertThrows(IllegalStateException.class,
+                () -> new SecurityStartupGuard(properties, environment).check());
+    }
+}
