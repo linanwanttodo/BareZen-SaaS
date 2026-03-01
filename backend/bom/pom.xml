@@ -40,6 +40,23 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+
+            <!-- 内部模块统一版本 -->
+            <dependency>
+                <groupId>com.barezen.saas</groupId>
+                <artifactId>barezen-common-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.barezen.saas</groupId>
+                <artifactId>barezen-api-contracts</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.barezen.saas</groupId>
+                <artifactId>barezen-event-contracts</artifactId>
+                <version>${project.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 </project>
