@@ -1,0 +1,63 @@
+# Prometheus 抓取配置
+# 管理端口只在容器网络内可达，抓取目标使用 Compose 服务名
+global:
+  scrape_interval: 15s
+  scrape_timeout: 5s
+  external_labels:
+    environment: dev
+
+scrape_configs:
+  - job_name: barezen-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["gateway:19090"]
+
+  - job_name: barezen-identity-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["identity-service:19090"]
+
+  - job_name: barezen-tenant-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["tenant-service:19090"]
+
+  - job_name: barezen-catalog-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["catalog-service:19090"]
+
+  - job_name: barezen-subscription-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["subscription-service:19090"]
+
+  - job_name: barezen-payment-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["payment-service:19090"]
+
+  - job_name: barezen-billing-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["billing-service:19090"]
+
+  - job_name: barezen-usage-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["usage-service:19090"]
+
+  - job_name: barezen-entitlement-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["entitlement-service:19090"]
+
+  - job_name: barezen-webhook-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["webhook-service:19090"]
+
+  - job_name: barezen-notification-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["notification-service:19090"]

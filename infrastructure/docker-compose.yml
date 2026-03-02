@@ -1,0 +1,182 @@
+name: barezen-saas
+
+# 本地基础设施定义。基础设施使用 infra profile，后端服务使用 backend profile，
+# 前端使用 frontend profile。Compose 项目名固定为 barezen-saas，
+# 避免与用户已有容器冲突。
+
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    container_name: barezen-postgres
+    profiles: ["infra"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: PASSlocal-dev-2026
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      - barezen-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - barezen
+
+  redis:
+    image: redis:7.4.1-alpine
+    container_name: barezen-redis
+    profiles: ["infra"]
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - barezen-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - barezen
+
+  rabbitmq:
+    image: rabbitmq:4.0.5-management-alpine
+    container_name: barezen-rabbitmq
+    profiles: ["infra"]
+    environment:
+      RABBITMQ_DEFAULT_USER: barezen
+      RABBITMQ_DEFAULT_PASS: PASSlocal-dev-2026
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - barezen-rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    networks:
+      - barezen
+
+  nacos:
+    image: nacos/nacos-server:v3.1.1
+    container_name: barezen-nacos
+    profiles: ["infra"]
+    environment:
+      MODE: standalone
+      # Nacos 3.1.1 即使关闭认证也必须提供这三个变量，否则容器启动失败
+      NACOS_AUTH_ENABLE: "false"
+      NACOS_AUTH_TOKEN: "TOKENlocal-dev-2026-only"
+      NACOS_AUTH_IDENTITY_KEY: "barezenLocalKey"
+      NACOS_AUTH_IDENTITY_VALUE: "barezenLocalValue"
+      JVM_XMS: "256m"
+      JVM_XMX: "512m"
+      JVM_XMN: "128m"
+    ports:
+      - "127.0.0.1:8848:8848"
+    volumes:
+      - ./nacos/nacos.properties:/home/nacos/conf/application.properties:ro
+      - barezen-nacos-data:/home/nacos/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8848/nacos/v1/ns/operator/metrics | grep -q UP"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+    networks:
+      - barezen
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: barezen-prometheus
+    profiles: ["infra"]
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=7d"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - barezen-prometheus-data:/prometheus
+    networks:
+      - barezen
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: barezen-grafana
+    profiles: ["infra"]
+    environment:
+      GF_SECURITY_ADMIN_USER: barezen
+      GF_SECURITY_ADMIN_PASSWORD: PASSlocal-dev-2026
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - barezen-grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - barezen
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.115.1
+    container_name: barezen-otel-collector
+    profiles: ["infra"]
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./otel/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    networks:
+      - barezen
+
+  gateway:
+    build:
+      context: ../backend/gateway/barezen-gateway
+      dockerfile: Dockerfile
+    image: barezen/gateway:1.0.0-SNAPSHOT
+    container_name: barezen-gateway
+    profiles: ["backend"]
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SERVER_PORT: "8080"
+      MANAGEMENT_PORT: "19090"
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CONFIG_IMPORT: "optional:nacos:barezen-gateway.yaml?group=DEFAULT_GROUP"
+      BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS: "http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:5175,http://127.0.0.1:5176"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:19090/actuator/health/liveness | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - barezen
+
+volumes:
+  barezen-postgres-data:
+  barezen-redis-data:
+  barezen-rabbitmq-data:
+  barezen-nacos-data:
+  barezen-prometheus-data:
+  barezen-grafana-data:
+
+networks:
+  barezen:
+    driver: bridge
