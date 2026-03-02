@@ -21,5 +21,6 @@
         <module>parent</module>
         <module>platform</module>
         <module>contracts</module>
+        <module>gateway</module>
     </modules>
 </project>

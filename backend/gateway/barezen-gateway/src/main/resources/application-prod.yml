@@ -1,0 +1,22 @@
+# 生产环境：缺少安全配置时启动失败（由 SecurityStartupGuard 校验）
+barezen:
+  security:
+    authentication-enabled: true
+    cors:
+      allowed-origins: ${BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS:}
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # 生产环境同 dev：只允许显式路由
+          routes:
+            - id: platform-system-services
+              uri: forward:/platform-api/v1/system/services
+              predicates:
+                - Path=/platform-api/v1/system/services
+            - id: platform-system-environment
+              uri: forward:/platform-api/v1/system/environment
+              predicates:
+                - Path=/platform-api/v1/system/environment

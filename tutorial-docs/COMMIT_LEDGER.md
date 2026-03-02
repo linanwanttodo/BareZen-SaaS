@@ -11,7 +11,7 @@
 | 04 | 04-security-observability.md | feat: 添加安全与可观测性基础 | 已提交 |
 | 05 | 05-messaging.md | feat: 添加消息基础与拓扑验证 | 已提交 |
 | 06 | 06-infrastructure.md | build: 添加本地基础设施与数据库初始化 | 已提交 |
-| 07 | 07-gateway.md | feat: 添加网关骨架与安全边界 | 未开始 |
+| 07 | 07-gateway.md | feat: 添加网关骨架与安全边界 | 已提交 |
 | 08 | 08-identity-service-skeleton.md | feat: 添加身份服务骨架 | 未开始 |
 | 09 | 09-tenant-service-skeleton.md | feat: 添加租户服务骨架 | 未开始 |
 | 10 | 10-catalog-service-skeleton.md | feat: 添加目录服务骨架 | 未开始 |

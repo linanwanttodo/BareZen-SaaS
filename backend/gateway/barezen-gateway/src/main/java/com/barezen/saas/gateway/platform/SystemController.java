@@ -1,0 +1,118 @@
+package com.barezen.saas.gateway.platform;
+
+import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.contracts.api.platform.PlatformEnvironmentResponse;
+import com.barezen.saas.contracts.api.platform.PlatformServiceStatus;
+import com.barezen.saas.contracts.api.platform.ServiceStatusItem;
+import com.barezen.saas.contracts.api.platform.ServiceStatusResponse;
+import com.barezen.saas.gateway.status.ServiceStatusProbe;
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Mono;
+
+/**
+ * 平台状态与环境信息。
+ *
+ * <p>服务状态聚合只在 dev 或携带管理员凭据时可用；认证未实现的阶段，
+ * 非 dev 默认拒绝，不降级开放。响应只包含服务名、三态状态和检查时间。</p>
+ */
+@RestController
+@RequestMapping("/platform-api/v1/system")
+public class SystemController {
+
+    private final ServiceStatusProbe statusProbe;
+    private final Environment environment;
+    private final String apiBase;
+    private final String docsUrl;
+    private final boolean authenticationEnabled;
+
+    public SystemController(ServiceStatusProbe statusProbe,
+                            Environment environment,
+                            @Value("${barezen.platform.api-base:http://127.0.0.1:8080}") String apiBase,
+                            @Value("${barezen.platform.docs-url:http://127.0.0.1:5176}") String docsUrl,
+                            @Value("${barezen.security.authentication-enabled:false}") boolean authenticationEnabled) {
+        this.statusProbe = statusProbe;
+        this.environment = environment;
+        this.apiBase = apiBase;
+        this.docsUrl = docsUrl;
+        this.authenticationEnabled = authenticationEnabled;
+    }
+
+    /**
+     * 服务状态聚合。
+     */
+    @GetMapping("/services")
+    public Mono<ResponseEntity<ApiResponse<ServiceStatusResponse>>> services(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return allowedToViewServices(authorization)
+                .flatMap(allowed -> {
+                    if (!allowed) {
+                        // 认证未实现时非 dev 默认拒绝，不降级开放
+                        return Mono.just(ResponseEntity.status(403)
+                                .<ApiResponse<ServiceStatusResponse>>body(failure("COMMON_FORBIDDEN",
+                                        "未实现管理员认证时默认拒绝")));
+                    }
+                    return statusProbe.probeAll()
+                            .map(results -> ResponseEntity.ok(ApiResponse.ok(toResponse(results))));
+                });
+    }
+
+    private static ApiResponse<ServiceStatusResponse> failure(String code, String message) {
+        com.barezen.saas.common.web.api.ApiError error =
+                new com.barezen.saas.common.web.api.ApiError(code, message, null, Instant.now(), java.util.Map.of());
+        return new ApiResponse<>(null, error);
+    }
+
+    /**
+     * 平台环境与入口地址。
+     */
+    @GetMapping("/environment")
+    public Mono<ResponseEntity<ApiResponse<PlatformEnvironmentResponse>>> environment() {
+        String profile = activeProfile();
+        return Mono.just(ResponseEntity.ok(ApiResponse.ok(
+                new PlatformEnvironmentResponse(profile, apiBase, docsUrl))));
+    }
+
+    /**
+     * dev 环境开放；非 dev 需要管理员凭据，认证未实现时默认拒绝。
+     */
+    private Mono<Boolean> allowedToViewServices(String authorization) {
+        if (isDevProfile()) {
+            return Mono.just(true);
+        }
+        if (!authenticationEnabled) {
+            return Mono.just(false);
+        }
+        // 认证实现前的占位判定：非 dev 且未配置认证一律拒绝
+        return Mono.just(false);
+    }
+
+    private boolean isDevProfile() {
+        for (String profile : environment.getActiveProfiles()) {
+            if (profile.toLowerCase(Locale.ROOT).equals("dev")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String activeProfile() {
+        String[] profiles = environment.getActiveProfiles();
+        return profiles.length > 0 ? profiles[0] : "default";
+    }
+
+    private static ServiceStatusResponse toResponse(List<ServiceStatusProbe.ServiceStatusResult> results) {
+        List<ServiceStatusItem> items = results.stream()
+                .map(result -> new ServiceStatusItem(result.name(), result.status(), result.checkedAt()))
+                .toList();
+        return new ServiceStatusResponse(items, Instant.now());
+    }
+}
