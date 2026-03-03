@@ -45,7 +45,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 06 | [06-infrastructure.md](06-infrastructure.md) | 本地基础设施与数据库初始化 | 已提交 |
 | 07 | [07-gateway.md](07-gateway.md) | 网关骨架与安全边界 | 已提交 |
 | 08 | [08-identity-service-skeleton.md](08-identity-service-skeleton.md) | 身份服务骨架 | 已提交 |
-| 09 | 09-tenant-service-skeleton.md | 租户服务骨架 | 待创建 |
+| 09 | [09-tenant-service-skeleton.md](09-tenant-service-skeleton.md) | 租户服务骨架 | 已提交 |
 | 10 | 10-catalog-service-skeleton.md | 目录服务骨架 | 待创建 |
 | 11 | 11-subscription-service-skeleton.md | 订阅服务骨架 | 待创建 |
 | 12 | 12-payment-service-skeleton.md | 支付服务骨架 | 待创建 |

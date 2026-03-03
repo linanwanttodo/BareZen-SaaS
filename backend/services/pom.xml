@@ -19,5 +19,6 @@
 
     <modules>
         <module>barezen-identity-service</module>
+        <module>barezen-tenant-service</module>
     </modules>
 </project>

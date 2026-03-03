@@ -13,7 +13,7 @@
 | 06 | 06-infrastructure.md | build: 添加本地基础设施与数据库初始化 | 已提交 |
 | 07 | 07-gateway.md | feat: 添加网关骨架与安全边界 | 已提交 |
 | 08 | 08-identity-service-skeleton.md | feat: 添加身份服务骨架 | 已提交 |
-| 09 | 09-tenant-service-skeleton.md | feat: 添加租户服务骨架 | 未开始 |
+| 09 | 09-tenant-service-skeleton.md | feat: 添加租户服务骨架 | 已提交 |
 | 10 | 10-catalog-service-skeleton.md | feat: 添加目录服务骨架 | 未开始 |
 | 11 | 11-subscription-service-skeleton.md | feat: 添加订阅服务骨架 | 未开始 |
 | 12 | 12-payment-service-skeleton.md | feat: 添加支付服务骨架 | 未开始 |
