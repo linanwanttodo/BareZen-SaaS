@@ -15,7 +15,7 @@
 | 08 | 08-identity-service-skeleton.md | feat: 添加身份服务骨架 | 已提交 |
 | 09 | 09-tenant-service-skeleton.md | feat: 添加租户服务骨架 | 已提交 |
 | 10 | 10-catalog-service-skeleton.md | feat: 添加目录服务骨架 | 已提交 |
-| 11 | 11-subscription-service-skeleton.md | feat: 添加订阅服务骨架 | 未开始 |
+| 11 | 11-subscription-service-skeleton.md | feat: 添加订阅服务骨架 | 已提交 |
 | 12 | 12-payment-service-skeleton.md | feat: 添加支付服务骨架 | 未开始 |
 | 13 | 13-billing-service-skeleton.md | feat: 添加账单服务骨架 | 未开始 |
 | 14 | 14-usage-service-skeleton.md | feat: 添加用量服务骨架 | 未开始 |
