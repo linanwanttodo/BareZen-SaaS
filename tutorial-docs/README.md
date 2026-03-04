@@ -49,7 +49,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 10 | [10-catalog-service-skeleton.md](10-catalog-service-skeleton.md) | 目录服务骨架 | 已提交 |
 | 11 | [11-subscription-service-skeleton.md](11-subscription-service-skeleton.md) | 订阅服务骨架 | 已提交 |
 | 12 | [12-payment-service-skeleton.md](12-payment-service-skeleton.md) | 支付服务骨架 | 已提交 |
-| 13 | 13-billing-service-skeleton.md | 账单服务骨架 | 待创建 |
+| 13 | [13-billing-service-skeleton.md](13-billing-service-skeleton.md) | 账单服务骨架 | 已提交 |
 | 14 | 14-usage-service-skeleton.md | 用量服务骨架 | 待创建 |
 | 15 | 15-entitlement-service-skeleton.md | 权益服务骨架 | 待创建 |
 | 16 | 16-webhook-service-skeleton.md | Webhook 服务骨架 | 待创建 |

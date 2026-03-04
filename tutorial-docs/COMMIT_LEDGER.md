@@ -17,7 +17,7 @@
 | 10 | 10-catalog-service-skeleton.md | feat: 添加目录服务骨架 | 已提交 |
 | 11 | 11-subscription-service-skeleton.md | feat: 添加订阅服务骨架 | 已提交 |
 | 12 | 12-payment-service-skeleton.md | feat: 添加支付服务骨架 | 已提交 |
-| 13 | 13-billing-service-skeleton.md | feat: 添加账单服务骨架 | 未开始 |
+| 13 | 13-billing-service-skeleton.md | feat: 添加账单服务骨架 | 已提交 |
 | 14 | 14-usage-service-skeleton.md | feat: 添加用量服务骨架 | 未开始 |
 | 15 | 15-entitlement-service-skeleton.md | feat: 添加权益服务骨架 | 未开始 |
 | 16 | 16-webhook-service-skeleton.md | feat: 添加 Webhook 服务骨架 | 未开始 |

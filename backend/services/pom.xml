@@ -23,5 +23,6 @@
         <module>barezen-catalog-service</module>
         <module>barezen-subscription-service</module>
         <module>barezen-payment-service</module>
+        <module>barezen-billing-service</module>
     </modules>
 </project>
