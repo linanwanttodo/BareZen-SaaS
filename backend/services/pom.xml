@@ -26,5 +26,6 @@
         <module>barezen-billing-service</module>
         <module>barezen-usage-service</module>
         <module>barezen-entitlement-service</module>
+        <module>barezen-webhook-service</module>
     </modules>
 </project>
