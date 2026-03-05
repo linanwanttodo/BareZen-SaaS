@@ -1,0 +1,77 @@
+package com.barezen.saas.usage;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalManagementPort;
+import org.springframework.boot.test.web.server.LocalServerPort;
+
+/**
+ * 服务骨架测试。
+ *
+ * <p>使用内存数据库验证上下文、服务信息接口与 liveness，
+ * 不依赖外部 PostgreSQL 或 Nacos。</p>
+ */
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "spring.profiles.active=dev",
+                "spring.cloud.nacos.discovery.enabled=false",
+                "spring.cloud.nacos.config.enabled=false",
+                "spring.config.import=",
+                "spring.flyway.enabled=false",
+                "spring.datasource.url=jdbc:h2:mem:usage;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+                "spring.datasource.driver-class-name=org.h2.Driver",
+                "spring.datasource.username=sa",
+                "spring.datasource.password=",
+                "management.server.port=0",
+                "barezen.security.trust-incoming-trace-parent=false"
+        })
+class UsageServiceApplicationTest {
+
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
+
+    @LocalServerPort
+    private int serverPort;
+
+    @LocalManagementPort
+    private int managementPort;
+
+    private String get(int port, String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + port + path))
+                .timeout(Duration.ofSeconds(10))
+                .GET()
+                .build();
+        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        assertTrue(response.statusCode() >= 200 && response.statusCode() < 300,
+                "请求失败: " + response.statusCode() + " " + response.body());
+        return response.body();
+    }
+
+    @Test
+    void serviceInfoExposesOnlySafeFields() throws Exception {
+        String body = get(serverPort, "/internal-api/v1/service-info");
+
+        assertTrue(body.contains("barezen-usage-service"));
+        assertFalse(body.contains("jdbc:"));
+        assertFalse(body.contains("username"));
+        assertFalse(body.contains("password"));
+    }
+
+    @Test
+    void livenessIsUpWithoutExternalDependencies() throws Exception {
+        String body = get(managementPort, "/actuator/health/liveness");
+
+        assertTrue(body.contains("UP"));
+    }
+}
