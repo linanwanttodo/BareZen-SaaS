@@ -1,0 +1,8 @@
+# 本地开发：认证关闭，仅限本机使用
+barezen:
+  security:
+    authentication-enabled: false
+
+logging:
+  level:
+    root: INFO

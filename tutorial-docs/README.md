@@ -51,7 +51,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 12 | [12-payment-service-skeleton.md](12-payment-service-skeleton.md) | 支付服务骨架 | 已提交 |
 | 13 | [13-billing-service-skeleton.md](13-billing-service-skeleton.md) | 账单服务骨架 | 已提交 |
 | 14 | [14-usage-service-skeleton.md](14-usage-service-skeleton.md) | 用量服务骨架 | 已提交 |
-| 15 | 15-entitlement-service-skeleton.md | 权益服务骨架 | 待创建 |
+| 15 | [15-entitlement-service-skeleton.md](15-entitlement-service-skeleton.md) | 权益服务骨架 | 已提交 |
 | 16 | 16-webhook-service-skeleton.md | Webhook 服务骨架 | 待创建 |
 | 17 | 17-notification-service-skeleton.md | 通知服务骨架 | 待创建 |
 | 18 | 18-frontend-workspace.md | 前端工作区与共享包 | 待创建 |

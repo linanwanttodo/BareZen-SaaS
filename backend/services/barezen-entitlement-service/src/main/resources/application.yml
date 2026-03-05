@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: barezen-entitlement-service
+  main:
+    web-application-type: servlet
+  config:
+    import: ${SPRING_CONFIG_IMPORT:optional:nacos:barezen-entitlement-service.yaml?group=DEFAULT_GROUP}
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR:127.0.0.1:8848}
+      config:
+        server-addr: ${SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR:127.0.0.1:8848}
+  datasource:
+    url: ${BAREZEN_DB_URL:jdbc:postgresql://127.0.0.1:5432/entitlement_db}
+    username: ${BAREZEN_DB_USERNAME:entitlement_user}
+    password: ${BAREZEN_DB_PASSWORD:barezen_local_dev_2026}
+    hikari:
+      maximum-pool-size: 5
+      connection-timeout: 5000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  server:
+    port: ${MANAGEMENT_PORT:19090}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+
+info:
+  app:
+    name: barezen-entitlement-service
+    version: 1.0.0-SNAPSHOT
+
+barezen:
+  security:
+    authentication-enabled: ${BAREZEN_SECURITY_AUTH_ENABLED:false}
+    trust-incoming-trace-parent: ${BAREZEN_SECURITY_TRUST_INCOMING_TRACE:true}
