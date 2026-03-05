@@ -27,5 +27,6 @@
         <module>barezen-usage-service</module>
         <module>barezen-entitlement-service</module>
         <module>barezen-webhook-service</module>
+        <module>barezen-notification-service</module>
     </modules>
 </project>
