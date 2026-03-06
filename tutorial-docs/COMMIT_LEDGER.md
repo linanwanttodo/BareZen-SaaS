@@ -22,7 +22,7 @@
 | 15 | 15-entitlement-service-skeleton.md | feat: 添加权益服务骨架 | 已提交 |
 | 16 | 16-webhook-service-skeleton.md | feat: 添加 Webhook 服务骨架 | 已提交 |
 | 17 | 17-notification-service-skeleton.md | feat: 添加通知服务骨架 | 已提交 |
-| 18 | 18-frontend-workspace.md | build: 添加前端工作区与共享包 | 未开始 |
+| 18 | 18-frontend-workspace.md | build: 添加前端工作区与共享包 | 已提交 |
 | 19 | 19-admin-console-skeleton.md | feat: 添加管理后台骨架 | 未开始 |
 | 20 | 20-developer-portal-skeleton.md | feat: 添加开发者门户骨架 | 未开始 |
 | 21 | 21-hosted-checkout-skeleton.md | feat: 添加托管结账骨架 | 未开始 |

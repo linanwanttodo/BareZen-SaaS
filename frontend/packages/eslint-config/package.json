@@ -1,0 +1,7 @@
+{
+  "name": "@barezen/eslint-config",
+  "version": "1.0.0-SNAPSHOT",
+  "private": true,
+  "type": "module",
+  "main": "index.js"
+}

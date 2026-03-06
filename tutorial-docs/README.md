@@ -54,7 +54,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 15 | [15-entitlement-service-skeleton.md](15-entitlement-service-skeleton.md) | 权益服务骨架 | 已提交 |
 | 16 | [16-webhook-service-skeleton.md](16-webhook-service-skeleton.md) | Webhook 服务骨架 | 已提交 |
 | 17 | [17-notification-service-skeleton.md](17-notification-service-skeleton.md) | 通知服务骨架 | 已提交 |
-| 18 | 18-frontend-workspace.md | 前端工作区与共享包 | 待创建 |
+| 18 | [18-frontend-workspace.md](18-frontend-workspace.md) | 前端工作区与共享包 | 已提交 |
 | 19 | 19-admin-console-skeleton.md | 管理后台骨架 | 待创建 |
 | 20 | 20-developer-portal-skeleton.md | 开发者门户骨架 | 待创建 |
 | 21 | 21-hosted-checkout-skeleton.md | 托管结账骨架 | 待创建 |
