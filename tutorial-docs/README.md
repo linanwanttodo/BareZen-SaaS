@@ -56,7 +56,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 17 | [17-notification-service-skeleton.md](17-notification-service-skeleton.md) | 通知服务骨架 | 已提交 |
 | 18 | [18-frontend-workspace.md](18-frontend-workspace.md) | 前端工作区与共享包 | 已提交 |
 | 19 | [19-admin-console-skeleton.md](19-admin-console-skeleton.md) | 管理后台骨架 | 已提交 |
-| 20 | 20-developer-portal-skeleton.md | 开发者门户骨架 | 待创建 |
+| 20 | [20-developer-portal-skeleton.md](20-developer-portal-skeleton.md) | 开发者门户骨架 | 已提交 |
 | 21 | 21-hosted-checkout-skeleton.md | 托管结账骨架 | 待创建 |
 | 22 | 22-docs-skeleton.md | 文档站与 OpenAPI | 待创建 |
 | 23 | 23-integration-and-acceptance.md | 全量集成与验收 | 待创建 |

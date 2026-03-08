@@ -1,0 +1,29 @@
+{
+  "name": "@barezen/developer-portal",
+  "version": "1.0.0-SNAPSHOT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5131",
+    "preview": "vite preview --port 5131",
+    "build": "vue-tsc --noEmit && vite build",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@barezen/api-client": "workspace:*",
+    "@barezen/shared-types": "workspace:*",
+    "@barezen/shared-utils": "workspace:*",
+    "@barezen/ui": "workspace:*",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "vitest": "^3.0.5",
+    "vue-tsc": "^2.2.0"
+  }
+}

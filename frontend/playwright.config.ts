@@ -20,11 +20,21 @@ export default defineConfig({
       name: "admin-console",
       use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:5130" },
     },
+    {
+      name: "developer-portal",
+      use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:5131" },
+    },
   ],
   webServer: [
     {
       command: "pnpm --filter @barezen/admin-console preview",
       url: "http://127.0.0.1:5130",
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: "pnpm --filter @barezen/developer-portal preview",
+      url: "http://127.0.0.1:5131",
       reuseExistingServer: false,
       timeout: 60_000,
     },
