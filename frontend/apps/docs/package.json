@@ -1,0 +1,25 @@
+{
+  "name": "@barezen/docs",
+  "version": "1.0.0-SNAPSHOT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev --port 5176 --strictPort",
+    "preview": "vitepress preview --port 5176 --strictPort",
+    "build": "vitepress build && vite build --config vite.reference.config.ts",
+    "build:docs": "vitepress build",
+    "build:reference": "vite build --config vite.reference.config.ts",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@scalar/api-reference": "^1.85.0",
+    "vitepress": "^1.6.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "typescript": "^5.7.2",
+    "vite": "^6.4.6",
+    "vitest": "^3.0.5"
+  }
+}

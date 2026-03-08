@@ -1,0 +1,130 @@
+openapi: 3.1.0
+info:
+  title: BareZen-SaaS Platform API
+  description: 平台状态与环境信息。只描述已实现的端点。
+  version: 1.0.0-SNAPSHOT
+servers:
+  - url: http://127.0.0.1:8080
+    description: 本地开发网关
+paths:
+  /platform-api/v1/system/services:
+    get:
+      operationId: getSystemServices
+      summary: 服务状态聚合
+      description: |
+        返回网关与 10 个业务服务的状态。dev 环境开放；
+        非 dev 环境在管理员认证实现前默认拒绝。
+        响应不包含注册中心实例 IP、端口、实例 ID 或元数据。
+      responses:
+        "200":
+          description: 服务状态聚合
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceStatusApiResponse"
+        "403":
+          description: 未实现管理员认证时默认拒绝
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /platform-api/v1/system/environment:
+    get:
+      operationId: getSystemEnvironment
+      summary: 平台环境与入口地址
+      responses:
+        "200":
+          description: 当前环境信息
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvironmentApiResponse"
+components:
+  schemas:
+    PlatformServiceStatus:
+      type: string
+      enum: [UP, DOWN, UNKNOWN]
+    ServiceStatusItem:
+      type: object
+      required: [name, status, checkedAt]
+      properties:
+        name:
+          type: string
+          pattern: "^barezen-[a-z0-9-]+$"
+        status:
+          $ref: "#/components/schemas/PlatformServiceStatus"
+        checkedAt:
+          type: string
+          format: date-time
+    ServiceStatusResponse:
+      type: object
+      required: [services, checkedAt]
+      properties:
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceStatusItem"
+        checkedAt:
+          type: string
+          format: date-time
+    EnvironmentResponse:
+      type: object
+      required: [environment, apiBase, docsUrl]
+      properties:
+        environment:
+          type: string
+        apiBase:
+          type: string
+          format: uri
+        docsUrl:
+          type: string
+          format: uri
+    ApiError:
+      type: object
+      required: [code, message, timestamp]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        traceId:
+          type: [string, "null"]
+        timestamp:
+          type: string
+          format: date-time
+        details:
+          type: [object, "null"]
+          additionalProperties:
+            type: string
+    ServiceStatusApiResponse:
+      type: object
+      required: [data, error]
+      properties:
+        data:
+          oneOf:
+            - $ref: "#/components/schemas/ServiceStatusResponse"
+            - type: "null"
+        error:
+          oneOf:
+            - $ref: "#/components/schemas/ApiError"
+            - type: "null"
+    EnvironmentApiResponse:
+      type: object
+      required: [data, error]
+      properties:
+        data:
+          oneOf:
+            - $ref: "#/components/schemas/EnvironmentResponse"
+            - type: "null"
+        error:
+          oneOf:
+            - $ref: "#/components/schemas/ApiError"
+            - type: "null"
+    ErrorResponse:
+      type: object
+      required: [data, error]
+      properties:
+        data:
+          type: "null"
+        error:
+          $ref: "#/components/schemas/ApiError"

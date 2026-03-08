@@ -2,6 +2,30 @@ packages:
   - "apps/*"
   - "packages/*"
 
-# 允许 esbuild 执行安装脚本，Vite 依赖它
+# 允许构建脚本：Vite 依赖 esbuild，Scalar 依赖 vue-demi
 allowBuilds:
   esbuild: true
+  vue-demi: true
+
+minimumReleaseAgeExclude:
+  - "@scalar/agent-chat@0.12.60"
+  - "@scalar/api-client@3.29.2"
+  - "@scalar/api-reference@1.85.0"
+  - "@scalar/asyncapi-to-markdown@0.2.16"
+  - "@scalar/asyncapi-upgrader@0.1.25"
+  - "@scalar/blocks@0.11.0"
+  - "@scalar/components@0.36.1"
+  - "@scalar/helpers@0.20.1"
+  - "@scalar/json-magic@0.23.1"
+  - "@scalar/localization@0.2.17"
+  - "@scalar/oas-utils@0.20.29"
+  - "@scalar/openapi-to-markdown@1.7.14"
+  - "@scalar/openapi-upgrader@0.5.3"
+  - "@scalar/schemas@0.21.0"
+  - "@scalar/sidebar@0.13.4"
+  - "@scalar/snippetz@0.10.24"
+  - "@scalar/themes@0.22.0"
+  - "@scalar/types@0.33.0"
+  - "@scalar/use-hooks@0.5.1"
+  - "@scalar/use-toasts@0.10.11"
+  - "@scalar/workspace-store@0.78.0"

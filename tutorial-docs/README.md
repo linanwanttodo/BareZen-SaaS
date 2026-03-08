@@ -58,7 +58,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 19 | [19-admin-console-skeleton.md](19-admin-console-skeleton.md) | 管理后台骨架 | 已提交 |
 | 20 | [20-developer-portal-skeleton.md](20-developer-portal-skeleton.md) | 开发者门户骨架 | 已提交 |
 | 21 | [21-hosted-checkout-skeleton.md](21-hosted-checkout-skeleton.md) | 托管结账骨架 | 已提交 |
-| 22 | 22-docs-skeleton.md | 文档站与 OpenAPI | 待创建 |
+| 22 | [22-docs-skeleton.md](22-docs-skeleton.md) | 文档站与 OpenAPI | 已提交 |
 | 23 | 23-integration-and-acceptance.md | 全量集成与验收 | 待创建 |
 
 ## 4. 提交记录
