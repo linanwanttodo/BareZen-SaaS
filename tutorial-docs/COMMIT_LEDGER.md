@@ -25,6 +25,6 @@
 | 18 | 18-frontend-workspace.md | build: 添加前端工作区与共享包 | 已提交 |
 | 19 | 19-admin-console-skeleton.md | feat: 添加管理后台骨架 | 已提交 |
 | 20 | 20-developer-portal-skeleton.md | feat: 添加开发者门户骨架 | 已提交 |
-| 21 | 21-hosted-checkout-skeleton.md | feat: 添加托管结账骨架 | 未开始 |
+| 21 | 21-hosted-checkout-skeleton.md | feat: 添加托管结账骨架 | 已提交 |
 | 22 | 22-docs-skeleton.md | docs: 添加文档站与 OpenAPI | 未开始 |
 | 23 | 23-integration-and-acceptance.md | chore: 完成全量集成与验收 | 未开始 |

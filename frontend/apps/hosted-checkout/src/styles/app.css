@@ -1,0 +1,25 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--bz-font-sans);
+  font-size: var(--bz-text-base);
+  line-height: 1.6;
+  color: var(--bz-color-text);
+  background: var(--bz-color-bg-subtle);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--bz-color-accent);
+  outline-offset: 2px;
+}

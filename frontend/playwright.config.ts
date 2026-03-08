@@ -24,6 +24,10 @@ export default defineConfig({
       name: "developer-portal",
       use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:5131" },
     },
+    {
+      name: "hosted-checkout",
+      use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:5132" },
+    },
   ],
   webServer: [
     {
@@ -35,6 +39,12 @@ export default defineConfig({
     {
       command: "pnpm --filter @barezen/developer-portal preview",
       url: "http://127.0.0.1:5131",
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: "pnpm --filter @barezen/hosted-checkout preview",
+      url: "http://127.0.0.1:5132",
       reuseExistingServer: false,
       timeout: 60_000,
     },
