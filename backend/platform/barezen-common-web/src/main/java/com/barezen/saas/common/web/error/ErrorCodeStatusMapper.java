@@ -19,6 +19,8 @@ public final class ErrorCodeStatusMapper {
         if (errorCode instanceof CommonErrorCode common) {
             return switch (common) {
                 case INVALID_ARGUMENT -> HttpStatus.BAD_REQUEST;
+                case METHOD_NOT_ALLOWED -> HttpStatus.METHOD_NOT_ALLOWED;
+                case UNSUPPORTED_MEDIA_TYPE -> HttpStatus.UNSUPPORTED_MEDIA_TYPE;
                 case NOT_FOUND -> HttpStatus.NOT_FOUND;
                 case CONFLICT -> HttpStatus.CONFLICT;
                 case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;

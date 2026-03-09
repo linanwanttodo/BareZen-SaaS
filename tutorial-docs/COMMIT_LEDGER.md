@@ -28,3 +28,4 @@
 | 21 | 21-hosted-checkout-skeleton.md | feat: 添加托管结账骨架 | 已提交 |
 | 22 | 22-docs-skeleton.md | docs: 添加文档站与 OpenAPI | 已提交 |
 | 23 | 23-integration-and-acceptance.md | chore: 完成全量集成与验收 | 已提交 |
+| 24 | 24-identity-auth.md | feat: 实现身份注册登录与 JWT | 已提交 |

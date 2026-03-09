@@ -13,6 +13,11 @@ interface ApiErrorShape {
   details: Record<string, string> | null;
 }
 
+interface ApiEnvelope<T> {
+  data: T | null;
+  error: ApiErrorShape | null;
+}
+
 export class PlatformApiError extends Error {
   readonly code: string;
   readonly traceId: string | null;
@@ -26,21 +31,41 @@ export class PlatformApiError extends Error {
 }
 
 /**
- * 请求统一响应结构并解包。
+ * 请求统一响应结构并解包。非 2xx 时优先使用响应体中的统一错误。
  */
-export async function fetchPlatformApi<T>(baseURL: string, path: string): Promise<T> {
-  const response = await fetch(baseURL + path, {
-    headers: { Accept: "application/json" },
-  });
+export async function requestPlatformApi<T>(
+  baseURL: string,
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  if (init.body !== undefined && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const response = await fetch(baseURL + path, { ...init, headers });
+
+  let payload: ApiEnvelope<T> | null = null;
+  try {
+    payload = (await response.json()) as ApiEnvelope<T>;
+  } catch {
+    payload = null;
+  }
+
+  const errorPayload = payload?.error;
+  if (errorPayload && typeof errorPayload === "object" && typeof errorPayload.code === "string") {
+    throw new PlatformApiError(errorPayload);
+  }
   if (!response.ok) {
     throw new Error(`请求失败: HTTP ${response.status}`);
   }
-  const payload = (await response.json()) as { data: T | null; error: ApiErrorShape | null };
-  if (payload.error) {
-    throw new PlatformApiError(payload.error);
-  }
-  if (payload.data === null) {
+  if (payload === null || payload.data === null) {
     throw new Error("响应缺少数据");
   }
   return payload.data;
+}
+
+export function fetchPlatformApi<T>(baseURL: string, path: string): Promise<T> {
+  return requestPlatformApi<T>(baseURL, path);
 }

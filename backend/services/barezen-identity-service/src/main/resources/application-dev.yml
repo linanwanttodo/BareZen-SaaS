@@ -2,6 +2,9 @@
 barezen:
   security:
     authentication-enabled: false
+  identity:
+    # 仅用于本地开发的默认签名密钥，生产环境必须通过 BAREZEN_IDENTITY_JWT_SECRET 注入
+    jwt-secret: ${BAREZEN_IDENTITY_JWT_SECRET:barezen-identity-dev-only-signing-key-0123456789}
 
 logging:
   level:

@@ -4,14 +4,29 @@
  *
  * 导航只包含真实存在的两个页面；dev 环境显示认证关闭的明确提示。
  */
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { RouterView, useRoute, useRouter } from "vue-router";
 import { getPlatformEnvironment } from "@barezen/api-client";
 import type { PlatformEnvironmentResponse } from "@barezen/shared-types";
+import { clearSession, readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const environment = ref<PlatformEnvironmentResponse | null>(null);
+const route = useRoute();
+const router = useRouter();
+const session = ref(readSession());
+const isLoginPage = computed(() => route.name === "login");
+
+function logout(): void {
+  clearSession();
+  session.value = null;
+  void router.replace("/login");
+}
 
 onMounted(async () => {
+  if (isLoginPage.value) {
+    return;
+  }
   try {
     environment.value = await getPlatformEnvironment(apiBase);
   } catch {
@@ -21,7 +36,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="app-shell">
+  <RouterView v-if="isLoginPage" />
+  <div v-else class="app-shell">
     <aside class="app-shell__sidebar">
       <div class="app-shell__brand">BareZen 管理后台</div>
       <nav class="app-shell__nav" aria-label="主导航">
@@ -35,6 +51,11 @@ onMounted(async () => {
         <span v-if="environment && environment.environment === 'dev'" class="app-shell__dev-hint">
           认证已关闭，仅限本地开发
         </span>
+        <RouterLink v-if="!session" to="/login" class="app-shell__auth-link">登录</RouterLink>
+        <template v-else>
+          <span class="app-shell__user">{{ session.displayName }}</span>
+          <button class="app-shell__logout" type="button" @click="logout">退出</button>
+        </template>
       </header>
       <main class="app-shell__content">
         <RouterView />
@@ -113,6 +134,27 @@ onMounted(async () => {
   border: var(--bz-border-width) solid var(--bz-color-border);
   border-radius: var(--bz-radius-sm);
   color: var(--bz-color-unknown);
+}
+
+.app-shell__user {
+  margin-left: auto;
+  color: var(--bz-color-text);
+}
+
+.app-shell__auth-link,
+.app-shell__logout {
+  margin-left: auto;
+  color: var(--bz-color-accent);
+  text-decoration: none;
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: var(--bz-text-sm);
+  cursor: pointer;
+}
+
+.app-shell__user + .app-shell__logout {
+  margin-left: var(--bz-space-2);
 }
 
 .app-shell__content {

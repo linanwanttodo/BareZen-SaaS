@@ -60,6 +60,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 21 | [21-hosted-checkout-skeleton.md](21-hosted-checkout-skeleton.md) | 托管结账骨架 | 已提交 |
 | 22 | [22-docs-skeleton.md](22-docs-skeleton.md) | 文档站与 OpenAPI | 已提交 |
 | 23 | [23-integration-and-acceptance.md](23-integration-and-acceptance.md) | 全量集成与验收 | 已提交 |
+| 24 | [24-identity-auth.md](24-identity-auth.md) | 身份注册登录与 JWT | 已提交 |
 
 ## 4. 提交记录
 

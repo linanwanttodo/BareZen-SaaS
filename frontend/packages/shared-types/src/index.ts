@@ -30,6 +30,26 @@ export interface PlatformEnvironmentResponse {
 }
 
 /**
+ * 登录请求。
+ */
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+/**
+ * 登录成功后的令牌与用户信息。
+ */
+export interface LoginResponse {
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number;
+  userId: string;
+  displayName: string;
+  roles: string[];
+}
+
+/**
  * 统一错误结构，与后端 ApiError 一致。
  */
 export interface ApiError {

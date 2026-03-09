@@ -27,3 +27,23 @@ test("管理后台渲染两个页面且无空白页", async ({ page }) => {
   // 业务菜单不存在：只有两个导航项
   await expect(page.locator("nav a")).toHaveCount(2);
 });
+
+test("登录页渲染表单且错误可读", async ({ page }) => {
+  test.skip(test.info().project.name !== "admin-console", "仅限 admin-console 项目");
+
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "登录管理后台" })).toBeVisible();
+  await expect(page.getByLabel("邮箱")).toBeVisible();
+  await expect(page.getByLabel("密码")).toBeVisible();
+
+  await page.getByLabel("邮箱").fill("admin@barezen.local");
+  await page.getByLabel("密码").fill("wrongpassword1");
+  await page.getByRole("button", { name: "登录" }).click();
+
+  // 网关可用时返回统一错误，不可用时显示服务不可用，两种情况都不是静默失败
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: /邮箱或密码错误|邮箱或密码不正确|登录服务暂时不可用/,
+    }),
+  ).toBeVisible();
+});

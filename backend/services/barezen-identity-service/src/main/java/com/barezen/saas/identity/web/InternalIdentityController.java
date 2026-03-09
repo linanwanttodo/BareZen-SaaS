@@ -1,0 +1,66 @@
+package com.barezen.saas.identity.web;
+
+import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.core.error.CommonErrorCode;
+import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.identity.user.UserService;
+import jakarta.validation.Valid;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 内部 Identity 接口。
+ *
+ * <p>只允许内网访问，不进入网关路由表。开发环境可通过 {@code db/seed} 中的演示账号
+ * 进行联调，该账号不属于生产数据。</p>
+ */
+@RestController
+@RequestMapping("/internal-api/v1/identity")
+public class InternalIdentityController {
+
+    private final UserService userService;
+
+    public InternalIdentityController(UserService userService) {
+        this.userService = userService;
+    }
+
+    @PostMapping("/users")
+    public ApiResponse<UserView> createUser(@Valid @RequestBody CreateUserRequest request) {
+        return ApiResponse.ok(userService.createUser(request));
+    }
+
+    @GetMapping("/users/{id}")
+    public ApiResponse<UserView> findById(@PathVariable String id) {
+        return ApiResponse.ok(userService.findById(parseUserId(id)));
+    }
+
+    @GetMapping("/users")
+    public ApiResponse<UserView> findByEmail(@RequestParam(required = false) String email) {
+        if (email == null || email.isBlank()) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "请求参数不合法", Map.of("email", "邮箱不能为空"));
+        }
+        return ApiResponse.ok(userService.findByEmail(email));
+    }
+
+    @PostMapping("/authenticate")
+    public ApiResponse<TokenResponse> authenticate(@Valid @RequestBody CredentialsRequest request) {
+        return ApiResponse.ok(userService.login(request.email(), request.password()));
+    }
+
+    private static UUID parseUserId(String rawId) {
+        try {
+            return UUID.fromString(rawId);
+        } catch (IllegalArgumentException | NullPointerException exception) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "请求参数不合法", Map.of("id", "用户 ID 格式不正确"));
+        }
+    }
+}

@@ -62,4 +62,4 @@ info:
 barezen:
   security:
     authentication-enabled: ${BAREZEN_SECURITY_AUTH_ENABLED:false}
-    trust-incoming-trace-parent: ${BAREZEN_SECURITY_TRUST_INCOMING_TRACE:true}
+    trust-incoming-trace-parent: ${BAREZEN_SECURITY_TRUST_INCOMING_TRACE:false}

@@ -1,0 +1,248 @@
+package com.barezen.saas.identity;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.barezen.saas.identity.auth.JwtClaims;
+import com.barezen.saas.identity.auth.JwtService;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Identity 真实端口接口测试。
+ *
+ * <p>使用 H2 内存库并由 JPA 建表，Flyway 在测试中关闭，不依赖外部 PostgreSQL。</p>
+ */
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "spring.profiles.active=dev",
+                "spring.cloud.nacos.discovery.enabled=false",
+                "spring.cloud.nacos.config.enabled=false",
+                "spring.config.import=",
+                "spring.flyway.enabled=false",
+                "spring.jpa.hibernate.ddl-auto=create-drop",
+                "spring.jpa.open-in-view=false",
+                "spring.datasource.url=jdbc:h2:mem:identityapi;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+                "spring.datasource.driver-class-name=org.h2.Driver",
+                "spring.datasource.username=sa",
+                "spring.datasource.password=",
+                "management.server.port=0",
+                "barezen.security.trust-incoming-trace-parent=false"
+        })
+class IdentityApiTest {
+
+    private static final ObjectMapper MAPPER = JsonMapper.builder().build();
+
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
+
+    @LocalServerPort
+    private int serverPort;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Test
+    void createsUserAndReturnsSafeView() throws Exception {
+        String email = uniqueEmail("create");
+
+        HttpResponse<String> response = post("/internal-api/v1/identity/users",
+                createUserBody(email, "Passw0rd!"));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals(email, data.get("email"));
+        assertEquals("Active User", data.get("displayName"));
+        assertEquals("ACTIVE", data.get("status"));
+        assertNotNull(data.get("id"));
+        assertTrue(data.get("roles") instanceof List<?>);
+        assertFalse(response.body().contains("password"));
+        assertFalse(response.body().contains("$2a$"));
+    }
+
+    @Test
+    void duplicateEmailReturnsConflict() throws Exception {
+        String email = uniqueEmail("duplicate");
+        assertEquals(200, post("/internal-api/v1/identity/users",
+                createUserBody(email, "Passw0rd!")).statusCode());
+
+        HttpResponse<String> second = post("/internal-api/v1/identity/users",
+                createUserBody(email.toUpperCase(), "Passw0rd!"));
+
+        assertEquals(409, second.statusCode(), second.body());
+        Map<String, Object> error = errorOf(second.body());
+        assertEquals("COMMON_CONFLICT", error.get("code"));
+        assertFalse(second.body().contains("$2a$"));
+    }
+
+    @Test
+    void weakPasswordReturnsInvalidArgument() throws Exception {
+        HttpResponse<String> response = post("/internal-api/v1/identity/users",
+                createUserBody(uniqueEmail("weak"), "abc123"));
+
+        assertEquals(400, response.statusCode(), response.body());
+        Map<String, Object> error = errorOf(response.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", error.get("code"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> details = (Map<String, Object>) error.get("details");
+        assertTrue(details.containsKey("password"));
+        assertFalse(response.body().contains("$2a$"));
+    }
+
+    @Test
+    void loginReturnsParseableToken() throws Exception {
+        String email = uniqueEmail("login");
+        String password = "Password1";
+        Map<String, Object> created = dataOf(post("/internal-api/v1/identity/users",
+                createUserBody(email, password)).body());
+        String userId = (String) created.get("id");
+
+        HttpResponse<String> login = post("/platform-api/v1/auth/login", credentialsBody(email, password));
+
+        assertEquals(200, login.statusCode(), login.body());
+        Map<String, Object> data = dataOf(login.body());
+        String accessToken = (String) data.get("accessToken");
+        assertNotNull(accessToken);
+        assertEquals("Bearer", data.get("tokenType"));
+        assertEquals(900, ((Number) data.get("expiresIn")).intValue());
+        assertEquals(userId, data.get("userId"));
+        assertEquals("Active User", data.get("displayName"));
+        assertTrue(data.get("roles") instanceof List<?>);
+        assertFalse(login.body().contains("password"));
+        assertFalse(login.body().contains("$2a$"));
+
+        JwtClaims claims = jwtService.parse(accessToken);
+        assertEquals(userId, claims.subject());
+        assertEquals("barezen-identity", claims.issuer());
+        assertEquals("barezen-api", claims.audience());
+    }
+
+    @Test
+    void wrongPasswordAndUnknownEmailReturnSameUnauthorized() throws Exception {
+        String email = uniqueEmail("wrong");
+        String password = "Password1";
+        assertEquals(200, post("/internal-api/v1/identity/users",
+                createUserBody(email, password)).statusCode());
+
+        HttpResponse<String> wrongPassword = post("/platform-api/v1/auth/login",
+                credentialsBody(email, "WrongPass1"));
+        HttpResponse<String> unknownEmail = post("/platform-api/v1/auth/login",
+                credentialsBody(uniqueEmail("unknown"), password));
+
+        assertEquals(401, wrongPassword.statusCode(), wrongPassword.body());
+        assertEquals(401, unknownEmail.statusCode(), unknownEmail.body());
+        String wrongPasswordCode = (String) errorOf(wrongPassword.body()).get("code");
+        String unknownEmailCode = (String) errorOf(unknownEmail.body()).get("code");
+        assertEquals("COMMON_UNAUTHORIZED", wrongPasswordCode);
+        assertEquals(wrongPasswordCode, unknownEmailCode);
+    }
+
+    @Test
+    void internalAuthenticateReturnsToken() throws Exception {
+        String email = uniqueEmail("internal");
+        String password = "Password1";
+        assertEquals(200, post("/internal-api/v1/identity/users",
+                createUserBody(email, password)).statusCode());
+
+        HttpResponse<String> response = post("/internal-api/v1/identity/authenticate",
+                credentialsBody(email, password));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertNotNull(data.get("accessToken"));
+        assertEquals("Bearer", data.get("tokenType"));
+        assertFalse(response.body().contains("password"));
+    }
+
+    @Test
+    void getsUserByIdAndEmailWithoutPassword() throws Exception {
+        String email = uniqueEmail("get");
+        Map<String, Object> created = dataOf(post("/internal-api/v1/identity/users",
+                createUserBody(email, "Passw0rd!")).body());
+        String userId = (String) created.get("id");
+
+        HttpResponse<String> byId = get("/internal-api/v1/identity/users/" + userId);
+        HttpResponse<String> byEmail = get("/internal-api/v1/identity/users?email=" + email);
+
+        assertEquals(200, byId.statusCode(), byId.body());
+        assertEquals(200, byEmail.statusCode(), byEmail.body());
+        assertEquals(userId, dataOf(byId.body()).get("id"));
+        assertEquals(userId, dataOf(byEmail.body()).get("id"));
+        assertFalse(byId.body().contains("password"));
+        assertFalse(byEmail.body().contains("password"));
+    }
+
+    private HttpResponse<String> post(String path, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> get(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String uniqueEmail(String prefix) {
+        return prefix + "-" + UUID.randomUUID() + "@example.com";
+    }
+
+    private static String createUserBody(String email, String password) {
+        return MAPPER.writeValueAsString(Map.of(
+                "email", email,
+                "password", password,
+                "displayName", "Active User"));
+    }
+
+    private static String credentialsBody(String email, String password) {
+        return MAPPER.writeValueAsString(Map.of(
+                "email", email,
+                "password", password));
+    }
+
+    private static Map<String, Object> dataOf(String body) {
+        Map<String, Object> root = parse(body);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> data = (Map<String, Object>) root.get("data");
+        assertNotNull(data, "响应缺少 data: " + body);
+        return data;
+    }
+
+    private static Map<String, Object> errorOf(String body) {
+        Map<String, Object> root = parse(body);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> error = (Map<String, Object>) root.get("error");
+        assertNotNull(error, "响应缺少 error: " + body);
+        return error;
+    }
+
+    private static Map<String, Object> parse(String body) {
+        return MAPPER.readValue(body, new TypeReference<Map<String, Object>>() {
+        });
+    }
+}

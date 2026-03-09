@@ -75,6 +75,31 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void returnsMethodNotAllowedInsteadOfInternalError() throws Exception {
+        mockMvc.perform(get("/probe/validate"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.error.code").value("COMMON_METHOD_NOT_ALLOWED"));
+    }
+
+    @Test
+    void returnsUnsupportedMediaTypeInsteadOfInternalError() throws Exception {
+        mockMvc.perform(post("/probe/validate")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("plain"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.error.code").value("COMMON_UNSUPPORTED_MEDIA_TYPE"));
+    }
+
+    @Test
+    void returnsBadRequestForMalformedJson() throws Exception {
+        mockMvc.perform(post("/probe/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{not-json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("COMMON_INVALID_ARGUMENT"));
+    }
+
+    @Test
     void returnsFieldDetailsForInvalidBody() throws Exception {
         mockMvc.perform(post("/probe/validate")
                         .contentType(MediaType.APPLICATION_JSON)

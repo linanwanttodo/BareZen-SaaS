@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getPlatformEnvironment } from "../src/index";
+import { getPlatformEnvironment, login } from "../src/index";
 
 /**
  * 验证统一响应解包与错误处理：端点失败必须抛出错误，而不是返回假数据。
@@ -63,5 +63,72 @@ describe("getPlatformEnvironment", () => {
     await expect(getPlatformEnvironment("http://127.0.0.1:8080")).rejects.toThrow(
       "HTTP 503",
     );
+  });
+});
+
+describe("login", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("posts credentials and returns the token payload", async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: {
+          accessToken: "token-value",
+          tokenType: "Bearer",
+          expiresIn: 3600,
+          userId: "2f1c4a1e-0000-4000-8000-000000000001",
+          displayName: "管理员",
+          roles: ["ADMIN"],
+        },
+        error: null,
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await login("http://127.0.0.1:8080", {
+      email: "admin@barezen.local",
+      password: "Passw0rd!demo",
+    });
+
+    expect(result.accessToken).toBe("token-value");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:8080/platform-api/v1/auth/login",
+      expect.objectContaining({ method: "POST" }),
+    );
+    const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>;
+    expect(calls[0][1].body).toBe(
+      JSON.stringify({ email: "admin@barezen.local", password: "Passw0rd!demo" }),
+    );
+  });
+
+  it("uses the unified error on 401", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 401,
+        json: async () => ({
+          data: null,
+          error: {
+            code: "COMMON_UNAUTHORIZED",
+            message: "邮箱或密码不正确",
+            traceId: null,
+            timestamp: "2026-11-27T00:00:00Z",
+            details: {},
+          },
+        }),
+      })),
+    );
+
+    await expect(
+      login("http://127.0.0.1:8080", {
+        email: "admin@barezen.local",
+        password: "Passw0rd!wrong",
+      }),
+    ).rejects.toMatchObject({ code: "COMMON_UNAUTHORIZED" });
   });
 });

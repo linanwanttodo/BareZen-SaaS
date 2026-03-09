@@ -24,6 +24,11 @@ spring:
               uri: forward:/platform-api/v1/system/environment
               predicates:
                 - Path=/platform-api/v1/system/environment
+            # 公开登录入口：显式静态目标，不使用服务发现动态代理
+            - id: identity-auth-login
+              uri: ${BAREZEN_IDENTITY_URI:http://127.0.0.1:8081}
+              predicates:
+                - Path=/platform-api/v1/auth/login
 
 server:
   port: ${SERVER_PORT:8080}

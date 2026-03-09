@@ -1,5 +1,7 @@
-import { fetchPlatformApi } from "@barezen/shared-utils";
+import { fetchPlatformApi, requestPlatformApi } from "@barezen/shared-utils";
 import type {
+  LoginRequest,
+  LoginResponse,
   PlatformEnvironmentResponse,
   ServiceStatusResponse,
 } from "@barezen/shared-types";
@@ -23,4 +25,14 @@ export async function getServiceStatus(apiBase: string): Promise<ServiceStatusRe
     apiBase,
     "/platform-api/v1/system/services",
   );
+}
+
+export async function login(
+  apiBase: string,
+  request: LoginRequest,
+): Promise<LoginResponse> {
+  return requestPlatformApi<LoginResponse>(apiBase, "/platform-api/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
 }

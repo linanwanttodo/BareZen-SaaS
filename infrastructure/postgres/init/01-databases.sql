@@ -14,6 +14,7 @@ BEGIN
 END
 $$;
 GRANT ALL PRIVILEGES ON DATABASE identity_db TO identity_user;
+ALTER DATABASE identity_db OWNER TO identity_user;
 
 -- tenant 服务
 CREATE DATABASE tenant_db;
@@ -25,6 +26,7 @@ BEGIN
 END
 $$;
 GRANT ALL PRIVILEGES ON DATABASE tenant_db TO tenant_user;
+ALTER DATABASE tenant_db OWNER TO tenant_user;
 
 -- catalog 服务
 CREATE DATABASE catalog_db;
@@ -36,6 +38,7 @@ BEGIN
 END
 $$;
 GRANT ALL PRIVILEGES ON DATABASE catalog_db TO catalog_user;
+ALTER DATABASE catalog_db OWNER TO catalog_user;
 
 -- subscription 服务
 CREATE DATABASE subscription_db;
@@ -47,6 +50,7 @@ BEGIN
 END
 $$;
 GRANT ALL PRIVILEGES ON DATABASE subscription_db TO subscription_user;
+ALTER DATABASE subscription_db OWNER TO subscription_user;
 
 -- payment 服务
 CREATE DATABASE payment_db;
@@ -58,6 +62,7 @@ BEGIN
 END
 $$;
 GRANT ALL PRIVILEGES ON DATABASE payment_db TO payment_user;
+ALTER DATABASE payment_db OWNER TO payment_user;
 
 -- billing 服务
 CREATE DATABASE billing_db;
@@ -69,6 +74,7 @@ BEGIN
 END
 $$;
 GRANT ALL PRIVILEGES ON DATABASE billing_db TO billing_user;
+ALTER DATABASE billing_db OWNER TO billing_user;
 
 -- usage 服务
 CREATE DATABASE usage_db;
@@ -80,6 +86,7 @@ BEGIN
 END
 $$;
 GRANT ALL PRIVILEGES ON DATABASE usage_db TO usage_user;
+ALTER DATABASE usage_db OWNER TO usage_user;
 
 -- entitlement 服务
 CREATE DATABASE entitlement_db;
@@ -91,6 +98,7 @@ BEGIN
 END
 $$;
 GRANT ALL PRIVILEGES ON DATABASE entitlement_db TO entitlement_user;
+ALTER DATABASE entitlement_db OWNER TO entitlement_user;
 
 -- webhook 服务
 CREATE DATABASE webhook_db;
@@ -102,6 +110,7 @@ BEGIN
 END
 $$;
 GRANT ALL PRIVILEGES ON DATABASE webhook_db TO webhook_user;
+ALTER DATABASE webhook_db OWNER TO webhook_user;
 
 -- notification 服务
 CREATE DATABASE notification_db;
@@ -113,3 +122,4 @@ BEGIN
 END
 $$;
 GRANT ALL PRIVILEGES ON DATABASE notification_db TO notification_user;
+ALTER DATABASE notification_db OWNER TO notification_user;
