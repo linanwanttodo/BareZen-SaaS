@@ -1,5 +1,7 @@
 # BareZen-SaaS
 
+<img src="assets/brand/logo-wide.png" alt="BareZen-SaaS" width="520" />
+
 BareZen-SaaS 是一个面向 SaaS 开发者的订阅、计费、支付、账单、用量与权益管理平台。
 它把第三方 SaaS 产品需要的订阅基础设施集中起来：产品与套餐、价格、客户、结账会话、订阅生命周期、
 支付、账单、用量计费、权益与配额、Webhook 事件和通知。

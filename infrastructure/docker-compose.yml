@@ -33,7 +33,7 @@ services:
     profiles: ["infra"]
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:${BAREZEN_REDIS_PORT:-6379}:6379"
     volumes:
       - barezen-redis-data:/data
     healthcheck:
@@ -55,7 +55,6 @@ services:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
     volumes:
-      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
       - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
       - barezen-rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
@@ -75,7 +74,7 @@ services:
       MODE: standalone
       # Nacos 3.1.1 即使关闭认证也必须提供这三个变量，否则容器启动失败
       NACOS_AUTH_ENABLE: "false"
-      NACOS_AUTH_TOKEN: "TOKENlocal-dev-2026-only"
+      NACOS_AUTH_TOKEN: "YmFyZXplbi1sb2NhbC1kZXYtc2VjcmV0LTIwMjYtMDE="
       NACOS_AUTH_IDENTITY_KEY: "barezenLocalKey"
       NACOS_AUTH_IDENTITY_VALUE: "barezenLocalValue"
       JVM_XMS: "256m"
@@ -152,11 +151,313 @@ services:
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-gateway.yaml?group=DEFAULT_GROUP"
-      BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS: "http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:5175,http://127.0.0.1:5176"
+      BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS: "http://127.0.0.1:5130,http://127.0.0.1:5131,http://127.0.0.1:5132,http://127.0.0.1:5176"
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:19090/actuator/health/liveness | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - barezen
+
+  identity-service:
+    build:
+      context: ../backend/services/barezen-identity-service
+      dockerfile: Dockerfile
+    image: barezen/identity-service:1.0.0-SNAPSHOT
+    container_name: barezen-identity-service
+    profiles: ["backend"]
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CONFIG_IMPORT: "optional:nacos:barezen-identity-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/identity_db
+      BAREZEN_DB_USERNAME: identity_user
+      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:19090/actuator/health/liveness | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - barezen
+
+  tenant-service:
+    build:
+      context: ../backend/services/barezen-tenant-service
+      dockerfile: Dockerfile
+    image: barezen/tenant-service:1.0.0-SNAPSHOT
+    container_name: barezen-tenant-service
+    profiles: ["backend"]
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CONFIG_IMPORT: "optional:nacos:barezen-tenant-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/tenant_db
+      BAREZEN_DB_USERNAME: tenant_user
+      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:19090/actuator/health/liveness | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - barezen
+
+  catalog-service:
+    build:
+      context: ../backend/services/barezen-catalog-service
+      dockerfile: Dockerfile
+    image: barezen/catalog-service:1.0.0-SNAPSHOT
+    container_name: barezen-catalog-service
+    profiles: ["backend"]
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CONFIG_IMPORT: "optional:nacos:barezen-catalog-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/catalog_db
+      BAREZEN_DB_USERNAME: catalog_user
+      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:19090/actuator/health/liveness | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - barezen
+
+  subscription-service:
+    build:
+      context: ../backend/services/barezen-subscription-service
+      dockerfile: Dockerfile
+    image: barezen/subscription-service:1.0.0-SNAPSHOT
+    container_name: barezen-subscription-service
+    profiles: ["backend"]
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CONFIG_IMPORT: "optional:nacos:barezen-subscription-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/subscription_db
+      BAREZEN_DB_USERNAME: subscription_user
+      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:19090/actuator/health/liveness | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - barezen
+
+  payment-service:
+    build:
+      context: ../backend/services/barezen-payment-service
+      dockerfile: Dockerfile
+    image: barezen/payment-service:1.0.0-SNAPSHOT
+    container_name: barezen-payment-service
+    profiles: ["backend"]
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CONFIG_IMPORT: "optional:nacos:barezen-payment-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/payment_db
+      BAREZEN_DB_USERNAME: payment_user
+      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_RABBITMQ_HOST: rabbitmq
+      BAREZEN_RABBITMQ_PORT: "5672"
+      BAREZEN_RABBITMQ_USERNAME: barezen
+      BAREZEN_RABBITMQ_PASSWORD: PASSlocal-dev-2026
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:19090/actuator/health/liveness | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - barezen
+
+  billing-service:
+    build:
+      context: ../backend/services/barezen-billing-service
+      dockerfile: Dockerfile
+    image: barezen/billing-service:1.0.0-SNAPSHOT
+    container_name: barezen-billing-service
+    profiles: ["backend"]
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CONFIG_IMPORT: "optional:nacos:barezen-billing-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/billing_db
+      BAREZEN_DB_USERNAME: billing_user
+      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:19090/actuator/health/liveness | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - barezen
+
+  usage-service:
+    build:
+      context: ../backend/services/barezen-usage-service
+      dockerfile: Dockerfile
+    image: barezen/usage-service:1.0.0-SNAPSHOT
+    container_name: barezen-usage-service
+    profiles: ["backend"]
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CONFIG_IMPORT: "optional:nacos:barezen-usage-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/usage_db
+      BAREZEN_DB_USERNAME: usage_user
+      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:19090/actuator/health/liveness | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - barezen
+
+  entitlement-service:
+    build:
+      context: ../backend/services/barezen-entitlement-service
+      dockerfile: Dockerfile
+    image: barezen/entitlement-service:1.0.0-SNAPSHOT
+    container_name: barezen-entitlement-service
+    profiles: ["backend"]
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CONFIG_IMPORT: "optional:nacos:barezen-entitlement-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/entitlement_db
+      BAREZEN_DB_USERNAME: entitlement_user
+      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:19090/actuator/health/liveness | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - barezen
+
+  webhook-service:
+    build:
+      context: ../backend/services/barezen-webhook-service
+      dockerfile: Dockerfile
+    image: barezen/webhook-service:1.0.0-SNAPSHOT
+    container_name: barezen-webhook-service
+    profiles: ["backend"]
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CONFIG_IMPORT: "optional:nacos:barezen-webhook-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/webhook_db
+      BAREZEN_DB_USERNAME: webhook_user
+      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:19090/actuator/health/liveness | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - barezen
+
+  notification-service:
+    build:
+      context: ../backend/services/barezen-notification-service
+      dockerfile: Dockerfile
+    image: barezen/notification-service:1.0.0-SNAPSHOT
+    container_name: barezen-notification-service
+    profiles: ["backend"]
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CONFIG_IMPORT: "optional:nacos:barezen-notification-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/notification_db
+      BAREZEN_DB_USERNAME: notification_user
+      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_RABBITMQ_HOST: rabbitmq
+      BAREZEN_RABBITMQ_PORT: "5672"
+      BAREZEN_RABBITMQ_USERNAME: barezen
+      BAREZEN_RABBITMQ_PASSWORD: PASSlocal-dev-2026
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
       nacos:
         condition: service_healthy

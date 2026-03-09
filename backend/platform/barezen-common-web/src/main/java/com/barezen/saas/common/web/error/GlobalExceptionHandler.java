@@ -17,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 统一异常处理。
@@ -58,6 +59,17 @@ public class GlobalExceptionHandler {
         exception.getConstraintViolations().forEach(violation ->
                 details.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage()));
         return invalidArgument(details);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleNoResourceFound(NoResourceFoundException exception) {
+        ApiError error = new ApiError(
+                CommonErrorCode.NOT_FOUND.code(),
+                CommonErrorCode.NOT_FOUND.defaultMessage(),
+                currentTraceId(),
+                Instant.now(),
+                Map.of());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.failure(error));
     }
 
     @ExceptionHandler(Exception.class)

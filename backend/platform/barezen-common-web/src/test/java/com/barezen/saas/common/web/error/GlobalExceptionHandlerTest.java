@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 class GlobalExceptionHandlerTest {
 
@@ -66,6 +67,14 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void returnsNotFoundForMissingStaticResource() throws Exception {
+        mockMvc.perform(get("/probe/missing"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("COMMON_NOT_FOUND"))
+                .andExpect(content().string(not(containsString("No static resource"))));
+    }
+
+    @Test
     void returnsFieldDetailsForInvalidBody() throws Exception {
         mockMvc.perform(post("/probe/validate")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -91,6 +100,12 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/probe/boom")
         ApiResponse<Void> boom() {
             throw new IllegalStateException("jdbc:postgresql://DatabaseSecret");
+        }
+
+        @GetMapping("/probe/missing")
+        ApiResponse<Void> missing() throws NoResourceFoundException {
+            throw new NoResourceFoundException(
+                    org.springframework.http.HttpMethod.GET, "/missing", "missing");
         }
 
         @PostMapping("/probe/validate")

@@ -14,7 +14,7 @@ export default defineConfig({
   },
   title: "BareZen-SaaS 文档",
   description: "订阅、计费、支付与权益管理平台",
-  head: [["link", { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }]],
+  head: [["link", { rel: "icon", type: "image/png", href: "/favicon.png" }]],
   themeConfig: {
     nav: [
       { text: "概览", link: "/" },

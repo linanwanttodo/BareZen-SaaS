@@ -4,6 +4,8 @@ import com.barezen.saas.contracts.api.platform.PlatformServiceStatus;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
@@ -16,6 +18,8 @@ import reactor.core.publisher.Mono;
  */
 @Service
 public class ServiceStatusProbe {
+
+    private static final Logger log = LoggerFactory.getLogger(ServiceStatusProbe.class);
 
     /** 聚合包含的固定服务清单：Gateway 自身加 10 个业务服务。 */
     public static final List<String> SERVICE_NAMES = List.of(
@@ -71,10 +75,13 @@ public class ServiceStatusProbe {
     public Mono<List<ServiceStatusResult>> probeAll() {
         return Mono.zipDelayError(
                         SERVICE_NAMES.stream().map(this::probe).toList(),
-                        results -> List.copyOf(java.util.Arrays.asList((ServiceStatusResult[]) results)))
+                        results -> java.util.Arrays.stream(results)
+                                .map(ServiceStatusResult.class::cast)
+                                .toList())
                 .defaultIfEmpty(List.of())
-                .onErrorResume(ignored -> {
+                .onErrorResume(error -> {
                     // 全部失败时仍返回每个服务的 UNKNOWN，不向客户端抛异常
+                    log.warn("服务状态聚合失败", error);
                     Instant now = Instant.now();
                     return Mono.just(SERVICE_NAMES.stream()
                             .map(name -> new ServiceStatusResult(name, PlatformServiceStatus.UNKNOWN, now))
