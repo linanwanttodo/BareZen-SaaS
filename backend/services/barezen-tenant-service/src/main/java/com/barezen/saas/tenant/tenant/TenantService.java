@@ -1,0 +1,229 @@
+package com.barezen.saas.tenant.tenant;
+
+import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.core.error.CommonErrorCode;
+import com.barezen.saas.tenant.application.ApplicationStatus;
+import com.barezen.saas.tenant.application.TenantApplicationEntity;
+import com.barezen.saas.tenant.application.TenantApplicationRepository;
+import com.barezen.saas.tenant.member.MemberRole;
+import com.barezen.saas.tenant.member.MemberStatus;
+import com.barezen.saas.tenant.member.TenantMemberEntity;
+import com.barezen.saas.tenant.member.TenantMemberRepository;
+import com.barezen.saas.tenant.web.AddMemberRequest;
+import com.barezen.saas.tenant.web.ApplicationView;
+import com.barezen.saas.tenant.web.CreateApplicationRequest;
+import com.barezen.saas.tenant.web.CreateTenantRequest;
+import com.barezen.saas.tenant.web.MemberView;
+import com.barezen.saas.tenant.web.TenantView;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 租户、成员与开发者应用业务。
+ */
+@Service
+public class TenantService {
+
+    private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
+    private static final String SLUG_HINT = "slug 需为3到40位小写字母、数字或连字符，且首尾不能为连字符";
+    private static final String NAME_HINT = "名称不能为空且长度不能超过100个字符";
+
+    private final TenantRepository tenantRepository;
+    private final TenantMemberRepository memberRepository;
+    private final TenantApplicationRepository applicationRepository;
+
+    public TenantService(TenantRepository tenantRepository,
+                         TenantMemberRepository memberRepository,
+                         TenantApplicationRepository applicationRepository) {
+        this.tenantRepository = tenantRepository;
+        this.memberRepository = memberRepository;
+        this.applicationRepository = applicationRepository;
+    }
+
+    /**
+     * 创建租户。slug 重复返回冲突。
+     */
+    @Transactional
+    public TenantView createTenant(CreateTenantRequest request) {
+        String slug = request.slug() == null ? null : request.slug().trim();
+        if (!TenantRules.isValidSlug(slug)) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    INVALID_ARGUMENT_MESSAGE, Map.of("slug", SLUG_HINT));
+        }
+        String name = normalizeName(request.name());
+        if (tenantRepository.existsBySlug(slug)) {
+            throw slugConflict();
+        }
+
+        Instant now = Instant.now();
+        TenantEntity tenant = new TenantEntity();
+        tenant.setId(UUID.randomUUID());
+        tenant.setName(name);
+        tenant.setSlug(slug);
+        tenant.setStatus(TenantStatus.ACTIVE);
+        tenant.setCreatedAt(now);
+        tenant.setUpdatedAt(now);
+
+        try {
+            tenantRepository.saveAndFlush(tenant);
+        } catch (DataIntegrityViolationException exception) {
+            throw slugConflict();
+        }
+        return toView(tenant);
+    }
+
+    /**
+     * 按 ID 查询租户。
+     */
+    @Transactional(readOnly = true)
+    public TenantView findById(UUID tenantId) {
+        return toView(requireTenant(tenantId));
+    }
+
+    /**
+     * 按 slug 查询租户。
+     */
+    @Transactional(readOnly = true)
+    public TenantView findBySlug(String slug) {
+        String normalized = slug == null ? null : slug.trim();
+        if (normalized == null || normalized.isEmpty()) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    INVALID_ARGUMENT_MESSAGE, Map.of("slug", "slug 不能为空"));
+        }
+        return tenantRepository.findBySlug(normalized)
+                .map(TenantService::toView)
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
+                        "租户不存在", Map.of("slug", "租户不存在")));
+    }
+
+    /**
+     * 添加租户成员。同一租户下重复用户返回冲突。
+     */
+    @Transactional
+    public MemberView addMember(UUID tenantId, AddMemberRequest request) {
+        requireTenant(tenantId);
+        if (request.userId() == null) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    INVALID_ARGUMENT_MESSAGE, Map.of("userId", "用户 ID 不能为空"));
+        }
+        MemberRole role = TenantRules.parseRole(request.role());
+        if (memberRepository.existsByTenantIdAndUserId(tenantId, request.userId())) {
+            throw memberConflict();
+        }
+
+        TenantMemberEntity member = new TenantMemberEntity();
+        member.setId(UUID.randomUUID());
+        member.setTenantId(tenantId);
+        member.setUserId(request.userId());
+        member.setRole(role);
+        member.setStatus(MemberStatus.ACTIVE);
+        member.setCreatedAt(Instant.now());
+
+        try {
+            memberRepository.saveAndFlush(member);
+        } catch (DataIntegrityViolationException exception) {
+            throw memberConflict();
+        }
+        return toView(member);
+    }
+
+    /**
+     * 查询租户成员列表。
+     */
+    @Transactional(readOnly = true)
+    public List<MemberView> listMembers(UUID tenantId) {
+        requireTenant(tenantId);
+        return memberRepository.findByTenantIdOrderByCreatedAtAsc(tenantId).stream()
+                .map(TenantService::toView)
+                .toList();
+    }
+
+    /**
+     * 创建开发者应用。同一租户下应用名称重复返回冲突。
+     */
+    @Transactional
+    public ApplicationView createApplication(UUID tenantId, CreateApplicationRequest request) {
+        requireTenant(tenantId);
+        String name = normalizeName(request.name());
+        if (applicationRepository.existsByTenantIdAndName(tenantId, name)) {
+            throw applicationConflict();
+        }
+
+        TenantApplicationEntity application = new TenantApplicationEntity();
+        application.setId(UUID.randomUUID());
+        application.setTenantId(tenantId);
+        application.setName(name);
+        application.setClientId(TenantRules.newClientId());
+        application.setStatus(ApplicationStatus.ACTIVE);
+        application.setCreatedAt(Instant.now());
+
+        try {
+            applicationRepository.saveAndFlush(application);
+        } catch (DataIntegrityViolationException exception) {
+            throw applicationConflict();
+        }
+        return toView(application);
+    }
+
+    /**
+     * 查询租户应用列表。
+     */
+    @Transactional(readOnly = true)
+    public List<ApplicationView> listApplications(UUID tenantId) {
+        requireTenant(tenantId);
+        return applicationRepository.findByTenantIdOrderByCreatedAtAsc(tenantId).stream()
+                .map(TenantService::toView)
+                .toList();
+    }
+
+    private TenantEntity requireTenant(UUID tenantId) {
+        return tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
+                        "租户不存在", Map.of("id", "租户不存在")));
+    }
+
+    private static String normalizeName(String rawName) {
+        String name = rawName == null ? "" : rawName.trim();
+        if (name.isEmpty() || name.length() > 100) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    INVALID_ARGUMENT_MESSAGE, Map.of("name", NAME_HINT));
+        }
+        return name;
+    }
+
+    private static TenantView toView(TenantEntity tenant) {
+        return new TenantView(tenant.getId(), tenant.getName(), tenant.getSlug(),
+                tenant.getStatus().name(), tenant.getCreatedAt(), tenant.getUpdatedAt());
+    }
+
+    private static MemberView toView(TenantMemberEntity member) {
+        return new MemberView(member.getId(), member.getTenantId(), member.getUserId(),
+                member.getRole().name(), member.getStatus().name(), member.getCreatedAt());
+    }
+
+    private static ApplicationView toView(TenantApplicationEntity application) {
+        return new ApplicationView(application.getId(), application.getTenantId(),
+                application.getName(), application.getClientId(),
+                application.getStatus().name(), application.getCreatedAt());
+    }
+
+    private static BareZenException slugConflict() {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "slug 已被使用", Map.of("slug", "该 slug 已被使用"));
+    }
+
+    private static BareZenException memberConflict() {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "用户已是租户成员", Map.of("userId", "该用户已是租户成员"));
+    }
+
+    private static BareZenException applicationConflict() {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "应用名称已被使用", Map.of("name", "该应用名称已被使用"));
+    }
+}

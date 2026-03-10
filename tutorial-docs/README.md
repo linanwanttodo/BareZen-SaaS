@@ -61,6 +61,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 22 | [22-docs-skeleton.md](22-docs-skeleton.md) | 文档站与 OpenAPI | 已提交 |
 | 23 | [23-integration-and-acceptance.md](23-integration-and-acceptance.md) | 全量集成与验收 | 已提交 |
 | 24 | [24-identity-auth.md](24-identity-auth.md) | 身份注册登录与 JWT | 已提交 |
+| 25 | [25-tenant-business.md](25-tenant-business.md) | 租户与开发者应用 | 已提交 |
 
 ## 4. 提交记录
 

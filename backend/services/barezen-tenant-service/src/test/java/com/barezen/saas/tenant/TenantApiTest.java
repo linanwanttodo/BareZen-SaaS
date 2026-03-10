@@ -1,0 +1,297 @@
+package com.barezen.saas.tenant;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Tenant 真实端口接口测试。
+ *
+ * <p>使用 H2 内存库并由 JPA 建表，Flyway 在测试中关闭，不依赖外部 PostgreSQL。</p>
+ */
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "spring.profiles.active=dev",
+                "spring.cloud.nacos.discovery.enabled=false",
+                "spring.cloud.nacos.config.enabled=false",
+                "spring.config.import=",
+                "spring.flyway.enabled=false",
+                "spring.jpa.hibernate.ddl-auto=create-drop",
+                "spring.jpa.open-in-view=false",
+                "spring.datasource.url=jdbc:h2:mem:tenantapi;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+                "spring.datasource.driver-class-name=org.h2.Driver",
+                "spring.datasource.username=sa",
+                "spring.datasource.password=",
+                "management.server.port=0",
+                "barezen.security.trust-incoming-trace-parent=false"
+        })
+class TenantApiTest {
+
+    private static final ObjectMapper MAPPER = JsonMapper.builder().build();
+
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
+
+    @LocalServerPort
+    private int serverPort;
+
+    @Test
+    void createsTenantAndReturnsSafeView() throws Exception {
+        String slug = uniqueSlug();
+
+        HttpResponse<String> response = post("/internal-api/v1/tenants",
+                MAPPER.writeValueAsString(Map.of("name", "Acme Corp", "slug", slug)));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertNotNull(data.get("id"));
+        assertEquals("Acme Corp", data.get("name"));
+        assertEquals(slug, data.get("slug"));
+        assertEquals("ACTIVE", data.get("status"));
+        assertNotNull(data.get("createdAt"));
+        assertNotNull(data.get("updatedAt"));
+        assertFalse(response.body().contains("password"));
+        assertFalse(response.body().contains("note"));
+    }
+
+    @Test
+    void duplicateSlugReturnsConflict() throws Exception {
+        String slug = uniqueSlug();
+        assertEquals(200, post("/internal-api/v1/tenants",
+                tenantBody("First Tenant", slug)).statusCode());
+
+        HttpResponse<String> second = post("/internal-api/v1/tenants",
+                tenantBody("Second Tenant", slug));
+
+        assertEquals(409, second.statusCode(), second.body());
+        Map<String, Object> error = errorOf(second.body());
+        assertEquals("COMMON_CONFLICT", error.get("code"));
+        Map<String, Object> details = detailsOf(error);
+        assertTrue(details.containsKey("slug"));
+    }
+
+    @Test
+    void invalidSlugReturnsInvalidArgument() throws Exception {
+        HttpResponse<String> response = post("/internal-api/v1/tenants",
+                MAPPER.writeValueAsString(Map.of("name", "Invalid Tenant", "slug", "Invalid Slug")));
+
+        assertEquals(400, response.statusCode(), response.body());
+        Map<String, Object> error = errorOf(response.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", error.get("code"));
+        assertTrue(detailsOf(error).containsKey("slug"));
+    }
+
+    @Test
+    void getsTenantByIdAndSlug() throws Exception {
+        String slug = uniqueSlug();
+        Map<String, Object> created = dataOf(post("/internal-api/v1/tenants",
+                tenantBody("Lookup Tenant", slug)).body());
+        String tenantId = (String) created.get("id");
+
+        HttpResponse<String> byId = get("/internal-api/v1/tenants/" + tenantId);
+        HttpResponse<String> bySlug = get("/internal-api/v1/tenants?slug=" + slug);
+
+        assertEquals(200, byId.statusCode(), byId.body());
+        assertEquals(200, bySlug.statusCode(), bySlug.body());
+        assertEquals(tenantId, dataOf(byId.body()).get("id"));
+        assertEquals(tenantId, dataOf(bySlug.body()).get("id"));
+        assertEquals(slug, dataOf(bySlug.body()).get("slug"));
+        assertFalse(byId.body().contains("password"));
+        assertFalse(bySlug.body().contains("password"));
+    }
+
+    @Test
+    void addsMemberAndListsMembers() throws Exception {
+        String tenantId = createTenant("Members Tenant");
+        String userId = UUID.randomUUID().toString();
+
+        HttpResponse<String> response = post("/internal-api/v1/tenants/" + tenantId + "/members",
+                MAPPER.writeValueAsString(Map.of("userId", userId, "role", "ADMIN")));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals(tenantId, data.get("tenantId"));
+        assertEquals(userId, data.get("userId"));
+        assertEquals("ADMIN", data.get("role"));
+        assertEquals("ACTIVE", data.get("status"));
+        assertNotNull(data.get("id"));
+
+        HttpResponse<String> list = get("/internal-api/v1/tenants/" + tenantId + "/members");
+        assertEquals(200, list.statusCode(), list.body());
+        List<Map<String, Object>> members = dataListOf(list.body());
+        assertEquals(1, members.size());
+        assertEquals(userId, members.get(0).get("userId"));
+    }
+
+    @Test
+    void duplicateMemberReturnsConflict() throws Exception {
+        String tenantId = createTenant("Duplicate Member Tenant");
+        String userId = UUID.randomUUID().toString();
+        String body = MAPPER.writeValueAsString(Map.of("userId", userId, "role", "MEMBER"));
+        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/members",
+                body).statusCode());
+
+        HttpResponse<String> second = post("/internal-api/v1/tenants/" + tenantId + "/members", body);
+
+        assertEquals(409, second.statusCode(), second.body());
+        Map<String, Object> error = errorOf(second.body());
+        assertEquals("COMMON_CONFLICT", error.get("code"));
+        assertTrue(detailsOf(error).containsKey("userId"));
+    }
+
+    @Test
+    void invalidRoleReturnsInvalidArgument() throws Exception {
+        String tenantId = createTenant("Invalid Role Tenant");
+
+        HttpResponse<String> response = post("/internal-api/v1/tenants/" + tenantId + "/members",
+                MAPPER.writeValueAsString(Map.of(
+                        "userId", UUID.randomUUID().toString(), "role", "SUPERADMIN")));
+
+        assertEquals(400, response.statusCode(), response.body());
+        Map<String, Object> error = errorOf(response.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", error.get("code"));
+        assertTrue(detailsOf(error).containsKey("role"));
+    }
+
+    @Test
+    void createsApplicationAndReturnsClientId() throws Exception {
+        String tenantId = createTenant("Application Tenant");
+
+        HttpResponse<String> response = post("/internal-api/v1/tenants/" + tenantId + "/applications",
+                MAPPER.writeValueAsString(Map.of("name", "Checkout App")));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertNotNull(data.get("id"));
+        assertEquals(tenantId, data.get("tenantId"));
+        assertEquals("Checkout App", data.get("name"));
+        assertEquals("ACTIVE", data.get("status"));
+        String clientId = (String) data.get("clientId");
+        assertNotNull(clientId);
+        assertTrue(clientId.matches("^app_[0-9a-f]{24}$"), "clientId 格式不正确: " + clientId);
+        assertFalse(response.body().contains("secret"));
+
+        HttpResponse<String> list = get("/internal-api/v1/tenants/" + tenantId + "/applications");
+        assertEquals(200, list.statusCode(), list.body());
+        List<Map<String, Object>> applications = dataListOf(list.body());
+        assertEquals(1, applications.size());
+        assertEquals(clientId, applications.get(0).get("clientId"));
+    }
+
+    @Test
+    void duplicateApplicationNameReturnsConflict() throws Exception {
+        String tenantId = createTenant("Duplicate App Tenant");
+        String body = MAPPER.writeValueAsString(Map.of("name", "Portal"));
+        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/applications",
+                body).statusCode());
+
+        HttpResponse<String> second = post("/internal-api/v1/tenants/" + tenantId + "/applications", body);
+
+        assertEquals(409, second.statusCode(), second.body());
+        assertEquals("COMMON_CONFLICT", errorOf(second.body()).get("code"));
+    }
+
+    @Test
+    void unknownTenantReturnsNotFound() throws Exception {
+        String missingTenantId = UUID.randomUUID().toString();
+
+        HttpResponse<String> byId = get("/internal-api/v1/tenants/" + missingTenantId);
+        HttpResponse<String> addMember = post(
+                "/internal-api/v1/tenants/" + missingTenantId + "/members",
+                MAPPER.writeValueAsString(Map.of(
+                        "userId", UUID.randomUUID().toString(), "role", "MEMBER")));
+
+        assertEquals(404, byId.statusCode(), byId.body());
+        assertEquals(404, addMember.statusCode(), addMember.body());
+        assertEquals("COMMON_NOT_FOUND", errorOf(byId.body()).get("code"));
+        assertEquals("COMMON_NOT_FOUND", errorOf(addMember.body()).get("code"));
+    }
+
+    private String createTenant(String name) throws Exception {
+        HttpResponse<String> response = post("/internal-api/v1/tenants",
+                tenantBody(name, uniqueSlug()));
+        assertEquals(200, response.statusCode(), response.body());
+        return (String) dataOf(response.body()).get("id");
+    }
+
+    private HttpResponse<String> post(String path, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> get(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String uniqueSlug() {
+        return "t" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    }
+
+    private static String tenantBody(String name, String slug) throws Exception {
+        return MAPPER.writeValueAsString(Map.of("name", name, "slug", slug));
+    }
+
+    private static Map<String, Object> dataOf(String body) {
+        Map<String, Object> root = parse(body);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> data = (Map<String, Object>) root.get("data");
+        assertNotNull(data, "响应缺少 data: " + body);
+        return data;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> dataListOf(String body) {
+        Map<String, Object> root = parse(body);
+        Object data = root.get("data");
+        assertTrue(data instanceof List<?>, "响应缺少 data 列表: " + body);
+        return (List<Map<String, Object>>) data;
+    }
+
+    private static Map<String, Object> errorOf(String body) {
+        Map<String, Object> root = parse(body);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> error = (Map<String, Object>) root.get("error");
+        assertNotNull(error, "响应缺少 error: " + body);
+        return error;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> detailsOf(Map<String, Object> error) {
+        Object details = error.get("details");
+        assertTrue(details instanceof Map<?, ?>, "错误缺少 details: " + error);
+        return (Map<String, Object>) details;
+    }
+
+    private static Map<String, Object> parse(String body) {
+        return MAPPER.readValue(body, new TypeReference<Map<String, Object>>() {
+        });
+    }
+}
