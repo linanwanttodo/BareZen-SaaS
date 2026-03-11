@@ -44,7 +44,11 @@ export async function requestPlatformApi<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(baseURL + path, { ...init, headers });
+  const response = await fetch(baseURL + path, {
+    signal: init.signal ?? AbortSignal.timeout(10_000),
+    ...init,
+    headers,
+  });
 
   let payload: ApiEnvelope<T> | null = null;
   try {

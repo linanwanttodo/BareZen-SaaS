@@ -1,16 +1,18 @@
 import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
+import CatalogPage from "./pages/CatalogPage.vue";
 import DashboardPage from "./pages/DashboardPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
 import ServicesPage from "./pages/ServicesPage.vue";
+import TenantsPage from "./pages/TenantsPage.vue";
 import "@barezen/ui/src/styles/tokens.css";
 import "./styles/app.css";
 
 /**
  * 管理后台路由。
  *
- * 只包含两个真实页面：仪表盘与系统服务状态。
+ * 只包含真实页面：仪表盘、租户、系统服务状态与登录。
  * 不创建尚未实现的业务菜单。
  */
 const router = createRouter({
@@ -19,6 +21,8 @@ const router = createRouter({
     { path: "/", redirect: "/dashboard" },
     { path: "/login", name: "login", component: LoginPage },
     { path: "/dashboard", name: "dashboard", component: DashboardPage },
+    { path: "/tenants", name: "tenants", component: TenantsPage },
+    { path: "/catalog", name: "catalog", component: CatalogPage },
     { path: "/system/services", name: "services", component: ServicesPage },
   ],
 });

@@ -50,6 +50,69 @@ export interface LoginResponse {
 }
 
 /**
+ * 租户视图。
+ */
+export interface TenantView {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * 产品视图。
+ */
+export interface ProductView {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * 套餐视图。
+ */
+export interface PlanView {
+  id: string;
+  productId: string;
+  code: string;
+  name: string;
+  billingInterval: string;
+  intervalCount: number;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * 价格视图，unitAmount 单位为分。
+ */
+export interface PriceView {
+  id: string;
+  planId: string;
+  currency: string;
+  unitAmount: number;
+  type: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface PlanDetailView {
+  plan: PlanView;
+  prices: PriceView[];
+}
+
+export interface ProductDetailView {
+  product: ProductView;
+  plans: PlanDetailView[];
+}
+
+/**
  * 统一错误结构，与后端 ApiError 一致。
  */
 export interface ApiError {

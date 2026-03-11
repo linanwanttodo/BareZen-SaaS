@@ -39,8 +39,79 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvironmentApiResponse"
+  /platform-api/v1/auth/login:
+    post:
+      operationId: login
+      summary: 邮箱密码登录
+      description: |
+        签发访问令牌。邮箱不存在与密码错误统一返回 401，
+        不区分具体原因。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginApiResponse"
+        "401":
+          description: 邮箱或密码错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+    LoginResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn, userId, displayName, roles]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          description: 有效期秒数
+        userId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+    LoginApiResponse:
+      type: object
+      required: [data, error]
+      properties:
+        data:
+          oneOf:
+            - $ref: "#/components/schemas/LoginResponse"
+            - type: "null"
+        error:
+          oneOf:
+            - $ref: "#/components/schemas/ApiError"
+            - type: "null"
     PlatformServiceStatus:
       type: string
       enum: [UP, DOWN, UNKNOWN]

@@ -7,6 +7,10 @@ OpenAPI 描述文件位于 `frontend/apps/docs/openapi/platform-api.yaml`，
 
 ## 已实现的端点
 
+### POST /platform-api/v1/auth/login
+
+使用邮箱与密码登录，成功返回 Bearer 令牌；邮箱不存在与密码错误统一返回 401。
+
 ### GET /platform-api/v1/system/services
 
 返回网关自身与 10 个业务服务的状态聚合。

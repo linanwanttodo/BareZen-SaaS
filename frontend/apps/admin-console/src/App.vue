@@ -42,6 +42,8 @@ onMounted(async () => {
       <div class="app-shell__brand">BareZen 管理后台</div>
       <nav class="app-shell__nav" aria-label="主导航">
         <RouterLink to="/dashboard" class="app-shell__nav-item">仪表盘</RouterLink>
+        <RouterLink to="/tenants" class="app-shell__nav-item">租户</RouterLink>
+        <RouterLink to="/catalog" class="app-shell__nav-item">产品目录</RouterLink>
         <RouterLink to="/system/services" class="app-shell__nav-item">系统服务</RouterLink>
       </nav>
     </aside>
