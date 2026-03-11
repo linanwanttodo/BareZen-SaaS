@@ -119,6 +119,19 @@ class TenantApiTest {
     }
 
     @Test
+    void listsTenantsIncludingCreatedOne() throws Exception {
+        String slug = uniqueSlug();
+        assertEquals(200, post("/internal-api/v1/tenants",
+                tenantBody("Listed Tenant", slug)).statusCode());
+
+        HttpResponse<String> response = get("/internal-api/v1/tenants");
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertTrue(response.body().startsWith("{\"data\":["));
+        assertTrue(response.body().contains(slug));
+    }
+
+    @Test
     void addsMemberAndListsMembers() throws Exception {
         String tenantId = createTenant("Members Tenant");
         String userId = UUID.randomUUID().toString();
