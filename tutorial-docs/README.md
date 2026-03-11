@@ -62,6 +62,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 23 | [23-integration-and-acceptance.md](23-integration-and-acceptance.md) | 全量集成与验收 | 已提交 |
 | 24 | [24-identity-auth.md](24-identity-auth.md) | 身份注册登录与 JWT | 已提交 |
 | 25 | [25-tenant-business.md](25-tenant-business.md) | 租户与开发者应用 | 已提交 |
+| 26 | [26-catalog-business.md](26-catalog-business.md) | 产品、套餐与价格 | 已提交 |
 
 ## 4. 提交记录
 

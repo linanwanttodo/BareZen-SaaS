@@ -30,3 +30,4 @@
 | 23 | 23-integration-and-acceptance.md | chore: 完成全量集成与验收 | 已提交 |
 | 24 | 24-identity-auth.md | feat: 实现身份注册登录与 JWT | 已提交 |
 | 25 | 25-tenant-business.md | feat: 实现租户与开发者应用业务 | 已提交 |
+| 26 | 26-catalog-business.md | feat: 实现产品目录业务 | 已提交 |
