@@ -86,6 +86,16 @@ public class TenantService {
     }
 
     /**
+     * 列出全部租户，按创建时间倒序。
+     */
+    @Transactional(readOnly = true)
+    public List<TenantView> listTenants() {
+        return tenantRepository.findAllByOrderByCreatedAtDesc().stream()
+                .map(TenantService::toView)
+                .toList();
+    }
+
+    /**
      * 按 slug 查询租户。
      */
     @Transactional(readOnly = true)

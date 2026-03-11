@@ -42,9 +42,14 @@ public class InternalTenantController {
         return ApiResponse.ok(tenantService.findById(parseTenantId(id)));
     }
 
-    @GetMapping
-    public ApiResponse<TenantView> findBySlug(@RequestParam(required = false) String slug) {
+    @GetMapping(params = "slug")
+    public ApiResponse<TenantView> findBySlug(@RequestParam String slug) {
         return ApiResponse.ok(tenantService.findBySlug(slug));
+    }
+
+    @GetMapping
+    public ApiResponse<List<TenantView>> listTenants() {
+        return ApiResponse.ok(tenantService.listTenants());
     }
 
     @PostMapping("/{id}/members")

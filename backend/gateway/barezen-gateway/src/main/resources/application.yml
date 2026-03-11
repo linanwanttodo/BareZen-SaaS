@@ -29,6 +29,19 @@ spring:
               uri: ${BAREZEN_IDENTITY_URI:http://127.0.0.1:8081}
               predicates:
                 - Path=/platform-api/v1/auth/login
+            # 管理端只读/写接口：重写到服务内部路径，网关统一校验令牌
+            - id: tenant-admin
+              uri: ${BAREZEN_TENANT_URI:http://127.0.0.1:8082}
+              predicates:
+                - Path=/admin-api/v1/tenants/**
+              filters:
+                - RewritePath=/admin-api/v1/tenants(?<segment>.*), /internal-api/v1/tenants${segment}
+            - id: catalog-admin
+              uri: ${BAREZEN_CATALOG_URI:http://127.0.0.1:8083}
+              predicates:
+                - Path=/admin-api/v1/catalog/**
+              filters:
+                - RewritePath=/admin-api/v1/catalog(?<segment>.*), /internal-api/v1/catalog${segment}
 
 server:
   port: ${SERVER_PORT:8080}

@@ -1,6 +1,6 @@
 package com.barezen.saas.common.security.trace;
 
-import java.util.Random;
+import java.security.SecureRandom;
 
 /**
  * Trace ID 生成工具。
@@ -11,7 +11,7 @@ import java.util.Random;
 public final class TraceIds {
 
     private static final char[] HEX = "0123456789abcdef".toCharArray();
-    private static final Random RANDOM = new Random();
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private TraceIds() {
     }

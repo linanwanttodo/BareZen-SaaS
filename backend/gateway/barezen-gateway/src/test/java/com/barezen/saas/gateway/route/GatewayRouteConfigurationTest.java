@@ -54,6 +54,9 @@ class GatewayRouteConfigurationTest {
         List<RouteDefinition> routes = gatewayProperties.getRoutes();
         assertTrue(routes.stream().anyMatch(route -> "platform-system-services".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "platform-system-environment".equals(route.getId())));
+        assertTrue(routes.stream().anyMatch(route -> "identity-auth-login".equals(route.getId())));
+        assertTrue(routes.stream().anyMatch(route -> "tenant-admin".equals(route.getId())));
+        assertTrue(routes.stream().anyMatch(route -> "catalog-admin".equals(route.getId())));
     }
 
     @Test
