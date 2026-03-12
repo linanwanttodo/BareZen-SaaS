@@ -42,6 +42,12 @@ spring:
                 - Path=/admin-api/v1/catalog/**
               filters:
                 - RewritePath=/admin-api/v1/catalog(?<segment>.*), /internal-api/v1/catalog${segment}
+            - id: subscription-admin
+              uri: ${BAREZEN_SUBSCRIPTION_URI:http://127.0.0.1:8084}
+              predicates:
+                - Path=/admin-api/v1/subscriptions/**
+              filters:
+                - RewritePath=/admin-api/v1/subscriptions(?<segment>.*), /internal-api/v1/subscriptions${segment}
 
 server:
   port: ${SERVER_PORT:8080}
