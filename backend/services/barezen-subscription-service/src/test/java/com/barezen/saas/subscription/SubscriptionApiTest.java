@@ -1,0 +1,450 @@
+package com.barezen.saas.subscription;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.barezen.saas.subscription.checkout.CheckoutSessionEntity;
+import com.barezen.saas.subscription.checkout.CheckoutSessionRepository;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Subscription 真实端口接口测试。
+ *
+ * <p>使用 H2 内存库并由 JPA 建表，Flyway 在测试中关闭，不依赖外部 PostgreSQL。</p>
+ */
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "spring.profiles.active=dev",
+                "spring.cloud.nacos.discovery.enabled=false",
+                "spring.cloud.nacos.config.enabled=false",
+                "spring.config.import=",
+                "spring.flyway.enabled=false",
+                "spring.jpa.hibernate.ddl-auto=create-drop",
+                "spring.jpa.open-in-view=false",
+                "spring.datasource.url=jdbc:h2:mem:subscriptionapi;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+                "spring.datasource.driver-class-name=org.h2.Driver",
+                "spring.datasource.username=sa",
+                "spring.datasource.password=",
+                "management.server.port=0",
+                "barezen.security.trust-incoming-trace-parent=false"
+        })
+class SubscriptionApiTest {
+
+    private static final ObjectMapper MAPPER = JsonMapper.builder().build();
+    private static final String BASE = "/internal-api/v1/subscriptions";
+
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
+
+    @LocalServerPort
+    private int serverPort;
+
+    @Autowired
+    private CheckoutSessionRepository checkoutSessionRepository;
+
+    @Test
+    void createsCustomerAndReturnsActiveView() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String email = uniqueEmail();
+
+        HttpResponse<String> response = post(BASE + "/customers",
+                customerBody(tenantId, email, "Demo Customer", "crm-1"));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertNotNull(data.get("id"));
+        assertEquals(tenantId.toString(), data.get("tenantId"));
+        assertEquals(email, data.get("email"));
+        assertEquals("Demo Customer", data.get("name"));
+        assertEquals("crm-1", data.get("externalRef"));
+        assertEquals("ACTIVE", data.get("status"));
+        assertNotNull(data.get("createdAt"));
+        assertNotNull(data.get("updatedAt"));
+        assertFalse(response.body().contains("password"));
+    }
+
+    @Test
+    void duplicateCustomerReturnsConflict() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String email = uniqueEmail();
+        assertEquals(200, post(BASE + "/customers",
+                customerBody(tenantId, email, "First Customer", null)).statusCode());
+
+        HttpResponse<String> second = post(BASE + "/customers",
+                customerBody(tenantId, email, "Second Customer", null));
+
+        assertEquals(409, second.statusCode(), second.body());
+        Map<String, Object> error = errorOf(second.body());
+        assertEquals("COMMON_CONFLICT", error.get("code"));
+        assertTrue(detailsOf(error).containsKey("email"));
+    }
+
+    @Test
+    void getsCustomerByIdAndEmail() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String email = uniqueEmail();
+        String customerId = createCustomer(tenantId, email, "Lookup Customer");
+
+        HttpResponse<String> byId = get(BASE + "/customers/" + customerId);
+        HttpResponse<String> byEmail = get(BASE + "/customers?email="
+                + URLEncoder.encode(email, StandardCharsets.UTF_8)
+                + "&tenantId=" + tenantId);
+
+        assertEquals(200, byId.statusCode(), byId.body());
+        assertEquals(200, byEmail.statusCode(), byEmail.body());
+        assertEquals(customerId, dataOf(byId.body()).get("id"));
+        assertEquals(customerId, dataOf(byEmail.body()).get("id"));
+        assertEquals(email, dataOf(byEmail.body()).get("email"));
+    }
+
+    @Test
+    void createsCheckoutSessionWithOpenStatus() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "Checkout Customer");
+        UUID planId = UUID.randomUUID();
+        UUID priceId = UUID.randomUUID();
+
+        HttpResponse<String> response = post(BASE + "/checkout-sessions",
+                checkoutBody(tenantId, customerId, planId, priceId,
+                        "https://example.com/success", "https://example.com/cancel"));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertNotNull(data.get("id"));
+        assertEquals(tenantId.toString(), data.get("tenantId"));
+        assertEquals(customerId, data.get("customerId"));
+        assertEquals(planId.toString(), data.get("planId"));
+        assertEquals(priceId.toString(), data.get("priceId"));
+        assertEquals("OPEN", data.get("status"));
+        assertEquals("https://example.com/success", data.get("successUrl"));
+        assertEquals("https://example.com/cancel", data.get("cancelUrl"));
+        assertNotNull(data.get("expiresAt"));
+        assertTrue(Instant.parse((String) data.get("expiresAt"))
+                .isAfter(Instant.parse((String) data.get("createdAt"))));
+
+        HttpResponse<String> fetched = get(BASE + "/checkout-sessions/" + data.get("id"));
+        assertEquals(200, fetched.statusCode(), fetched.body());
+        assertEquals("OPEN", dataOf(fetched.body()).get("status"));
+    }
+
+    @Test
+    void invalidUrlReturnsInvalidArgument() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "Url Customer");
+
+        HttpResponse<String> unsafe = post(BASE + "/checkout-sessions",
+                checkoutBody(tenantId, customerId, UUID.randomUUID(), UUID.randomUUID(),
+                        "ftp://example.com/success", null));
+        HttpResponse<String> tooLong = post(BASE + "/checkout-sessions",
+                checkoutBody(tenantId, customerId, UUID.randomUUID(), UUID.randomUUID(),
+                        "https://example.com/" + "a".repeat(500), null));
+
+        assertEquals(400, unsafe.statusCode(), unsafe.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(unsafe.body()).get("code"));
+        assertTrue(detailsOf(errorOf(unsafe.body())).containsKey("successUrl"));
+
+        assertEquals(400, tooLong.statusCode(), tooLong.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(tooLong.body()).get("code"));
+        assertTrue(detailsOf(errorOf(tooLong.body())).containsKey("successUrl"));
+    }
+
+    @Test
+    void completesCheckoutSessionAndCreatesActiveSubscription() throws Exception {
+        Fixture fixture = newSubscription();
+
+        Map<String, Object> subscription = fixture.subscription();
+        assertEquals("ACTIVE", subscription.get("status"));
+        assertEquals(fixture.customerId(), subscription.get("customerId"));
+        assertFalse((Boolean) subscription.get("cancelAtPeriodEnd"));
+        assertNotNull(subscription.get("currentPeriodStart"));
+        assertNotNull(subscription.get("currentPeriodEnd"));
+        assertEquals(Duration.ofDays(30), Duration.between(
+                Instant.parse((String) subscription.get("currentPeriodStart")),
+                Instant.parse((String) subscription.get("currentPeriodEnd"))));
+
+        HttpResponse<String> fetched = get(BASE + "/subscriptions/" + fixture.subscriptionId());
+        assertEquals(200, fetched.statusCode(), fetched.body());
+        assertEquals("ACTIVE", dataOf(fetched.body()).get("status"));
+    }
+
+    @Test
+    void completingTwiceReturnsSameSubscription() throws Exception {
+        Fixture fixture = newSubscription();
+
+        HttpResponse<String> second = post(BASE + "/checkout-sessions/"
+                        + fixture.sessionId() + "/complete",
+                completeBody("pay_" + UUID.randomUUID(), "YEAR", 2));
+
+        assertEquals(200, second.statusCode(), second.body());
+        assertEquals(fixture.subscriptionId(), dataOf(second.body()).get("id"));
+        assertEquals("ACTIVE", dataOf(second.body()).get("status"));
+    }
+
+    @Test
+    void expiredCheckoutSessionCannotBeCompleted() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "Expired Customer");
+        String sessionId = createCheckoutSession(tenantId, customerId);
+
+        CheckoutSessionEntity session = checkoutSessionRepository
+                .findById(UUID.fromString(sessionId))
+                .orElseThrow();
+        session.setExpiresAt(Instant.now().minusSeconds(60));
+        checkoutSessionRepository.saveAndFlush(session);
+
+        HttpResponse<String> response = post(BASE + "/checkout-sessions/" + sessionId + "/complete",
+                completeBody("pay_expired", "MONTH", 1));
+
+        assertEquals(400, response.statusCode(), response.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(response.body()).get("code"));
+        assertTrue(detailsOf(errorOf(response.body())).containsKey("expiresAt"));
+    }
+
+    @Test
+    void listsSubscriptionsByCustomer() throws Exception {
+        Fixture fixture = newSubscription();
+
+        HttpResponse<String> response = get(BASE + "/subscriptions?customerId="
+                + fixture.customerId());
+
+        assertEquals(200, response.statusCode(), response.body());
+        List<Map<String, Object>> subscriptions = dataListOf(response.body());
+        assertEquals(1, subscriptions.size());
+        assertEquals(fixture.subscriptionId(), subscriptions.get(0).get("id"));
+    }
+
+    @Test
+    void schedulesCancellationAtPeriodEnd() throws Exception {
+        Fixture fixture = newSubscription();
+
+        HttpResponse<String> response = post(BASE + "/subscriptions/"
+                + fixture.subscriptionId() + "/cancel",
+                MAPPER.writeValueAsString(Map.of("atPeriodEnd", true)));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals("ACTIVE", data.get("status"));
+        assertTrue((Boolean) data.get("cancelAtPeriodEnd"));
+
+        HttpResponse<String> fetched = get(BASE + "/subscriptions/" + fixture.subscriptionId());
+        assertTrue((Boolean) dataOf(fetched.body()).get("cancelAtPeriodEnd"));
+    }
+
+    @Test
+    void resumesScheduledCancellation() throws Exception {
+        Fixture fixture = newSubscription();
+        assertEquals(200, post(BASE + "/subscriptions/" + fixture.subscriptionId() + "/cancel",
+                MAPPER.writeValueAsString(Map.of("atPeriodEnd", true))).statusCode());
+
+        HttpResponse<String> response = post(BASE + "/subscriptions/"
+                + fixture.subscriptionId() + "/resume", "");
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals("ACTIVE", data.get("status"));
+        assertFalse((Boolean) data.get("cancelAtPeriodEnd"));
+    }
+
+    @Test
+    void cancelsImmediately() throws Exception {
+        Fixture fixture = newSubscription();
+
+        HttpResponse<String> response = post(BASE + "/subscriptions/"
+                + fixture.subscriptionId() + "/cancel",
+                MAPPER.writeValueAsString(Map.of("atPeriodEnd", false)));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals("CANCELED", data.get("status"));
+        assertFalse((Boolean) data.get("cancelAtPeriodEnd"));
+        assertNotNull(data.get("canceledAt"));
+    }
+
+    @Test
+    void resumingCanceledSubscriptionReturnsConflict() throws Exception {
+        Fixture fixture = newSubscription();
+        assertEquals(200, post(BASE + "/subscriptions/" + fixture.subscriptionId() + "/cancel",
+                MAPPER.writeValueAsString(Map.of("atPeriodEnd", false))).statusCode());
+
+        HttpResponse<String> response = post(BASE + "/subscriptions/"
+                + fixture.subscriptionId() + "/resume", "");
+
+        assertEquals(409, response.statusCode(), response.body());
+        assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void unknownSubscriptionReturnsNotFound() throws Exception {
+        String missingId = UUID.randomUUID().toString();
+
+        HttpResponse<String> byId = get(BASE + "/subscriptions/" + missingId);
+        HttpResponse<String> cancel = post(BASE + "/subscriptions/" + missingId + "/cancel",
+                MAPPER.writeValueAsString(Map.of("atPeriodEnd", true)));
+        HttpResponse<String> resume = post(BASE + "/subscriptions/" + missingId + "/resume", "");
+
+        assertEquals(404, byId.statusCode(), byId.body());
+        assertEquals(404, cancel.statusCode(), cancel.body());
+        assertEquals(404, resume.statusCode(), resume.body());
+        assertEquals("COMMON_NOT_FOUND", errorOf(byId.body()).get("code"));
+        assertEquals("COMMON_NOT_FOUND", errorOf(cancel.body()).get("code"));
+        assertEquals("COMMON_NOT_FOUND", errorOf(resume.body()).get("code"));
+    }
+
+    private record Fixture(UUID tenantId,
+                           String customerId,
+                           String sessionId,
+                           String subscriptionId,
+                           Map<String, Object> subscription) {
+    }
+
+    private Fixture newSubscription() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "Subscription Customer");
+        String sessionId = createCheckoutSession(tenantId, customerId);
+
+        HttpResponse<String> completed = post(BASE + "/checkout-sessions/" + sessionId + "/complete",
+                completeBody("pay_" + UUID.randomUUID(), "MONTH", 1));
+        assertEquals(200, completed.statusCode(), completed.body());
+        Map<String, Object> subscription = dataOf(completed.body());
+        return new Fixture(tenantId, customerId, sessionId,
+                (String) subscription.get("id"), subscription);
+    }
+
+    private String createCustomer(UUID tenantId, String email, String name) throws Exception {
+        HttpResponse<String> response = post(BASE + "/customers",
+                customerBody(tenantId, email, name, null));
+        assertEquals(200, response.statusCode(), response.body());
+        return (String) dataOf(response.body()).get("id");
+    }
+
+    private String createCheckoutSession(UUID tenantId, String customerId) throws Exception {
+        HttpResponse<String> response = post(BASE + "/checkout-sessions",
+                checkoutBody(tenantId, customerId, UUID.randomUUID(), UUID.randomUUID(),
+                        "https://example.com/success", "https://example.com/cancel"));
+        assertEquals(200, response.statusCode(), response.body());
+        return (String) dataOf(response.body()).get("id");
+    }
+
+    private HttpResponse<String> post(String path, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> get(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String uniqueEmail() {
+        return "user-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12)
+                + "@example.com";
+    }
+
+    private static String customerBody(UUID tenantId, String email, String name,
+                                       String externalRef) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("tenantId", tenantId.toString());
+        body.put("email", email);
+        body.put("name", name);
+        if (externalRef != null) {
+            body.put("externalRef", externalRef);
+        }
+        return MAPPER.writeValueAsString(body);
+    }
+
+    private static String checkoutBody(UUID tenantId, String customerId, UUID planId, UUID priceId,
+                                       String successUrl, String cancelUrl) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("tenantId", tenantId.toString());
+        body.put("customerId", customerId);
+        body.put("planId", planId.toString());
+        body.put("priceId", priceId.toString());
+        if (successUrl != null) {
+            body.put("successUrl", successUrl);
+        }
+        if (cancelUrl != null) {
+            body.put("cancelUrl", cancelUrl);
+        }
+        return MAPPER.writeValueAsString(body);
+    }
+
+    private static String completeBody(String paymentReference, String billingInterval,
+                                       int intervalCount) throws Exception {
+        return MAPPER.writeValueAsString(Map.of(
+                "paymentReference", paymentReference,
+                "billingInterval", billingInterval,
+                "intervalCount", intervalCount));
+    }
+
+    private static Map<String, Object> dataOf(String body) {
+        Map<String, Object> root = parse(body);
+        Map<String, Object> data = mapOf(root.get("data"));
+        assertNotNull(data, "响应缺少 data: " + body);
+        return data;
+    }
+
+    private static List<Map<String, Object>> dataListOf(String body) {
+        Map<String, Object> root = parse(body);
+        return mapListOf(root.get("data"));
+    }
+
+    private static Map<String, Object> errorOf(String body) {
+        Map<String, Object> root = parse(body);
+        Map<String, Object> error = mapOf(root.get("error"));
+        assertNotNull(error, "响应缺少 error: " + body);
+        return error;
+    }
+
+    private static Map<String, Object> detailsOf(Map<String, Object> error) {
+        Map<String, Object> details = mapOf(error.get("details"));
+        assertNotNull(details, "错误缺少 details: " + error);
+        return details;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> mapOf(Object value) {
+        return value instanceof Map<?, ?> ? (Map<String, Object>) value : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> mapListOf(Object value) {
+        assertTrue(value instanceof List<?>, "期望列表: " + value);
+        return (List<Map<String, Object>>) value;
+    }
+
+    private static Map<String, Object> parse(String body) {
+        return MAPPER.readValue(body, new TypeReference<Map<String, Object>>() {
+        });
+    }
+}

@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
  * Subscription 服务启动入口。
  *
  * <p>本服务负责客户、结账会话与订阅生命周期领域，拥有独立数据库与独立迁移目录。
- * 骨架阶段只提供服务自述与健康检查，不包含业务接口。</p>
+ * 业务接口只暴露在内网 /internal-api 下，不进入网关路由表。</p>
  */
 @SpringBootApplication
 @EnableConfigurationProperties(BareZenSecurityProperties.class)

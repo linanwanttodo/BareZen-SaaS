@@ -1,0 +1,375 @@
+package com.barezen.saas.subscription.service;
+
+import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.core.error.CommonErrorCode;
+import com.barezen.saas.subscription.billing.BillingInterval;
+import com.barezen.saas.subscription.checkout.CheckoutSessionEntity;
+import com.barezen.saas.subscription.checkout.CheckoutSessionRepository;
+import com.barezen.saas.subscription.checkout.CheckoutSessionStatus;
+import com.barezen.saas.subscription.customer.CustomerEntity;
+import com.barezen.saas.subscription.customer.CustomerRepository;
+import com.barezen.saas.subscription.customer.CustomerStatus;
+import com.barezen.saas.subscription.subscription.SubscriptionEntity;
+import com.barezen.saas.subscription.subscription.SubscriptionEventEntity;
+import com.barezen.saas.subscription.subscription.SubscriptionEventRepository;
+import com.barezen.saas.subscription.subscription.SubscriptionEventType;
+import com.barezen.saas.subscription.subscription.SubscriptionRepository;
+import com.barezen.saas.subscription.subscription.SubscriptionStatus;
+import com.barezen.saas.subscription.web.CancelSubscriptionRequest;
+import com.barezen.saas.subscription.web.CheckoutSessionView;
+import com.barezen.saas.subscription.web.CompleteCheckoutSessionRequest;
+import com.barezen.saas.subscription.web.CreateCheckoutSessionRequest;
+import com.barezen.saas.subscription.web.CreateCustomerRequest;
+import com.barezen.saas.subscription.web.CustomerView;
+import com.barezen.saas.subscription.web.SubscriptionView;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 客户、结账会话与订阅业务。
+ */
+@Service
+public class SubscriptionService {
+
+    private static final Duration CHECKOUT_SESSION_TTL = Duration.ofMinutes(30);
+    private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
+
+    private final CustomerRepository customerRepository;
+    private final CheckoutSessionRepository checkoutSessionRepository;
+    private final SubscriptionRepository subscriptionRepository;
+    private final SubscriptionEventRepository subscriptionEventRepository;
+
+    public SubscriptionService(CustomerRepository customerRepository,
+                               CheckoutSessionRepository checkoutSessionRepository,
+                               SubscriptionRepository subscriptionRepository,
+                               SubscriptionEventRepository subscriptionEventRepository) {
+        this.customerRepository = customerRepository;
+        this.checkoutSessionRepository = checkoutSessionRepository;
+        this.subscriptionRepository = subscriptionRepository;
+        this.subscriptionEventRepository = subscriptionEventRepository;
+    }
+
+    /**
+     * 创建客户。同一租户下邮箱唯一，重复返回冲突。
+     */
+    @Transactional
+    public CustomerView createCustomer(CreateCustomerRequest request) {
+        UUID tenantId = requireId(request.tenantId(), "tenantId");
+        String email = SubscriptionRules.requireEmail(request.email());
+        String name = SubscriptionRules.requireName(request.name());
+        String externalRef = SubscriptionRules.normalizeExternalRef(request.externalRef());
+        if (customerRepository.existsByTenantIdAndEmail(tenantId, email)) {
+            throw customerConflict();
+        }
+
+        Instant now = Instant.now();
+        CustomerEntity customer = new CustomerEntity();
+        customer.setId(UUID.randomUUID());
+        customer.setTenantId(tenantId);
+        customer.setEmail(email);
+        customer.setName(name);
+        customer.setExternalRef(externalRef);
+        customer.setStatus(CustomerStatus.ACTIVE);
+        customer.setCreatedAt(now);
+        customer.setUpdatedAt(now);
+
+        try {
+            customerRepository.saveAndFlush(customer);
+        } catch (DataIntegrityViolationException exception) {
+            throw customerConflict();
+        }
+        return toView(customer);
+    }
+
+    /**
+     * 按 ID 查询客户。
+     */
+    @Transactional(readOnly = true)
+    public CustomerView findCustomerById(UUID customerId) {
+        return toView(requireCustomer(customerId));
+    }
+
+    /**
+     * 按租户与邮箱查询客户，邮箱按创建时的归一化规则处理。
+     */
+    @Transactional(readOnly = true)
+    public CustomerView findCustomerByEmail(UUID tenantId, String rawEmail) {
+        UUID requiredTenantId = requireId(tenantId, "tenantId");
+        String email = SubscriptionRules.requireEmail(rawEmail);
+        return customerRepository.findByTenantIdAndEmail(requiredTenantId, email)
+                .map(SubscriptionService::toView)
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
+                        "客户不存在", Map.of("email", "客户不存在")));
+    }
+
+    /**
+     * 创建结账会话，默认30分钟后过期。客户必须属于请求中的租户。
+     */
+    @Transactional
+    public CheckoutSessionView createCheckoutSession(CreateCheckoutSessionRequest request) {
+        UUID tenantId = requireId(request.tenantId(), "tenantId");
+        UUID customerId = requireId(request.customerId(), "customerId");
+        UUID planId = requireId(request.planId(), "planId");
+        UUID priceId = requireId(request.priceId(), "priceId");
+        CustomerEntity customer = requireCustomer(customerId);
+        if (!customer.getTenantId().equals(tenantId)) {
+            throw customerNotFound();
+        }
+        String successUrl = SubscriptionRules.normalizeOptionalUrl(
+                request.successUrl(), "successUrl");
+        String cancelUrl = SubscriptionRules.normalizeOptionalUrl(
+                request.cancelUrl(), "cancelUrl");
+
+        Instant now = Instant.now();
+        CheckoutSessionEntity session = new CheckoutSessionEntity();
+        session.setId(UUID.randomUUID());
+        session.setTenantId(tenantId);
+        session.setCustomerId(customerId);
+        session.setPlanId(planId);
+        session.setPriceId(priceId);
+        session.setStatus(CheckoutSessionStatus.OPEN);
+        session.setSuccessUrl(successUrl);
+        session.setCancelUrl(cancelUrl);
+        session.setExpiresAt(now.plus(CHECKOUT_SESSION_TTL));
+        session.setCreatedAt(now);
+        checkoutSessionRepository.saveAndFlush(session);
+        return toView(session);
+    }
+
+    /**
+     * 按 ID 查询结账会话。
+     */
+    @Transactional(readOnly = true)
+    public CheckoutSessionView findCheckoutSessionById(UUID checkoutSessionId) {
+        return toView(requireCheckoutSession(checkoutSessionId));
+    }
+
+    /**
+     * 完成结账会话并创建 ACTIVE 订阅。
+     *
+     * <p>同一会话重复完成时返回首次创建的订阅，不重复创建订阅与事件。</p>
+     */
+    @Transactional
+    public SubscriptionView completeCheckoutSession(UUID checkoutSessionId,
+                                                    CompleteCheckoutSessionRequest request) {
+        CheckoutSessionEntity session = requireCheckoutSession(checkoutSessionId);
+        if (session.getStatus() == CheckoutSessionStatus.COMPLETED) {
+            return findSubscriptionOfCompletedSession(session.getId());
+        }
+        Instant now = Instant.now();
+        if (!SubscriptionRules.canComplete(session.getStatus(), session.getExpiresAt(), now)) {
+            if (session.getStatus() == CheckoutSessionStatus.OPEN) {
+                throw invalid("expiresAt", "结账会话已过期");
+            }
+            throw invalid("status", "只有 OPEN 状态的结账会话可以完成");
+        }
+
+        String paymentReference = SubscriptionRules.requirePaymentReference(
+                request.paymentReference());
+        BillingInterval billingInterval = SubscriptionRules.parseBillingInterval(
+                request.billingInterval());
+        int intervalCount = SubscriptionRules.requireIntervalCount(request.intervalCount());
+
+        SubscriptionEntity subscription = new SubscriptionEntity();
+        subscription.setId(UUID.randomUUID());
+        subscription.setTenantId(session.getTenantId());
+        subscription.setCustomerId(session.getCustomerId());
+        subscription.setPlanId(session.getPlanId());
+        subscription.setPriceId(session.getPriceId());
+        subscription.setStatus(SubscriptionStatus.ACTIVE);
+        subscription.setCurrentPeriodStart(now);
+        subscription.setCurrentPeriodEnd(
+                SubscriptionRules.periodEnd(now, billingInterval, intervalCount));
+        subscription.setCancelAtPeriodEnd(false);
+        subscription.setCreatedAt(now);
+        subscription.setUpdatedAt(now);
+        subscriptionRepository.saveAndFlush(subscription);
+
+        session.setStatus(CheckoutSessionStatus.COMPLETED);
+        session.setCompletedAt(now);
+        session.setPaymentReference(paymentReference);
+        checkoutSessionRepository.save(session);
+
+        appendEvent(subscription.getId(), SubscriptionEventType.CREATED,
+                checkoutSessionDetail(session.getId()));
+        return toView(subscription);
+    }
+
+    /**
+     * 按 ID 查询订阅。
+     */
+    @Transactional(readOnly = true)
+    public SubscriptionView findSubscriptionById(UUID subscriptionId) {
+        return toView(requireSubscription(subscriptionId));
+    }
+
+    /**
+     * 按客户列出订阅，按创建时间倒序。
+     */
+    @Transactional(readOnly = true)
+    public List<SubscriptionView> listSubscriptionsByCustomer(UUID customerId) {
+        UUID requiredCustomerId = requireId(customerId, "customerId");
+        return subscriptionRepository.findByCustomerIdOrderByCreatedAtDesc(requiredCustomerId)
+                .stream()
+                .map(SubscriptionService::toView)
+                .toList();
+    }
+
+    /**
+     * 取消订阅。周期结束时取消只做标记，立即取消写入状态与时间并记录事件。
+     */
+    @Transactional
+    public SubscriptionView cancelSubscription(UUID subscriptionId,
+                                               CancelSubscriptionRequest request) {
+        SubscriptionEntity subscription = requireSubscription(subscriptionId);
+        if (request == null || request.atPeriodEnd() == null) {
+            throw invalid("atPeriodEnd", "atPeriodEnd 不能为空");
+        }
+        Instant now = Instant.now();
+        if (request.atPeriodEnd()) {
+            if (!SubscriptionRules.canScheduleCancel(subscription.getStatus())) {
+                throw cancelConflict();
+            }
+            if (!subscription.isCancelAtPeriodEnd()) {
+                subscription.setCancelAtPeriodEnd(true);
+                subscription.setUpdatedAt(now);
+                subscriptionRepository.save(subscription);
+                appendEvent(subscription.getId(), SubscriptionEventType.CANCEL_SCHEDULED,
+                        "cancelAtPeriodEnd=true");
+            }
+            return toView(subscription);
+        }
+
+        if (!SubscriptionRules.canCancelNow(subscription.getStatus())) {
+            throw cancelConflict();
+        }
+        subscription.setStatus(SubscriptionStatus.CANCELED);
+        subscription.setCancelAtPeriodEnd(false);
+        subscription.setCanceledAt(now);
+        subscription.setUpdatedAt(now);
+        subscriptionRepository.save(subscription);
+        appendEvent(subscription.getId(), SubscriptionEventType.CANCELED, "immediate");
+        return toView(subscription);
+    }
+
+    /**
+     * 撤销周期结束时取消的计划。只有 ACTIVE 且已计划取消的订阅可以恢复。
+     */
+    @Transactional
+    public SubscriptionView resumeSubscription(UUID subscriptionId) {
+        SubscriptionEntity subscription = requireSubscription(subscriptionId);
+        if (!SubscriptionRules.canResume(subscription.getStatus(),
+                subscription.isCancelAtPeriodEnd())) {
+            throw resumeConflict();
+        }
+        subscription.setCancelAtPeriodEnd(false);
+        subscription.setUpdatedAt(Instant.now());
+        subscriptionRepository.save(subscription);
+        appendEvent(subscription.getId(), SubscriptionEventType.RESUMED,
+                "cancelAtPeriodEnd=false");
+        return toView(subscription);
+    }
+
+    private SubscriptionView findSubscriptionOfCompletedSession(UUID checkoutSessionId) {
+        return subscriptionEventRepository
+                .findFirstByTypeAndDetailOrderByCreatedAtAsc(
+                        SubscriptionEventType.CREATED, checkoutSessionDetail(checkoutSessionId))
+                .flatMap(event -> subscriptionRepository.findById(event.getSubscriptionId()))
+                .map(SubscriptionService::toView)
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.CONFLICT,
+                        "结账会话已完成", Map.of("id", "已完成会话缺少订阅记录")));
+    }
+
+    private void appendEvent(UUID subscriptionId, SubscriptionEventType type, String detail) {
+        SubscriptionEventEntity event = new SubscriptionEventEntity();
+        event.setId(UUID.randomUUID());
+        event.setSubscriptionId(subscriptionId);
+        event.setType(type);
+        event.setDetail(detail);
+        event.setCreatedAt(Instant.now());
+        subscriptionEventRepository.save(event);
+    }
+
+    private CustomerEntity requireCustomer(UUID customerId) {
+        return customerRepository.findById(requireId(customerId, "customerId"))
+                .orElseThrow(SubscriptionService::customerNotFound);
+    }
+
+    private CheckoutSessionEntity requireCheckoutSession(UUID checkoutSessionId) {
+        return checkoutSessionRepository.findById(requireId(checkoutSessionId, "checkoutSessionId"))
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
+                        "结账会话不存在", Map.of("id", "结账会话不存在")));
+    }
+
+    private SubscriptionEntity requireSubscription(UUID subscriptionId) {
+        return subscriptionRepository.findById(requireId(subscriptionId, "subscriptionId"))
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
+                        "订阅不存在", Map.of("id", "订阅不存在")));
+    }
+
+    private static UUID requireId(UUID id, String field) {
+        if (id == null) {
+            throw invalid(field, field + " 不能为空");
+        }
+        return id;
+    }
+
+    private static String checkoutSessionDetail(UUID checkoutSessionId) {
+        return "checkoutSessionId=" + checkoutSessionId;
+    }
+
+    private static CustomerView toView(CustomerEntity customer) {
+        return new CustomerView(customer.getId(), customer.getTenantId(), customer.getEmail(),
+                customer.getName(), customer.getExternalRef(), customer.getStatus().name(),
+                customer.getCreatedAt(), customer.getUpdatedAt());
+    }
+
+    private static CheckoutSessionView toView(CheckoutSessionEntity session) {
+        return new CheckoutSessionView(session.getId(), session.getTenantId(),
+                session.getCustomerId(), session.getPlanId(), session.getPriceId(),
+                session.getStatus().name(), session.getSuccessUrl(), session.getCancelUrl(),
+                session.getExpiresAt(), session.getCreatedAt(), session.getCompletedAt(),
+                session.getPaymentReference());
+    }
+
+    private static SubscriptionView toView(SubscriptionEntity subscription) {
+        return new SubscriptionView(subscription.getId(), subscription.getTenantId(),
+                subscription.getCustomerId(), subscription.getPlanId(), subscription.getPriceId(),
+                subscription.getStatus().name(), subscription.getCurrentPeriodStart(),
+                subscription.getCurrentPeriodEnd(), subscription.isCancelAtPeriodEnd(),
+                subscription.getCreatedAt(), subscription.getUpdatedAt(),
+                subscription.getCanceledAt());
+    }
+
+    private static BareZenException invalid(String field, String hint) {
+        return new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                INVALID_ARGUMENT_MESSAGE, Map.of(field, hint));
+    }
+
+    private static BareZenException customerNotFound() {
+        return new BareZenException(CommonErrorCode.NOT_FOUND,
+                "客户不存在", Map.of("customerId", "该租户下客户不存在"));
+    }
+
+    private static BareZenException customerConflict() {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "客户邮箱已被使用", Map.of("email", "该租户下邮箱已被使用"));
+    }
+
+    private static BareZenException cancelConflict() {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "当前订阅不能取消", Map.of("status", "只有 ACTIVE 订阅可以取消"));
+    }
+
+    private static BareZenException resumeConflict() {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "当前订阅不能恢复",
+                Map.of("cancelAtPeriodEnd", "只有已计划周期结束时取消的 ACTIVE 订阅可以恢复"));
+    }
+}

@@ -1,0 +1,191 @@
+package com.barezen.saas.subscription.service;
+
+import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.core.error.CommonErrorCode;
+import com.barezen.saas.subscription.billing.BillingInterval;
+import com.barezen.saas.subscription.checkout.CheckoutSessionStatus;
+import com.barezen.saas.subscription.subscription.SubscriptionStatus;
+import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * Subscription 领域规则：客户资料、回调 URL、计费周期与状态转换。
+ */
+public final class SubscriptionRules {
+
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    private static final Set<String> ALLOWED_URL_SCHEMES = Set.of("http", "https");
+
+    private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
+    private static final String EMAIL_HINT = "邮箱格式不正确且长度不能超过320个字符";
+    private static final String NAME_HINT = "名称不能为空且长度不能超过100个字符";
+    private static final String EXTERNAL_REF_HINT = "外部引用长度不能超过100个字符";
+    private static final String URL_HINT = "链接需为 http 或 https 地址且长度不能超过500个字符";
+    private static final String PAYMENT_REFERENCE_HINT = "支付引用不能为空且长度不能超过100个字符";
+    private static final String BILLING_INTERVAL_HINT = "计费周期只能为 MONTH 或 YEAR";
+    private static final String INTERVAL_COUNT_HINT = "计费周期数量需在1到12之间";
+
+    private static final int MAX_EMAIL_LENGTH = 320;
+    private static final int MAX_NAME_LENGTH = 100;
+    private static final int MAX_EXTERNAL_REF_LENGTH = 100;
+    private static final int MAX_URL_LENGTH = 500;
+    private static final int MAX_PAYMENT_REFERENCE_LENGTH = 100;
+    private static final int MAX_INTERVAL_COUNT = 12;
+
+    private SubscriptionRules() {
+    }
+
+    /**
+     * 邮箱去除首尾空白并转为小写，保证同租户内唯一性判断一致。
+     */
+    public static String requireEmail(String rawEmail) {
+        String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase(Locale.ROOT);
+        if (email.isEmpty() || email.length() > MAX_EMAIL_LENGTH
+                || !EMAIL_PATTERN.matcher(email).matches()) {
+            throw invalid("email", EMAIL_HINT);
+        }
+        return email;
+    }
+
+    /**
+     * 客户名称去除首尾空白，长度1到100。
+     */
+    public static String requireName(String rawName) {
+        String name = rawName == null ? "" : rawName.trim();
+        if (name.isEmpty() || name.length() > MAX_NAME_LENGTH) {
+            throw invalid("name", NAME_HINT);
+        }
+        return name;
+    }
+
+    /**
+     * 外部引用可为空，非空时去除首尾空白且不超过100个字符。
+     */
+    public static String normalizeExternalRef(String rawExternalRef) {
+        if (rawExternalRef == null) {
+            return null;
+        }
+        String externalRef = rawExternalRef.trim();
+        if (externalRef.isEmpty()) {
+            return null;
+        }
+        if (externalRef.length() > MAX_EXTERNAL_REF_LENGTH) {
+            throw invalid("externalRef", EXTERNAL_REF_HINT);
+        }
+        return externalRef;
+    }
+
+    /**
+     * 可选回调链接：空值返回 null，非空时只允许 http/https 且不超过500个字符。
+     */
+    public static String normalizeOptionalUrl(String rawUrl, String field) {
+        if (rawUrl == null) {
+            return null;
+        }
+        String url = rawUrl.trim();
+        if (url.isEmpty()) {
+            return null;
+        }
+        if (url.length() > MAX_URL_LENGTH) {
+            throw invalid(field, URL_HINT);
+        }
+        try {
+            URI uri = URI.create(url);
+            String scheme = uri.getScheme();
+            if (scheme == null || uri.getHost() == null
+                    || !ALLOWED_URL_SCHEMES.contains(scheme.toLowerCase(Locale.ROOT))) {
+                throw invalid(field, URL_HINT);
+            }
+        } catch (IllegalArgumentException exception) {
+            throw invalid(field, URL_HINT);
+        }
+        return url;
+    }
+
+    /**
+     * 支付引用去除首尾空白，长度1到100。
+     */
+    public static String requirePaymentReference(String rawPaymentReference) {
+        String paymentReference = rawPaymentReference == null ? "" : rawPaymentReference.trim();
+        if (paymentReference.isEmpty()
+                || paymentReference.length() > MAX_PAYMENT_REFERENCE_LENGTH) {
+            throw invalid("paymentReference", PAYMENT_REFERENCE_HINT);
+        }
+        return paymentReference;
+    }
+
+    /**
+     * 只接受 MONTH、YEAR 两种计费周期。
+     */
+    public static BillingInterval parseBillingInterval(String rawInterval) {
+        String interval = rawInterval == null ? null : rawInterval.trim();
+        if (interval == null || interval.isEmpty()) {
+            throw invalid("billingInterval", BILLING_INTERVAL_HINT);
+        }
+        try {
+            return BillingInterval.valueOf(interval);
+        } catch (IllegalArgumentException exception) {
+            throw invalid("billingInterval", BILLING_INTERVAL_HINT);
+        }
+    }
+
+    /**
+     * 计费周期数量需在1到12之间。
+     */
+    public static int requireIntervalCount(Integer rawCount) {
+        if (rawCount == null || rawCount < 1 || rawCount > MAX_INTERVAL_COUNT) {
+            throw invalid("intervalCount", INTERVAL_COUNT_HINT);
+        }
+        return rawCount;
+    }
+
+    /**
+     * 无法从 Catalog 服务读取套餐周期，先按 MONTH 30 天、YEAR 365 天计算。
+     */
+    public static Instant periodEnd(Instant start, BillingInterval interval, int intervalCount) {
+        long daysPerInterval = interval == BillingInterval.MONTH ? 30L : 365L;
+        return start.plus(Duration.ofDays(daysPerInterval * intervalCount));
+    }
+
+    /**
+     * 只有 OPEN 且未过期的会话可以完成。
+     */
+    public static boolean canComplete(CheckoutSessionStatus status, Instant expiresAt, Instant now) {
+        return status == CheckoutSessionStatus.OPEN
+                && expiresAt != null
+                && now != null
+                && expiresAt.isAfter(now);
+    }
+
+    /**
+     * 只有 ACTIVE 订阅可以计划在周期结束时取消。
+     */
+    public static boolean canScheduleCancel(SubscriptionStatus status) {
+        return status == SubscriptionStatus.ACTIVE;
+    }
+
+    /**
+     * 只有 ACTIVE 订阅可以立即取消。
+     */
+    public static boolean canCancelNow(SubscriptionStatus status) {
+        return status == SubscriptionStatus.ACTIVE;
+    }
+
+    /**
+     * 只有仍为 ACTIVE 且已计划周期结束时取消的订阅可以恢复。
+     */
+    public static boolean canResume(SubscriptionStatus status, boolean cancelAtPeriodEnd) {
+        return status == SubscriptionStatus.ACTIVE && cancelAtPeriodEnd;
+    }
+
+    private static BareZenException invalid(String field, String hint) {
+        return new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                INVALID_ARGUMENT_MESSAGE, Map.of(field, hint));
+    }
+}

@@ -1,4 +1,9 @@
 # 生产环境：缺少安全配置时启动失败（由 SecurityStartupGuard 校验）
+spring:
+  flyway:
+    # 生产环境不加载 db/seed 中的开发演示客户
+    locations: classpath:db/migration
+
 barezen:
   security:
     authentication-enabled: true
