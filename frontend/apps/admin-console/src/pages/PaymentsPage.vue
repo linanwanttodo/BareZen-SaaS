@@ -1,0 +1,321 @@
+<script setup lang="ts">
+/**
+ * 支付意图与退款。
+ *
+ * 使用 manual 渠道完成本地确认与退款；金额按分保存，页面以元输入。
+ */
+import { ref } from "vue";
+import {
+  confirmPaymentIntent,
+  createPaymentIntent,
+  createRefund,
+  getPaymentIntents,
+} from "@barezen/api-client";
+import type { PaymentIntentView } from "@barezen/shared-types";
+import { PlatformApiError } from "@barezen/shared-utils";
+import { StateBlock } from "@barezen/ui";
+import { readSession } from "@/auth";
+
+const apiBase = import.meta.env.VITE_API_BASE ?? "";
+const customerId = ref("00000000-0000-0000-0000-000000000211");
+const tenantId = ref("00000000-0000-0000-0000-000000000201");
+const state = ref<"idle" | "loading" | "ready" | "error">("idle");
+const intents = ref<PaymentIntentView[]>([]);
+const amountYuan = ref("99.00");
+const description = ref("本地演示支付");
+const actionError = ref("");
+const submitting = ref(false);
+
+function token(): string | undefined {
+  return readSession()?.accessToken;
+}
+
+function newKey(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
+async function load(): Promise<void> {
+  actionError.value = "";
+  state.value = "loading";
+  try {
+    intents.value = await getPaymentIntents(apiBase, customerId.value.trim(), token());
+    state.value = "ready";
+  } catch (error) {
+    actionError.value = error instanceof PlatformApiError ? error.message : "支付列表加载失败";
+    state.value = "error";
+  }
+}
+
+async function submitIntent(): Promise<void> {
+  actionError.value = "";
+  const yuan = Number(amountYuan.value);
+  if (!Number.isFinite(yuan) || yuan <= 0) {
+    actionError.value = "金额必须大于 0";
+    return;
+  }
+  submitting.value = true;
+  try {
+    await createPaymentIntent(
+      apiBase,
+      {
+        tenantId: tenantId.value.trim(),
+        customerId: customerId.value.trim(),
+        amount: Math.round(yuan * 100),
+        currency: "CNY",
+        description: description.value.trim() || undefined,
+        idempotencyKey: newKey("intent"),
+      },
+      token(),
+    );
+    await load();
+  } catch (error) {
+    actionError.value = error instanceof PlatformApiError ? error.message : "创建支付失败";
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function confirm(intent: PaymentIntentView): Promise<void> {
+  actionError.value = "";
+  try {
+    const updated = await confirmPaymentIntent(
+      apiBase,
+      intent.id,
+      newKey("manual"),
+      token(),
+    );
+    replace(updated);
+  } catch (error) {
+    actionError.value = error instanceof PlatformApiError ? error.message : "确认支付失败";
+  }
+}
+
+async function refund(intent: PaymentIntentView): Promise<void> {
+  actionError.value = "";
+  try {
+    await createRefund(
+      apiBase,
+      intent.id,
+      {
+        amount: intent.amount,
+        reason: "本地演示退款",
+        idempotencyKey: newKey("refund"),
+      },
+      token(),
+    );
+    await load();
+  } catch (error) {
+    actionError.value = error instanceof PlatformApiError ? error.message : "退款失败";
+  }
+}
+
+function replace(updated: PaymentIntentView): void {
+  intents.value = intents.value.map((item) => (item.id === updated.id ? updated : item));
+}
+
+function formatAmount(amount: number, currency: string): string {
+  return `${(amount / 100).toFixed(2)} ${currency}`;
+}
+
+function formatTime(value: string): string {
+  return new Date(value).toLocaleString("zh-CN");
+}
+
+function formatStatus(status: string): string {
+  switch (status) {
+    case "SUCCEEDED":
+      return "成功";
+    case "PARTIALLY_REFUNDED":
+      return "部分退款";
+    case "REFUNDED":
+      return "已退款";
+    case "REQUIRES_CONFIRMATION":
+      return "待确认";
+    case "FAILED":
+      return "失败";
+    case "CANCELED":
+      return "已取消";
+    default:
+      return status;
+  }
+}
+</script>
+
+<template>
+  <section>
+    <h1 class="page-title">支付</h1>
+    <p class="page-note">本地 manual 渠道：确认与退款都会成功，生产需替换为真实渠道。</p>
+
+    <form class="payment-form" @submit.prevent="load">
+      <label>
+        <span>客户 ID</span>
+        <input v-model="customerId" required />
+      </label>
+      <button type="submit">查询支付</button>
+    </form>
+
+    <form class="payment-form" @submit.prevent="submitIntent">
+      <label>
+        <span>金额（元）</span>
+        <input v-model="amountYuan" type="number" min="0.01" step="0.01" required />
+      </label>
+      <label>
+        <span>说明</span>
+        <input v-model="description" maxlength="200" />
+      </label>
+      <button type="submit" :disabled="submitting">创建支付</button>
+    </form>
+
+    <p v-if="actionError" class="form-error" role="alert">{{ actionError }}</p>
+
+    <StateBlock v-if="state === 'idle'" kind="empty" title="输入客户 ID 后查询支付" />
+    <StateBlock v-else-if="state === 'loading'" kind="loading" />
+    <StateBlock v-else-if="state === 'error'" kind="error" title="支付加载失败" @retry="load" />
+    <StateBlock v-else-if="intents.length === 0" kind="empty" title="该客户暂无支付记录" />
+    <table v-else class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">金额</th>
+          <th scope="col">状态</th>
+          <th scope="col">渠道</th>
+          <th scope="col">创建时间</th>
+          <th scope="col">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="intent in intents" :key="intent.id">
+          <td data-label="金额">{{ formatAmount(intent.amount, intent.currency) }}</td>
+          <td data-label="状态">{{ formatStatus(intent.status) }}</td>
+          <td data-label="渠道">{{ intent.provider }}</td>
+          <td data-label="创建时间">{{ formatTime(intent.createdAt) }}</td>
+          <td data-label="操作" class="actions">
+            <button
+              v-if="intent.status === 'REQUIRES_CONFIRMATION'"
+              type="button"
+              @click="confirm(intent)"
+            >
+              确认支付
+            </button>
+            <button
+              v-else-if="intent.status === 'SUCCEEDED' || intent.status === 'PARTIALLY_REFUNDED'"
+              type="button"
+              class="danger"
+              @click="refund(intent)"
+            >
+              退款
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</template>
+
+<style scoped>
+.page-title {
+  margin: 0 0 var(--bz-space-1);
+  font-size: var(--bz-text-xl);
+}
+
+.page-note {
+  margin: 0 0 var(--bz-space-4);
+  color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-sm);
+}
+
+.payment-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bz-space-3);
+  align-items: flex-end;
+  margin-bottom: var(--bz-space-3);
+}
+
+.payment-form label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bz-space-1);
+  font-size: var(--bz-text-sm);
+  color: var(--bz-color-text-secondary);
+}
+
+.payment-form input {
+  height: 34px;
+  min-width: 220px;
+  padding: 0 var(--bz-space-2);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-sm);
+  font-size: var(--bz-text-base);
+}
+
+.payment-form button,
+.actions button {
+  height: 34px;
+  padding: 0 var(--bz-space-3);
+  border: none;
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-accent);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  gap: var(--bz-space-2);
+  flex-wrap: wrap;
+}
+
+.actions button {
+  height: auto;
+  padding: var(--bz-space-1) var(--bz-space-2);
+  font-size: var(--bz-text-sm);
+}
+
+.actions button.danger {
+  background: var(--bz-color-down);
+}
+
+.form-error {
+  margin: 0 0 var(--bz-space-3);
+  color: var(--bz-color-down);
+  font-size: var(--bz-text-sm);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bz-color-bg);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+}
+
+.data-table th,
+.data-table td {
+  padding: var(--bz-space-2) var(--bz-space-3);
+  border-bottom: var(--bz-border-width) solid var(--bz-color-border);
+  text-align: left;
+  font-size: var(--bz-text-sm);
+}
+
+@media (max-width: 720px) {
+  .data-table thead {
+    display: none;
+  }
+
+  .data-table tr {
+    display: block;
+    border-bottom: var(--bz-border-width) solid var(--bz-color-border);
+    padding: var(--bz-space-2) 0;
+  }
+
+  .data-table td {
+    display: flex;
+    justify-content: space-between;
+    border: none;
+  }
+
+  .data-table td::before {
+    content: attr(data-label);
+    color: var(--bz-color-text-secondary);
+  }
+}
+</style>

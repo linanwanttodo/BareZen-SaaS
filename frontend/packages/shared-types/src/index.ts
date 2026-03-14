@@ -153,6 +153,30 @@ export interface SubscriptionView {
   canceledAt: string | null;
 }
 
+export interface PaymentIntentView {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  subscriptionId: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  provider: string;
+  providerReference: string | null;
+  description: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RefundView {
+  id: string;
+  paymentIntentId: string;
+  amount: number;
+  status: string;
+  reason: string | null;
+  createdAt: string;
+}
+
 /**
  * 统一错误结构，与后端 ApiError 一致。
  */

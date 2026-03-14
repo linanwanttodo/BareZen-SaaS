@@ -4,6 +4,7 @@ import App from "./App.vue";
 import CatalogPage from "./pages/CatalogPage.vue";
 import DashboardPage from "./pages/DashboardPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
+import PaymentsPage from "./pages/PaymentsPage.vue";
 import ServicesPage from "./pages/ServicesPage.vue";
 import SubscriptionsPage from "./pages/SubscriptionsPage.vue";
 import TenantsPage from "./pages/TenantsPage.vue";
@@ -25,6 +26,7 @@ const router = createRouter({
     { path: "/tenants", name: "tenants", component: TenantsPage },
     { path: "/catalog", name: "catalog", component: CatalogPage },
     { path: "/subscriptions", name: "subscriptions", component: SubscriptionsPage },
+    { path: "/payments", name: "payments", component: PaymentsPage },
     { path: "/system/services", name: "services", component: ServicesPage },
   ],
 });

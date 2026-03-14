@@ -6,7 +6,9 @@ import type {
   CustomerView,
   PriceView,
   ProductDetailView,
+  PaymentIntentView,
   ProductView,
+  RefundView,
   SubscriptionView,
   ServiceStatusResponse,
   TenantView,
@@ -180,5 +182,68 @@ export async function resumeSubscription(
     apiBase,
     `/admin-api/v1/subscriptions/subscriptions/${subscriptionId}/resume`,
     { method: "POST", headers: authHeaders(accessToken) },
+  );
+}
+
+export async function getPaymentIntents(
+  apiBase: string,
+  customerId: string,
+  accessToken?: string,
+): Promise<PaymentIntentView[]> {
+  const query = `?customerId=${encodeURIComponent(customerId)}`;
+  return requestPlatformApi<PaymentIntentView[]>(
+    apiBase,
+    `/admin-api/v1/payments/intents${query}`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function createPaymentIntent(
+  apiBase: string,
+  request: {
+    tenantId: string;
+    customerId: string;
+    subscriptionId?: string;
+    amount: number;
+    currency: string;
+    description?: string;
+    idempotencyKey: string;
+  },
+  accessToken?: string,
+): Promise<PaymentIntentView> {
+  return requestPlatformApi<PaymentIntentView>(apiBase, "/admin-api/v1/payments/intents", {
+    method: "POST",
+    body: JSON.stringify(request),
+    headers: authHeaders(accessToken),
+  });
+}
+
+export async function confirmPaymentIntent(
+  apiBase: string,
+  intentId: string,
+  providerReference: string,
+  accessToken?: string,
+): Promise<PaymentIntentView> {
+  return requestPlatformApi<PaymentIntentView>(
+    apiBase,
+    `/admin-api/v1/payments/intents/${intentId}/confirm`,
+    {
+      method: "POST",
+      body: JSON.stringify({ providerReference }),
+      headers: authHeaders(accessToken),
+    },
+  );
+}
+
+export async function createRefund(
+  apiBase: string,
+  intentId: string,
+  request: { amount: number; reason?: string; idempotencyKey: string },
+  accessToken?: string,
+): Promise<RefundView> {
+  return requestPlatformApi<RefundView>(
+    apiBase,
+    `/admin-api/v1/payments/intents/${intentId}/refunds`,
+    { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },
   );
 }
