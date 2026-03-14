@@ -156,6 +156,7 @@ services:
       BAREZEN_TENANT_URI: "http://tenant-service:8080"
       BAREZEN_CATALOG_URI: "http://catalog-service:8080"
       BAREZEN_SUBSCRIPTION_URI: "http://subscription-service:8080"
+      BAREZEN_PAYMENT_URI: "http://payment-service:8080"
       BAREZEN_GATEWAY_JWT_SECRET: "barezen-identity-dev-only-signing-key-0123456789"
     ports:
       - "127.0.0.1:8080:8080"

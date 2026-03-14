@@ -42,3 +42,9 @@ spring:
                 - Path=/admin-api/v1/subscriptions/**
               filters:
                 - RewritePath=/admin-api/v1/subscriptions(?<segment>.*), /internal-api/v1/subscriptions${segment}
+            - id: payment-admin
+              uri: ${BAREZEN_PAYMENT_URI:http://payment-service:8080}
+              predicates:
+                - Path=/admin-api/v1/payments/**
+              filters:
+                - RewritePath=/admin-api/v1/payments(?<segment>.*), /internal-api/v1/payments${segment}
