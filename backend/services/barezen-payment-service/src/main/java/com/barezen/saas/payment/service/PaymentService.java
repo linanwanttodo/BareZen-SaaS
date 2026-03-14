@@ -1,0 +1,277 @@
+package com.barezen.saas.payment.service;
+
+import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.core.error.CommonErrorCode;
+import com.barezen.saas.payment.intent.PaymentIntentEntity;
+import com.barezen.saas.payment.intent.PaymentIntentRepository;
+import com.barezen.saas.payment.intent.PaymentIntentStatus;
+import com.barezen.saas.payment.messaging.PaymentEventPublisher;
+import com.barezen.saas.payment.provider.PaymentProvider;
+import com.barezen.saas.payment.refund.RefundEntity;
+import com.barezen.saas.payment.refund.RefundRepository;
+import com.barezen.saas.payment.refund.RefundStatus;
+import com.barezen.saas.payment.web.ConfirmPaymentIntentRequest;
+import com.barezen.saas.payment.web.CreatePaymentIntentRequest;
+import com.barezen.saas.payment.web.CreateRefundRequest;
+import com.barezen.saas.payment.web.PaymentIntentView;
+import com.barezen.saas.payment.web.RefundView;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 支付意图与退款业务。
+ */
+@Service
+public class PaymentService {
+
+    private static final String DEFAULT_PROVIDER = "manual";
+    private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
+
+    private final PaymentIntentRepository paymentIntentRepository;
+    private final RefundRepository refundRepository;
+    private final Map<String, PaymentProvider> paymentProviders;
+    private final PaymentEventPublisher paymentEventPublisher;
+
+    public PaymentService(PaymentIntentRepository paymentIntentRepository,
+                          RefundRepository refundRepository,
+                          Map<String, PaymentProvider> paymentProviders,
+                          PaymentEventPublisher paymentEventPublisher) {
+        this.paymentIntentRepository = paymentIntentRepository;
+        this.refundRepository = refundRepository;
+        this.paymentProviders = paymentProviders;
+        this.paymentEventPublisher = paymentEventPublisher;
+    }
+
+    /**
+     * 创建支付意图。同一幂等键重复调用返回已有记录，金额或币种不同则冲突。
+     */
+    @Transactional
+    public PaymentIntentView createIntent(CreatePaymentIntentRequest request) {
+        UUID tenantId = requireId(request.tenantId(), "tenantId");
+        UUID customerId = requireId(request.customerId(), "customerId");
+        long amount = PaymentRules.requireAmount(request.amount());
+        String currency = PaymentRules.requireCurrency(request.currency());
+        String description = PaymentRules.normalizeDescription(request.description());
+        String idempotencyKey = PaymentRules.requireIdempotencyKey(request.idempotencyKey());
+
+        PaymentIntentEntity existing = paymentIntentRepository
+                .findByIdempotencyKey(idempotencyKey).orElse(null);
+        if (existing != null) {
+            return toView(requireCompatible(existing, amount, currency));
+        }
+
+        Instant now = Instant.now();
+        PaymentIntentEntity intent = new PaymentIntentEntity();
+        intent.setId(UUID.randomUUID());
+        intent.setTenantId(tenantId);
+        intent.setCustomerId(customerId);
+        intent.setSubscriptionId(request.subscriptionId());
+        intent.setAmount(amount);
+        intent.setCurrency(currency);
+        intent.setStatus(PaymentIntentStatus.REQUIRES_CONFIRMATION);
+        intent.setProvider(DEFAULT_PROVIDER);
+        intent.setDescription(description);
+        intent.setIdempotencyKey(idempotencyKey);
+        intent.setCreatedAt(now);
+        intent.setUpdatedAt(now);
+
+        try {
+            paymentIntentRepository.saveAndFlush(intent);
+        } catch (DataIntegrityViolationException exception) {
+            // 并发请求同时写入同一幂等键时，返回先落库的记录
+            PaymentIntentEntity raced = paymentIntentRepository
+                    .findByIdempotencyKey(idempotencyKey).orElse(null);
+            if (raced == null) {
+                throw exception;
+            }
+            return toView(requireCompatible(raced, amount, currency));
+        }
+        return toView(intent);
+    }
+
+    /**
+     * 按 ID 查询支付意图。
+     */
+    @Transactional(readOnly = true)
+    public PaymentIntentView findIntentById(UUID paymentIntentId) {
+        return toView(requireIntent(paymentIntentId));
+    }
+
+    /**
+     * 按幂等键查询支付意图。
+     */
+    @Transactional(readOnly = true)
+    public PaymentIntentView findIntentByIdempotencyKey(String rawIdempotencyKey) {
+        String idempotencyKey = PaymentRules.requireIdempotencyKey(rawIdempotencyKey);
+        return paymentIntentRepository.findByIdempotencyKey(idempotencyKey)
+                .map(PaymentService::toView)
+                .orElseThrow(PaymentService::intentNotFound);
+    }
+
+    /**
+     * 按客户列出支付意图，按创建时间倒序。
+     */
+    @Transactional(readOnly = true)
+    public List<PaymentIntentView> listIntentsByCustomer(UUID customerId) {
+        UUID requiredCustomerId = requireId(customerId, "customerId");
+        return paymentIntentRepository
+                .findByCustomerIdOrderByCreatedAtDesc(requiredCustomerId)
+                .stream()
+                .map(PaymentService::toView)
+                .toList();
+    }
+
+    /**
+     * 确认支付。只有待确认的支付可以确认，成功后发布支付成功事件。
+     */
+    @Transactional
+    public PaymentIntentView confirmIntent(UUID paymentIntentId,
+                                           ConfirmPaymentIntentRequest request) {
+        PaymentIntentEntity intent = requireIntent(paymentIntentId);
+        if (!PaymentRules.canConfirm(intent.getStatus())) {
+            throw invalid("status", "只有待确认的支付可以确认");
+        }
+
+        String requestedReference = request == null ? null
+                : PaymentRules.normalizeProviderReference(request.providerReference());
+        PaymentProvider provider = requireProvider(intent.getProvider());
+        String providerReference = provider.confirm(intent, requestedReference);
+
+        intent.setProviderReference(
+                PaymentRules.normalizeProviderReference(providerReference));
+        intent.setStatus(PaymentIntentStatus.SUCCEEDED);
+        intent.setUpdatedAt(Instant.now());
+        paymentIntentRepository.save(intent);
+
+        // 事务提交后才发布事件，发布失败不影响已确认的支付结果
+        paymentEventPublisher.publishIntentSucceeded(intent);
+        return toView(intent);
+    }
+
+    /**
+     * 创建退款。累计退款不得超过原金额，同一幂等键返回已有退款。
+     */
+    @Transactional
+    public RefundView createRefund(UUID paymentIntentId, CreateRefundRequest request) {
+        PaymentIntentEntity intent = requireIntent(paymentIntentId);
+        long amount = PaymentRules.requireAmount(request.amount());
+        String reason = PaymentRules.normalizeReason(request.reason());
+        String idempotencyKey = PaymentRules.requireIdempotencyKey(request.idempotencyKey());
+
+        RefundEntity existing = refundRepository.findByIdempotencyKey(idempotencyKey)
+                .orElse(null);
+        if (existing != null) {
+            if (!existing.getPaymentIntentId().equals(intent.getId())) {
+                throw new BareZenException(CommonErrorCode.CONFLICT,
+                        "幂等键已被使用",
+                        Map.of("idempotencyKey", "该幂等键已用于其他退款"));
+            }
+            return toView(existing);
+        }
+
+        if (!PaymentRules.canRefund(intent.getStatus())) {
+            throw invalid("status", "只有已支付或部分退款的支付可以退款");
+        }
+        long refunded = refundRepository.sumAmountByPaymentIntentIdAndStatus(
+                intent.getId(), RefundStatus.SUCCEEDED);
+        if (amount > intent.getAmount() - refunded) {
+            throw invalid("amount", "退款金额不能超过可退金额");
+        }
+
+        Instant now = Instant.now();
+        RefundEntity refund = new RefundEntity();
+        refund.setId(UUID.randomUUID());
+        refund.setPaymentIntentId(intent.getId());
+        refund.setAmount(amount);
+        refund.setStatus(RefundStatus.SUCCEEDED);
+        refund.setReason(reason);
+        refund.setIdempotencyKey(idempotencyKey);
+        refund.setCreatedAt(now);
+
+        requireProvider(intent.getProvider()).refund(intent, refund);
+        try {
+            refundRepository.saveAndFlush(refund);
+        } catch (DataIntegrityViolationException exception) {
+            RefundEntity raced = refundRepository.findByIdempotencyKey(idempotencyKey)
+                    .orElse(null);
+            if (raced == null) {
+                throw exception;
+            }
+            return toView(raced);
+        }
+
+        intent.setStatus(PaymentRules.refundedStatus(intent.getAmount(), refunded + amount));
+        intent.setUpdatedAt(now);
+        paymentIntentRepository.save(intent);
+        return toView(refund);
+    }
+
+    /**
+     * 按 ID 查询退款。
+     */
+    @Transactional(readOnly = true)
+    public RefundView findRefundById(UUID refundId) {
+        return refundRepository.findById(requireId(refundId, "refundId"))
+                .map(PaymentService::toView)
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
+                        "退款不存在", Map.of("id", "退款不存在")));
+    }
+
+    private PaymentIntentEntity requireIntent(UUID paymentIntentId) {
+        return paymentIntentRepository.findById(requireId(paymentIntentId, "paymentIntentId"))
+                .orElseThrow(PaymentService::intentNotFound);
+    }
+
+    private PaymentProvider requireProvider(String providerName) {
+        PaymentProvider provider = paymentProviders.get(providerName);
+        if (provider == null) {
+            throw new BareZenException(CommonErrorCode.INTERNAL_ERROR, "支付渠道未配置");
+        }
+        return provider;
+    }
+
+    private static PaymentIntentEntity requireCompatible(PaymentIntentEntity intent,
+                                                         long amount,
+                                                         String currency) {
+        if (intent.getAmount() != amount || !intent.getCurrency().equals(currency)) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "幂等键已被使用",
+                    Map.of("idempotencyKey", "该幂等键已用于不同金额或币种的支付"));
+        }
+        return intent;
+    }
+
+    private static UUID requireId(UUID id, String field) {
+        if (id == null) {
+            throw invalid(field, field + " 不能为空");
+        }
+        return id;
+    }
+
+    private static BareZenException intentNotFound() {
+        return new BareZenException(CommonErrorCode.NOT_FOUND,
+                "支付意图不存在", Map.of("id", "支付意图不存在"));
+    }
+
+    private static BareZenException invalid(String field, String hint) {
+        return new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                INVALID_ARGUMENT_MESSAGE, Map.of(field, hint));
+    }
+
+    private static PaymentIntentView toView(PaymentIntentEntity intent) {
+        return new PaymentIntentView(intent.getId(), intent.getTenantId(),
+                intent.getCustomerId(), intent.getSubscriptionId(), intent.getAmount(),
+                intent.getCurrency(), intent.getStatus().name(), intent.getProvider(),
+                intent.getDescription(), intent.getCreatedAt(), intent.getUpdatedAt());
+    }
+
+    private static RefundView toView(RefundEntity refund) {
+        return new RefundView(refund.getId(), refund.getPaymentIntentId(), refund.getAmount(),
+                refund.getStatus().name(), refund.getReason(), refund.getCreatedAt());
+    }
+}

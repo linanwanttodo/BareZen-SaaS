@@ -66,3 +66,6 @@ barezen:
   security:
     authentication-enabled: ${BAREZEN_SECURITY_AUTH_ENABLED:false}
     trust-incoming-trace-parent: ${BAREZEN_SECURITY_TRUST_INCOMING_TRACE:false}
+  payment:
+    # 支付成功事件开关，本地或测试环境可关闭以脱离 RabbitMQ
+    events-enabled: ${BAREZEN_PAYMENT_EVENTS_ENABLED:true}

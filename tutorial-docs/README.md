@@ -64,6 +64,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 25 | [25-tenant-business.md](25-tenant-business.md) | 租户与开发者应用 | 已提交 |
 | 26 | [26-catalog-business.md](26-catalog-business.md) | 产品、套餐与价格 | 已提交 |
 | 27 | [27-subscription-business.md](27-subscription-business.md) | 客户、结账会话与订阅 | 已提交 |
+| 28 | [28-payment-business.md](28-payment-business.md) | 支付意图与退款 | 已提交 |
 
 ## 4. 提交记录
 

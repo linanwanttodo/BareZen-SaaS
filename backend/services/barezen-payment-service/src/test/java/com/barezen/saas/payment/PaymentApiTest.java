@@ -1,0 +1,384 @@
+package com.barezen.saas.payment;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Payment 真实端口接口测试。
+ *
+ * <p>使用 H2 内存库并由 JPA 建表，Flyway 在测试中关闭。
+ * 支付事件开关关闭，测试不依赖真实 RabbitMQ。</p>
+ */
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "spring.profiles.active=dev",
+                "spring.cloud.nacos.discovery.enabled=false",
+                "spring.cloud.nacos.config.enabled=false",
+                "spring.config.import=",
+                "spring.flyway.enabled=false",
+                "spring.jpa.hibernate.ddl-auto=create-drop",
+                "spring.jpa.open-in-view=false",
+                "spring.datasource.url=jdbc:h2:mem:paymentapi;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+                "spring.datasource.driver-class-name=org.h2.Driver",
+                "spring.datasource.username=sa",
+                "spring.datasource.password=",
+                "spring.rabbitmq.listener.simple.auto-startup=false",
+                "management.health.rabbit.enabled=false",
+                "management.endpoint.health.group.readiness.include=readinessState,db",
+                "management.server.port=0",
+                "barezen.payment.events-enabled=false",
+                "barezen.security.trust-incoming-trace-parent=false"
+        })
+class PaymentApiTest {
+
+    private static final ObjectMapper MAPPER = JsonMapper.builder().build();
+    private static final String BASE = "/internal-api/v1/payments";
+
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
+
+    @LocalServerPort
+    private int serverPort;
+
+    @Test
+    void createsIntentWithRequiresConfirmationStatus() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        String key = uniqueKey();
+
+        HttpResponse<String> response = post(BASE + "/intents",
+                intentBody(tenantId, customerId, 1500L, "usd", key));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertNotNull(data.get("id"));
+        assertEquals(tenantId.toString(), data.get("tenantId"));
+        assertEquals(customerId.toString(), data.get("customerId"));
+        assertNull(data.get("subscriptionId"));
+        assertEquals(1500, data.get("amount"));
+        assertEquals("USD", data.get("currency"));
+        assertEquals("REQUIRES_CONFIRMATION", data.get("status"));
+        assertEquals("manual", data.get("provider"));
+        assertNotNull(data.get("createdAt"));
+        assertNotNull(data.get("updatedAt"));
+        assertFalse(response.body().contains("providerReference"));
+        assertFalse(response.body().contains("idempotencyKey"));
+    }
+
+    @Test
+    void sameIdempotencyKeyReturnsExistingIntent() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        String key = uniqueKey();
+        String body = intentBody(tenantId, customerId, 900L, "USD", key);
+
+        HttpResponse<String> first = post(BASE + "/intents", body);
+        HttpResponse<String> second = post(BASE + "/intents", body);
+
+        assertEquals(200, first.statusCode(), first.body());
+        assertEquals(200, second.statusCode(), second.body());
+        assertEquals(dataOf(first.body()).get("id"), dataOf(second.body()).get("id"));
+
+        HttpResponse<String> listed = get(BASE + "/intents?customerId=" + customerId);
+        assertEquals(1, dataListOf(listed.body()).size());
+    }
+
+    @Test
+    void sameIdempotencyKeyWithDifferentAmountReturnsConflict() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        String key = uniqueKey();
+        assertEquals(200, post(BASE + "/intents",
+                intentBody(tenantId, customerId, 1000L, "USD", key)).statusCode());
+
+        HttpResponse<String> response = post(BASE + "/intents",
+                intentBody(tenantId, customerId, 2000L, "USD", key));
+
+        assertEquals(409, response.statusCode(), response.body());
+        Map<String, Object> error = errorOf(response.body());
+        assertEquals("COMMON_CONFLICT", error.get("code"));
+        assertTrue(detailsOf(error).containsKey("idempotencyKey"));
+    }
+
+    @Test
+    void invalidAmountReturnsInvalidArgument() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+
+        HttpResponse<String> zero = post(BASE + "/intents",
+                intentBody(tenantId, customerId, 0L, "USD", uniqueKey()));
+        HttpResponse<String> tooLarge = post(BASE + "/intents",
+                intentBody(tenantId, customerId, 100_000_001L, "USD", uniqueKey()));
+
+        assertEquals(400, zero.statusCode(), zero.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(zero.body()).get("code"));
+        assertTrue(detailsOf(errorOf(zero.body())).containsKey("amount"));
+
+        assertEquals(400, tooLarge.statusCode(), tooLarge.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(tooLarge.body()).get("code"));
+        assertTrue(detailsOf(errorOf(tooLarge.body())).containsKey("amount"));
+    }
+
+    @Test
+    void confirmsIntentAndRejectsSecondConfirmation() throws Exception {
+        String intentId = createIntent(UUID.randomUUID(), UUID.randomUUID(), 1200L);
+
+        HttpResponse<String> confirmed = post(BASE + "/intents/" + intentId + "/confirm",
+                confirmBody("pay_ref_1"));
+
+        assertEquals(200, confirmed.statusCode(), confirmed.body());
+        Map<String, Object> data = dataOf(confirmed.body());
+        assertEquals("SUCCEEDED", data.get("status"));
+        assertNotNull(data.get("updatedAt"));
+        assertFalse(confirmed.body().contains("pay_ref_1"));
+
+        HttpResponse<String> repeated = post(BASE + "/intents/" + intentId + "/confirm",
+                confirmBody("pay_ref_2"));
+
+        assertEquals(400, repeated.statusCode(), repeated.body());
+        Map<String, Object> error = errorOf(repeated.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", error.get("code"));
+        assertTrue(detailsOf(error).containsKey("status"));
+    }
+
+    @Test
+    void findsIntentByIdCustomerAndIdempotencyKey() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        String key = uniqueKey();
+        HttpResponse<String> created = post(BASE + "/intents",
+                intentBody(tenantId, customerId, 700L, "EUR", key));
+        assertEquals(200, created.statusCode(), created.body());
+        String intentId = (String) dataOf(created.body()).get("id");
+
+        HttpResponse<String> byId = get(BASE + "/intents/" + intentId);
+        HttpResponse<String> byKey = get(BASE + "/intents?idempotencyKey=" + key);
+        HttpResponse<String> byCustomer = get(BASE + "/intents?customerId=" + customerId);
+
+        assertEquals(200, byId.statusCode(), byId.body());
+        assertEquals(intentId, dataOf(byId.body()).get("id"));
+        assertEquals(200, byKey.statusCode(), byKey.body());
+        assertEquals(intentId, dataOf(byKey.body()).get("id"));
+        assertEquals(200, byCustomer.statusCode(), byCustomer.body());
+        List<Map<String, Object>> listed = dataListOf(byCustomer.body());
+        assertEquals(1, listed.size());
+        assertEquals(intentId, listed.get(0).get("id"));
+    }
+
+    @Test
+    void partialRefundMarksIntentPartiallyRefunded() throws Exception {
+        String intentId = createConfirmedIntent(1000L);
+
+        HttpResponse<String> response = post(BASE + "/intents/" + intentId + "/refunds",
+                refundBody(400L, "partial", uniqueKey()));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> refund = dataOf(response.body());
+        assertNotNull(refund.get("id"));
+        assertEquals(intentId, refund.get("paymentIntentId"));
+        assertEquals(400, refund.get("amount"));
+        assertEquals("SUCCEEDED", refund.get("status"));
+        assertEquals("partial", refund.get("reason"));
+
+        HttpResponse<String> fetchedRefund = get(BASE + "/refunds/" + refund.get("id"));
+        assertEquals(200, fetchedRefund.statusCode(), fetchedRefund.body());
+        assertEquals(refund.get("id"), dataOf(fetchedRefund.body()).get("id"));
+
+        HttpResponse<String> intent = get(BASE + "/intents/" + intentId);
+        assertEquals("PARTIALLY_REFUNDED", dataOf(intent.body()).get("status"));
+    }
+
+    @Test
+    void refundExceedingAmountReturnsInvalidArgument() throws Exception {
+        String intentId = createConfirmedIntent(1000L);
+
+        HttpResponse<String> response = post(BASE + "/intents/" + intentId + "/refunds",
+                refundBody(1001L, null, uniqueKey()));
+
+        assertEquals(400, response.statusCode(), response.body());
+        Map<String, Object> error = errorOf(response.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", error.get("code"));
+        assertTrue(detailsOf(error).containsKey("amount"));
+    }
+
+    @Test
+    void refundIsIdempotent() throws Exception {
+        String intentId = createConfirmedIntent(1000L);
+        String key = uniqueKey();
+        String body = refundBody(400L, "repeat", key);
+
+        HttpResponse<String> first = post(BASE + "/intents/" + intentId + "/refunds", body);
+        HttpResponse<String> second = post(BASE + "/intents/" + intentId + "/refunds", body);
+
+        assertEquals(200, first.statusCode(), first.body());
+        assertEquals(200, second.statusCode(), second.body());
+        assertEquals(dataOf(first.body()).get("id"), dataOf(second.body()).get("id"));
+
+        HttpResponse<String> intent = get(BASE + "/intents/" + intentId);
+        assertEquals("PARTIALLY_REFUNDED", dataOf(intent.body()).get("status"));
+    }
+
+    @Test
+    void fullRefundMarksIntentRefunded() throws Exception {
+        String intentId = createConfirmedIntent(1000L);
+
+        HttpResponse<String> response = post(BASE + "/intents/" + intentId + "/refunds",
+                refundBody(1000L, "full", uniqueKey()));
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("SUCCEEDED", dataOf(response.body()).get("status"));
+
+        HttpResponse<String> intent = get(BASE + "/intents/" + intentId);
+        assertEquals("REFUNDED", dataOf(intent.body()).get("status"));
+    }
+
+    @Test
+    void unknownRefundReturnsNotFound() throws Exception {
+        HttpResponse<String> response = get(BASE + "/refunds/" + UUID.randomUUID());
+
+        assertEquals(404, response.statusCode(), response.body());
+        assertEquals("COMMON_NOT_FOUND", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void unknownIntentReturnsNotFound() throws Exception {
+        String missingId = UUID.randomUUID().toString();
+
+        HttpResponse<String> byId = get(BASE + "/intents/" + missingId);
+        HttpResponse<String> confirm = post(BASE + "/intents/" + missingId + "/confirm",
+                confirmBody("pay_missing"));
+        HttpResponse<String> refund = post(BASE + "/intents/" + missingId + "/refunds",
+                refundBody(100L, null, uniqueKey()));
+
+        assertEquals(404, byId.statusCode(), byId.body());
+        assertEquals(404, confirm.statusCode(), confirm.body());
+        assertEquals(404, refund.statusCode(), refund.body());
+        assertEquals("COMMON_NOT_FOUND", errorOf(byId.body()).get("code"));
+    }
+
+    private String createIntent(UUID tenantId, UUID customerId, long amount) throws Exception {
+        HttpResponse<String> response = post(BASE + "/intents",
+                intentBody(tenantId, customerId, amount, "USD", uniqueKey()));
+        assertEquals(200, response.statusCode(), response.body());
+        return (String) dataOf(response.body()).get("id");
+    }
+
+    private String createConfirmedIntent(long amount) throws Exception {
+        String intentId = createIntent(UUID.randomUUID(), UUID.randomUUID(), amount);
+        HttpResponse<String> confirmed = post(BASE + "/intents/" + intentId + "/confirm",
+                confirmBody("pay_" + UUID.randomUUID()));
+        assertEquals(200, confirmed.statusCode(), confirmed.body());
+        return intentId;
+    }
+
+    private HttpResponse<String> post(String path, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> get(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String uniqueKey() {
+        return "key-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+    }
+
+    private static String intentBody(UUID tenantId, UUID customerId, long amount,
+                                     String currency, String idempotencyKey) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("tenantId", tenantId.toString());
+        body.put("customerId", customerId.toString());
+        body.put("amount", amount);
+        body.put("currency", currency);
+        body.put("idempotencyKey", idempotencyKey);
+        return MAPPER.writeValueAsString(body);
+    }
+
+    private static String confirmBody(String providerReference) throws Exception {
+        return MAPPER.writeValueAsString(Map.of("providerReference", providerReference));
+    }
+
+    private static String refundBody(long amount, String reason, String idempotencyKey)
+            throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("amount", amount);
+        body.put("idempotencyKey", idempotencyKey);
+        if (reason != null) {
+            body.put("reason", reason);
+        }
+        return MAPPER.writeValueAsString(body);
+    }
+
+    private static Map<String, Object> dataOf(String body) {
+        Map<String, Object> root = parse(body);
+        Map<String, Object> data = mapOf(root.get("data"));
+        assertNotNull(data, "响应缺少 data: " + body);
+        return data;
+    }
+
+    private static List<Map<String, Object>> dataListOf(String body) {
+        Map<String, Object> root = parse(body);
+        return mapListOf(root.get("data"));
+    }
+
+    private static Map<String, Object> errorOf(String body) {
+        Map<String, Object> root = parse(body);
+        Map<String, Object> error = mapOf(root.get("error"));
+        assertNotNull(error, "响应缺少 error: " + body);
+        return error;
+    }
+
+    private static Map<String, Object> detailsOf(Map<String, Object> error) {
+        Map<String, Object> details = mapOf(error.get("details"));
+        assertNotNull(details, "错误缺少 details: " + error);
+        return details;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> mapOf(Object value) {
+        return value instanceof Map<?, ?> ? (Map<String, Object>) value : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> mapListOf(Object value) {
+        assertTrue(value instanceof List<?>, "期望列表: " + value);
+        return (List<Map<String, Object>>) value;
+    }
+
+    private static Map<String, Object> parse(String body) {
+        return MAPPER.readValue(body, new TypeReference<Map<String, Object>>() {
+        });
+    }
+}
