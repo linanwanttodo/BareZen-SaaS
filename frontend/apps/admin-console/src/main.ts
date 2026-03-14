@@ -5,6 +5,7 @@ import CatalogPage from "./pages/CatalogPage.vue";
 import DashboardPage from "./pages/DashboardPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
 import ServicesPage from "./pages/ServicesPage.vue";
+import SubscriptionsPage from "./pages/SubscriptionsPage.vue";
 import TenantsPage from "./pages/TenantsPage.vue";
 import "@barezen/ui/src/styles/tokens.css";
 import "./styles/app.css";
@@ -23,6 +24,7 @@ const router = createRouter({
     { path: "/dashboard", name: "dashboard", component: DashboardPage },
     { path: "/tenants", name: "tenants", component: TenantsPage },
     { path: "/catalog", name: "catalog", component: CatalogPage },
+    { path: "/subscriptions", name: "subscriptions", component: SubscriptionsPage },
     { path: "/system/services", name: "services", component: ServicesPage },
   ],
 });

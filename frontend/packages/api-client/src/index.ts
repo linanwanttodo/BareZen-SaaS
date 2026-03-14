@@ -3,9 +3,11 @@ import type {
   LoginRequest,
   LoginResponse,
   PlatformEnvironmentResponse,
+  CustomerView,
   PriceView,
   ProductDetailView,
   ProductView,
+  SubscriptionView,
   ServiceStatusResponse,
   TenantView,
 } from "@barezen/shared-types";
@@ -123,4 +125,60 @@ export async function createPrice(
     body: JSON.stringify(request),
     headers: authHeaders(accessToken),
   });
+}
+
+export async function getCustomerByEmail(
+  apiBase: string,
+  email: string,
+  tenantId: string,
+  accessToken?: string,
+): Promise<CustomerView> {
+  const query = `?email=${encodeURIComponent(email)}&tenantId=${encodeURIComponent(tenantId)}`;
+  return requestPlatformApi<CustomerView>(
+    apiBase,
+    `/admin-api/v1/subscriptions/customers${query}`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function getSubscriptions(
+  apiBase: string,
+  customerId: string,
+  accessToken?: string,
+): Promise<SubscriptionView[]> {
+  const query = `?customerId=${encodeURIComponent(customerId)}`;
+  return requestPlatformApi<SubscriptionView[]>(
+    apiBase,
+    `/admin-api/v1/subscriptions/subscriptions${query}`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function cancelSubscription(
+  apiBase: string,
+  subscriptionId: string,
+  atPeriodEnd: boolean,
+  accessToken?: string,
+): Promise<SubscriptionView> {
+  return requestPlatformApi<SubscriptionView>(
+    apiBase,
+    `/admin-api/v1/subscriptions/subscriptions/${subscriptionId}/cancel`,
+    {
+      method: "POST",
+      body: JSON.stringify({ atPeriodEnd }),
+      headers: authHeaders(accessToken),
+    },
+  );
+}
+
+export async function resumeSubscription(
+  apiBase: string,
+  subscriptionId: string,
+  accessToken?: string,
+): Promise<SubscriptionView> {
+  return requestPlatformApi<SubscriptionView>(
+    apiBase,
+    `/admin-api/v1/subscriptions/subscriptions/${subscriptionId}/resume`,
+    { method: "POST", headers: authHeaders(accessToken) },
+  );
 }

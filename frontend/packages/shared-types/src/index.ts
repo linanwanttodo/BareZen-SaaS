@@ -112,6 +112,47 @@ export interface ProductDetailView {
   plans: PlanDetailView[];
 }
 
+export interface CustomerView {
+  id: string;
+  tenantId: string;
+  email: string;
+  name: string;
+  externalRef: string | null;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CheckoutSessionView {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  planId: string;
+  priceId: string;
+  status: string;
+  successUrl: string | null;
+  cancelUrl: string | null;
+  expiresAt: string;
+  createdAt: string;
+  completedAt: string | null;
+  paymentReference: string | null;
+}
+
+export interface SubscriptionView {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  planId: string;
+  priceId: string;
+  status: string;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  cancelAtPeriodEnd: boolean;
+  createdAt: string;
+  updatedAt: string;
+  canceledAt: string | null;
+}
+
 /**
  * 统一错误结构，与后端 ApiError 一致。
  */
