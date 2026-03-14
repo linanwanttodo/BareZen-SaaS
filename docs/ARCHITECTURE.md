@@ -1,0 +1,58 @@
+# 架构说明
+
+BareZen-SaaS 由 Spring Boot 微服务、Vue 前端与本地基础设施组成。
+每个业务服务拥有独立数据库，只通过 HTTP 契约和事件契约协作。
+
+## 1. 服务与数据所有权
+
+| 服务 | 数据库 | 已实现能力 |
+|---|---|---|
+| barezen-gateway | 无 | 显式路由、CORS、Trace 边界、令牌校验、服务状态聚合 |
+| barezen-identity-service | identity_db | 用户、角色、密码登录、JWT 签发 |
+| barezen-tenant-service | tenant_db | 租户、成员、开发者应用 |
+| barezen-catalog-service | catalog_db | 产品、套餐、价格 |
+| barezen-subscription-service | subscription_db | 客户、结账会话、订阅生命周期 |
+| barezen-payment-service | payment_db | 支付意图、确认、退款 |
+| barezen-billing-service | billing_db | 账单与账单明细 |
+| barezen-usage-service | usage_db | 用量事件与聚合 |
+| barezen-entitlement-service | entitlement_db | 功能与配额 |
+| barezen-webhook-service | webhook_db | Webhook 端点与投递 |
+| barezen-notification-service | notification_db | 通知模板与消息 |
+
+服务之间不共享表、实体或 Repository；跨服务只引用 ID。
+
+## 2. 安全边界
+
+1. 只有网关发布到宿主机，业务服务端口不映射。
+2. 网关只接受显式路由，不启用服务发现动态代理。
+3. `/internal-api/**` 没有网关路由，只在容器网络内可达。
+4. 非 dev 环境认证开关必须为 true，CORS 白名单不能为空，对外地址不能是本机回环。
+5. 登录令牌为 HS256 JWT，网关校验后通过内部请求头传递调用者信息，并移除客户端伪造的同名头。
+6. 服务信息接口只返回数据库产品、版本与目录名，不返回连接串或凭据。
+
+## 3. 请求链路
+
+    Browser -> Gateway -> 管理端路由（令牌校验） -> 服务内部接口
+
+    Browser -> Gateway -> 公开登录路由 -> identity-service
+
+    Gateway -> 各服务管理端口 -> 健康状态聚合（不返回实例信息）
+
+## 4. 数据与迁移
+
+1. 每个服务使用 Flyway 管理自己的 schema。
+2. PostgreSQL 初始化脚本创建 10 个库与 10 个用户，并把库所有权交给服务用户。
+3. 开发种子数据放在 `db/seed`，生产配置只加载 `db/migration`。
+4. 金额统一使用最小货币单位（分）的整数。
+
+## 5. 可观测性
+
+1. 所有服务暴露 `health,info,prometheus`，管理端口 19090。
+2. Prometheus 抓取 11 个目标；Grafana 预置数据源。
+3. Trace Context 默认不信任外部 `traceparent`，服务只使用网关或内部代理传入的链路。
+4. 日志通过 Logback 转换器脱敏密码、令牌、JDBC 连接串与卡号字段。
+
+## 6. 下一步
+
+订阅、支付、账单、用量、权益、Webhook 与通知的业务闭环正在按顺序补齐，
+每一步都有对应教程与提交记录。
