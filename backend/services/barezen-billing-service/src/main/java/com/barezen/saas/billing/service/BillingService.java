@@ -1,0 +1,305 @@
+package com.barezen.saas.billing.service;
+
+import com.barezen.saas.billing.counter.InvoiceCounterEntity;
+import com.barezen.saas.billing.counter.InvoiceCounterRepository;
+import com.barezen.saas.billing.invoice.InvoiceEntity;
+import com.barezen.saas.billing.invoice.InvoiceLineEntity;
+import com.barezen.saas.billing.invoice.InvoiceLineRepository;
+import com.barezen.saas.billing.invoice.InvoiceRepository;
+import com.barezen.saas.billing.invoice.InvoiceStatus;
+import com.barezen.saas.billing.web.AddInvoiceLineRequest;
+import com.barezen.saas.billing.web.CreateInvoiceRequest;
+import com.barezen.saas.billing.web.InvoiceLineView;
+import com.barezen.saas.billing.web.InvoiceView;
+import com.barezen.saas.billing.web.MarkInvoicePaidRequest;
+import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.core.error.CommonErrorCode;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 账单业务：创建、明细维护、定稿、付款与作废。
+ */
+@Service
+public class BillingService {
+
+    private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
+    private static final String STATUS_CONFLICT_MESSAGE = "账单状态不允许该操作";
+
+    private final InvoiceRepository invoiceRepository;
+    private final InvoiceLineRepository invoiceLineRepository;
+    private final InvoiceCounterRepository invoiceCounterRepository;
+
+    public BillingService(InvoiceRepository invoiceRepository,
+                          InvoiceLineRepository invoiceLineRepository,
+                          InvoiceCounterRepository invoiceCounterRepository) {
+        this.invoiceRepository = invoiceRepository;
+        this.invoiceLineRepository = invoiceLineRepository;
+        this.invoiceCounterRepository = invoiceCounterRepository;
+    }
+
+    /**
+     * 创建草稿账单，金额为 0，编号先使用临时值。
+     */
+    @Transactional
+    public InvoiceView createInvoice(CreateInvoiceRequest request) {
+        if (request == null) {
+            throw invalid("request", "请求体不能为空");
+        }
+        UUID tenantId = requireId(request.tenantId(), "tenantId", "租户 ID");
+        UUID customerId = requireId(request.customerId(), "customerId", "客户 ID");
+        String currency = BillingRules.requireCurrency(request.currency());
+        BillingRules.requirePeriod(request.periodStart(), request.periodEnd());
+        BillingRules.requireDueAt(request.dueAt(), request.periodStart());
+
+        Instant now = Instant.now();
+        InvoiceEntity invoice = new InvoiceEntity();
+        invoice.setId(UUID.randomUUID());
+        invoice.setTenantId(tenantId);
+        invoice.setCustomerId(customerId);
+        invoice.setSubscriptionId(request.subscriptionId());
+        invoice.setNumber(BillingRules.draftNumber());
+        invoice.setStatus(InvoiceStatus.DRAFT);
+        invoice.setCurrency(currency);
+        invoice.setSubtotal(0L);
+        invoice.setTotal(0L);
+        invoice.setAmountPaid(0L);
+        invoice.setPeriodStart(request.periodStart());
+        invoice.setPeriodEnd(request.periodEnd());
+        invoice.setDueAt(request.dueAt());
+        invoice.setCreatedAt(now);
+        invoice.setUpdatedAt(now);
+        invoiceRepository.save(invoice);
+        return toView(invoice);
+    }
+
+    /**
+     * 按 ID 查询账单，包含明细。
+     */
+    @Transactional(readOnly = true)
+    public InvoiceView findInvoiceById(UUID invoiceId) {
+        return toView(requireInvoice(invoiceId));
+    }
+
+    /**
+     * 按客户查询账单，按创建时间倒序。
+     */
+    @Transactional(readOnly = true)
+    public List<InvoiceView> listInvoicesByCustomer(UUID customerId) {
+        UUID requiredCustomerId = requireId(customerId, "customerId", "客户 ID");
+        return invoiceRepository.findByCustomerIdOrderByCreatedAtDesc(requiredCustomerId)
+                .stream()
+                .map(this::toView)
+                .toList();
+    }
+
+    /**
+     * 按正式编号查询账单。
+     */
+    @Transactional(readOnly = true)
+    public InvoiceView findInvoiceByNumber(String rawNumber) {
+        String number = rawNumber == null ? "" : rawNumber.trim();
+        if (number.isEmpty()) {
+            throw invalid("number", "账单编号不能为空");
+        }
+        return invoiceRepository.findByNumber(number)
+                .map(this::toView)
+                .orElseThrow(BillingService::invoiceNotFound);
+    }
+
+    /**
+     * 向草稿账单添加明细。
+     */
+    @Transactional
+    public InvoiceLineView addLine(UUID invoiceId, AddInvoiceLineRequest request) {
+        InvoiceEntity invoice = requireInvoice(invoiceId);
+        requireEditable(invoice);
+        if (request == null) {
+            throw invalid("request", "请求体不能为空");
+        }
+        String description = BillingRules.requireDescription(request.description());
+        int quantity = BillingRules.requireQuantity(request.quantity());
+        long unitAmount = BillingRules.requireUnitAmount(request.unitAmount());
+        long amount = BillingRules.multiplyAmount(quantity, unitAmount);
+
+        InvoiceLineEntity line = new InvoiceLineEntity();
+        line.setId(UUID.randomUUID());
+        line.setInvoiceId(invoice.getId());
+        line.setDescription(description);
+        line.setQuantity(quantity);
+        line.setUnitAmount(unitAmount);
+        line.setAmount(amount);
+        line.setCreatedAt(Instant.now());
+        invoiceLineRepository.save(line);
+
+        invoice.setUpdatedAt(Instant.now());
+        invoiceRepository.save(invoice);
+        return toView(line);
+    }
+
+    /**
+     * 删除草稿账单的明细。
+     */
+    @Transactional
+    public void deleteLine(UUID invoiceId, UUID lineId) {
+        InvoiceEntity invoice = requireInvoice(invoiceId);
+        requireEditable(invoice);
+        UUID requiredLineId = requireId(lineId, "lineId", "明细 ID");
+        InvoiceLineEntity line = invoiceLineRepository
+                .findByIdAndInvoiceId(requiredLineId, invoice.getId())
+                .orElseThrow(BillingService::lineNotFound);
+        invoiceLineRepository.delete(line);
+
+        invoice.setUpdatedAt(Instant.now());
+        invoiceRepository.save(invoice);
+    }
+
+    /**
+     * 定稿草稿账单：要求至少一行，计算金额并生成正式编号。
+     */
+    @Transactional
+    public InvoiceView finalizeInvoice(UUID invoiceId) {
+        InvoiceEntity invoice = requireInvoice(invoiceId);
+        if (!BillingRules.canFinalize(invoice.getStatus())) {
+            throw statusConflict("只有草稿账单可以定稿");
+        }
+        List<InvoiceLineEntity> lines = linesOf(invoice.getId());
+        if (lines.isEmpty()) {
+            throw invalid("lines", "账单至少需要一条明细才能定稿");
+        }
+
+        long subtotal = 0L;
+        for (InvoiceLineEntity line : lines) {
+            subtotal = BillingRules.addAmount(subtotal, line.getAmount());
+        }
+
+        invoice.setSubtotal(subtotal);
+        invoice.setTotal(subtotal);
+        invoice.setNumber(nextInvoiceNumber(invoice.getPeriodStart()));
+        invoice.setStatus(InvoiceStatus.OPEN);
+        invoice.setUpdatedAt(Instant.now());
+        invoiceRepository.save(invoice);
+        return toView(invoice, lines);
+    }
+
+    /**
+     * 登记付款。累计付款不得超过账单总额，达到总额时标记为已付款。
+     */
+    @Transactional
+    public InvoiceView markPaid(UUID invoiceId, MarkInvoicePaidRequest request) {
+        InvoiceEntity invoice = requireInvoice(invoiceId);
+        if (!BillingRules.canPay(invoice.getStatus())) {
+            throw statusConflict("只有开放或已付款的账单可以登记付款");
+        }
+        if (request == null) {
+            throw invalid("request", "请求体不能为空");
+        }
+        long amount = BillingRules.requirePaymentAmount(request.amount());
+        long amountPaid = BillingRules.addAmount(invoice.getAmountPaid(), amount);
+        if (amountPaid > invoice.getTotal()) {
+            throw invalid("amount", "累计付款不能超过账单总额");
+        }
+
+        invoice.setAmountPaid(amountPaid);
+        invoice.setStatus(BillingRules.paymentStatus(invoice.getTotal(), amountPaid));
+        invoice.setUpdatedAt(Instant.now());
+        invoiceRepository.save(invoice);
+        return toView(invoice);
+    }
+
+    /**
+     * 作废草稿或开放的账单。
+     */
+    @Transactional
+    public InvoiceView voidInvoice(UUID invoiceId) {
+        InvoiceEntity invoice = requireInvoice(invoiceId);
+        if (!BillingRules.canVoid(invoice.getStatus())) {
+            throw statusConflict("只有草稿或开放的账单可以作废");
+        }
+        invoice.setStatus(InvoiceStatus.VOID);
+        invoice.setUpdatedAt(Instant.now());
+        invoiceRepository.save(invoice);
+        return toView(invoice);
+    }
+
+    private String nextInvoiceNumber(Instant periodStart) {
+        String period = BillingRules.periodKey(periodStart);
+        InvoiceCounterEntity counter = invoiceCounterRepository
+                .findByPeriodForUpdate(period)
+                .orElse(null);
+        if (counter == null) {
+            counter = new InvoiceCounterEntity();
+            counter.setPeriod(period);
+            counter.setNextValue(1L);
+            invoiceCounterRepository.saveAndFlush(counter);
+            return BillingRules.invoiceNumber(period, 1L);
+        }
+        counter.setNextValue(counter.getNextValue() + 1);
+        invoiceCounterRepository.saveAndFlush(counter);
+        return BillingRules.invoiceNumber(period, counter.getNextValue());
+    }
+
+    private void requireEditable(InvoiceEntity invoice) {
+        if (!BillingRules.canEditLines(invoice.getStatus())) {
+            throw statusConflict("只有草稿账单可以修改明细");
+        }
+    }
+
+    private InvoiceEntity requireInvoice(UUID invoiceId) {
+        return invoiceRepository.findById(requireId(invoiceId, "invoiceId", "账单 ID"))
+                .orElseThrow(BillingService::invoiceNotFound);
+    }
+
+    private List<InvoiceLineEntity> linesOf(UUID invoiceId) {
+        return invoiceLineRepository.findByInvoiceIdOrderByCreatedAtAscIdAsc(invoiceId);
+    }
+
+    private InvoiceView toView(InvoiceEntity invoice) {
+        return toView(invoice, linesOf(invoice.getId()));
+    }
+
+    private InvoiceView toView(InvoiceEntity invoice, List<InvoiceLineEntity> lines) {
+        return new InvoiceView(invoice.getId(), invoice.getTenantId(), invoice.getCustomerId(),
+                invoice.getSubscriptionId(), invoice.getNumber(), invoice.getStatus().name(),
+                invoice.getCurrency(), invoice.getSubtotal(), invoice.getTotal(),
+                invoice.getAmountPaid(), invoice.getPeriodStart(), invoice.getPeriodEnd(),
+                invoice.getDueAt(), invoice.getCreatedAt(), invoice.getUpdatedAt(),
+                lines.stream().map(BillingService::toView).toList());
+    }
+
+    private static InvoiceLineView toView(InvoiceLineEntity line) {
+        return new InvoiceLineView(line.getId(), line.getDescription(), line.getQuantity(),
+                line.getUnitAmount(), line.getAmount(), line.getCreatedAt());
+    }
+
+    private static UUID requireId(UUID id, String field, String label) {
+        if (id == null) {
+            throw invalid(field, label + "不能为空");
+        }
+        return id;
+    }
+
+    private static BareZenException invoiceNotFound() {
+        return new BareZenException(CommonErrorCode.NOT_FOUND,
+                "账单不存在", Map.of("id", "账单不存在"));
+    }
+
+    private static BareZenException lineNotFound() {
+        return new BareZenException(CommonErrorCode.NOT_FOUND,
+                "账单明细不存在", Map.of("lineId", "账单明细不存在"));
+    }
+
+    private static BareZenException statusConflict(String hint) {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                STATUS_CONFLICT_MESSAGE, Map.of("status", hint));
+    }
+
+    private static BareZenException invalid(String field, String hint) {
+        return new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                INVALID_ARGUMENT_MESSAGE, Map.of(field, hint));
+    }
+}
