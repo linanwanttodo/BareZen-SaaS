@@ -66,6 +66,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 27 | [27-subscription-business.md](27-subscription-business.md) | 客户、结账会话与订阅 | 已提交 |
 | 28 | [28-payment-business.md](28-payment-business.md) | 支付意图与退款 | 已提交 |
 | 29 | [29-billing-business.md](29-billing-business.md) | 账单与明细 | 已提交 |
+| 30 | [30-usage-business.md](30-usage-business.md) | 用量计量 | 已提交 |
 
 ## 4. 提交记录
 
