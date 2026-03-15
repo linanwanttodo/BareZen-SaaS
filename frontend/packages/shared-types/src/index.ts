@@ -177,6 +177,34 @@ export interface RefundView {
   createdAt: string;
 }
 
+export interface InvoiceLineView {
+  id: string;
+  description: string;
+  quantity: number;
+  unitAmount: number;
+  amount: number;
+  createdAt: string;
+}
+
+export interface InvoiceView {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  subscriptionId: string | null;
+  number: string;
+  status: string;
+  currency: string;
+  subtotal: number;
+  total: number;
+  amountPaid: number;
+  periodStart: string;
+  periodEnd: string;
+  dueAt: string;
+  createdAt: string;
+  updatedAt: string;
+  lines: InvoiceLineView[];
+}
+
 /**
  * 统一错误结构，与后端 ApiError 一致。
  */

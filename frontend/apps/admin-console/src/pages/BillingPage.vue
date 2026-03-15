@@ -1,0 +1,397 @@
+<script setup lang="ts">
+/**
+ * 账单列表与生命周期操作。
+ *
+ * 金额以分保存，页面按元输入；finalize 生成正式编号。
+ */
+import { ref } from "vue";
+import {
+  addInvoiceLine,
+  createInvoice,
+  finalizeInvoice,
+  getInvoices,
+  markInvoicePaid,
+  voidInvoice,
+} from "@barezen/api-client";
+import type { InvoiceView } from "@barezen/shared-types";
+import { PlatformApiError } from "@barezen/shared-utils";
+import { StateBlock } from "@barezen/ui";
+import { readSession } from "@/auth";
+
+const apiBase = import.meta.env.VITE_API_BASE ?? "";
+const customerId = ref("00000000-0000-0000-0000-000000000211");
+const tenantId = ref("00000000-0000-0000-0000-000000000201");
+const state = ref<"idle" | "loading" | "ready" | "error">("idle");
+const invoices = ref<InvoiceView[]>([]);
+const selected = ref<InvoiceView | null>(null);
+const lineDescription = ref("订阅费用");
+const lineQuantity = ref(1);
+const lineUnitYuan = ref("99.00");
+const actionError = ref("");
+
+function token(): string | undefined {
+  return readSession()?.accessToken;
+}
+
+function isoNow(): string {
+  return new Date().toISOString();
+}
+
+function isoInDays(days: number): string {
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+}
+
+async function load(): Promise<void> {
+  actionError.value = "";
+  state.value = "loading";
+  try {
+    invoices.value = await getInvoices(apiBase, customerId.value.trim(), token());
+    state.value = "ready";
+    if (selected.value) {
+      selected.value = invoices.value.find((item) => item.id === selected.value?.id) ?? null;
+    }
+  } catch (error) {
+    actionError.value = error instanceof PlatformApiError ? error.message : "账单加载失败";
+    state.value = "error";
+  }
+}
+
+async function createDraft(): Promise<void> {
+  actionError.value = "";
+  try {
+    const invoice = await createInvoice(
+      apiBase,
+      {
+        tenantId: tenantId.value.trim(),
+        customerId: customerId.value.trim(),
+        currency: "CNY",
+        periodStart: isoNow(),
+        periodEnd: isoInDays(30),
+        dueAt: isoInDays(7),
+      },
+      token(),
+    );
+    selected.value = invoice;
+    await load();
+  } catch (error) {
+    actionError.value = error instanceof PlatformApiError ? error.message : "创建账单失败";
+  }
+}
+
+async function addLine(): Promise<void> {
+  if (!selected.value) {
+    return;
+  }
+  actionError.value = "";
+  const yuan = Number(lineUnitYuan.value);
+  if (!Number.isFinite(yuan) || yuan <= 0) {
+    actionError.value = "单价必须大于 0";
+    return;
+  }
+  try {
+    selected.value = await addInvoiceLine(
+      apiBase,
+      selected.value.id,
+      {
+        description: lineDescription.value.trim(),
+        quantity: lineQuantity.value,
+        unitAmount: Math.round(yuan * 100),
+      },
+      token(),
+    );
+    await load();
+  } catch (error) {
+    actionError.value = error instanceof PlatformApiError ? error.message : "添加明细失败";
+  }
+}
+
+async function finalize(): Promise<void> {
+  if (!selected.value) {
+    return;
+  }
+  await run(() => finalizeInvoice(apiBase, selected.value!.id, token()));
+}
+
+async function pay(): Promise<void> {
+  if (!selected.value) {
+    return;
+  }
+  const amount = selected.value.total - selected.value.amountPaid;
+  await run(() => markInvoicePaid(apiBase, selected.value!.id, amount, token()));
+}
+
+async function voidCurrent(): Promise<void> {
+  if (!selected.value) {
+    return;
+  }
+  await run(() => voidInvoice(apiBase, selected.value!.id, token()));
+}
+
+async function run(action: () => Promise<InvoiceView>): Promise<void> {
+  actionError.value = "";
+  try {
+    selected.value = await action();
+    await load();
+  } catch (error) {
+    actionError.value = error instanceof PlatformApiError ? error.message : "操作失败";
+  }
+}
+
+function formatAmount(amount: number, currency: string): string {
+  return `${(amount / 100).toFixed(2)} ${currency}`;
+}
+
+function formatTime(value: string): string {
+  return new Date(value).toLocaleString("zh-CN");
+}
+
+function statusLabel(status: string): string {
+  switch (status) {
+    case "DRAFT":
+      return "草稿";
+    case "OPEN":
+      return "待支付";
+    case "PAID":
+      return "已支付";
+    case "VOID":
+      return "已作废";
+    default:
+      return status;
+  }
+}
+</script>
+
+<template>
+  <section>
+    <h1 class="page-title">账单</h1>
+    <p class="page-note">草稿可添加明细，finalize 后生成正式编号并进入待支付。</p>
+
+    <form class="toolbar" @submit.prevent="load">
+      <label>
+        <span>客户 ID</span>
+        <input v-model="customerId" required />
+      </label>
+      <button type="submit">查询</button>
+      <button type="button" class="secondary" @click="createDraft">新建草稿</button>
+    </form>
+
+    <p v-if="actionError" class="form-error" role="alert">{{ actionError }}</p>
+
+    <StateBlock v-if="state === 'idle'" kind="empty" title="输入客户 ID 后查询账单" />
+    <StateBlock v-else-if="state === 'loading'" kind="loading" />
+    <StateBlock v-else-if="state === 'error'" kind="error" title="账单加载失败" @retry="load" />
+    <StateBlock v-else-if="invoices.length === 0" kind="empty" title="该客户暂无账单" />
+    <table v-else class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">编号</th>
+          <th scope="col">状态</th>
+          <th scope="col">总额</th>
+          <th scope="col">已付</th>
+          <th scope="col">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="invoice in invoices" :key="invoice.id">
+          <td data-label="编号">{{ invoice.number }}</td>
+          <td data-label="状态">{{ statusLabel(invoice.status) }}</td>
+          <td data-label="总额">{{ formatAmount(invoice.total, invoice.currency) }}</td>
+          <td data-label="已付">{{ formatAmount(invoice.amountPaid, invoice.currency) }}</td>
+          <td data-label="操作">
+            <button class="link-button" type="button" @click="selected = invoice">查看</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <section v-if="selected" class="detail">
+      <h2 class="detail__title">{{ selected.number }}（{{ statusLabel(selected.status) }}）</h2>
+      <p class="detail__meta">
+        {{ formatTime(selected.periodStart) }} - {{ formatTime(selected.periodEnd) }}，
+        到期 {{ formatTime(selected.dueAt) }}
+      </p>
+
+      <ul v-if="selected.lines.length > 0" class="lines">
+        <li v-for="line in selected.lines" :key="line.id">
+          {{ line.description }} × {{ line.quantity }} = {{ formatAmount(line.amount, selected.currency) }}
+        </li>
+      </ul>
+      <p v-else class="detail__meta">暂无明细</p>
+
+      <form v-if="selected.status === 'DRAFT'" class="line-form" @submit.prevent="addLine">
+        <input v-model="lineDescription" required maxlength="200" placeholder="明细说明" />
+        <input v-model.number="lineQuantity" type="number" min="1" max="1000" required />
+        <input v-model="lineUnitYuan" type="number" min="0.01" step="0.01" required />
+        <button type="submit">添加明细</button>
+      </form>
+
+      <div class="actions">
+        <button v-if="selected.status === 'DRAFT'" type="button" @click="finalize">finalize</button>
+        <button
+          v-if="selected.status === 'OPEN' || selected.status === 'PAID'"
+          type="button"
+          @click="pay"
+        >
+          记录付款
+        </button>
+        <button
+          v-if="selected.status === 'DRAFT' || selected.status === 'OPEN'"
+          type="button"
+          class="danger"
+          @click="voidCurrent"
+        >
+          作废
+        </button>
+      </div>
+    </section>
+  </section>
+</template>
+
+<style scoped>
+.page-title {
+  margin: 0 0 var(--bz-space-1);
+  font-size: var(--bz-text-xl);
+}
+
+.page-note {
+  margin: 0 0 var(--bz-space-4);
+  color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-sm);
+}
+
+.toolbar,
+.line-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bz-space-2);
+  align-items: flex-end;
+  margin-bottom: var(--bz-space-3);
+}
+
+.toolbar label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bz-space-1);
+  font-size: var(--bz-text-sm);
+  color: var(--bz-color-text-secondary);
+}
+
+.toolbar input,
+.line-form input {
+  height: 34px;
+  padding: 0 var(--bz-space-2);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-sm);
+  font-size: var(--bz-text-sm);
+}
+
+.toolbar input {
+  min-width: 280px;
+}
+
+.toolbar button,
+.line-form button,
+.actions button {
+  height: 34px;
+  padding: 0 var(--bz-space-3);
+  border: none;
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-accent);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.toolbar button.secondary {
+  background: var(--bz-color-bg-subtle);
+  color: var(--bz-color-text);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+}
+
+.actions button.danger {
+  background: var(--bz-color-down);
+}
+
+.form-error {
+  margin: 0 0 var(--bz-space-3);
+  color: var(--bz-color-down);
+  font-size: var(--bz-text-sm);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bz-color-bg);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+}
+
+.data-table th,
+.data-table td {
+  padding: var(--bz-space-2) var(--bz-space-3);
+  border-bottom: var(--bz-border-width) solid var(--bz-color-border);
+  text-align: left;
+  font-size: var(--bz-text-sm);
+}
+
+.link-button {
+  background: none;
+  border: none;
+  color: var(--bz-color-accent);
+  cursor: pointer;
+  font-size: var(--bz-text-sm);
+  padding: 0;
+}
+
+.detail {
+  margin-top: var(--bz-space-4);
+  padding: var(--bz-space-3);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-bg);
+}
+
+.detail__title {
+  margin: 0 0 var(--bz-space-1);
+  font-size: var(--bz-text-lg);
+}
+
+.detail__meta {
+  margin: 0 0 var(--bz-space-2);
+  color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-sm);
+}
+
+.lines {
+  margin: 0 0 var(--bz-space-3);
+  padding-left: var(--bz-space-4);
+  font-size: var(--bz-text-sm);
+}
+
+.actions {
+  display: flex;
+  gap: var(--bz-space-2);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .data-table thead {
+    display: none;
+  }
+
+  .data-table tr {
+    display: block;
+    border-bottom: var(--bz-border-width) solid var(--bz-color-border);
+    padding: var(--bz-space-2) 0;
+  }
+
+  .data-table td {
+    display: flex;
+    justify-content: space-between;
+    border: none;
+  }
+
+  .data-table td::before {
+    content: attr(data-label);
+    color: var(--bz-color-text-secondary);
+  }
+}
+</style>

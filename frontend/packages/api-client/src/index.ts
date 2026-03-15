@@ -4,6 +4,7 @@ import type {
   LoginResponse,
   PlatformEnvironmentResponse,
   CustomerView,
+  InvoiceView,
   PriceView,
   ProductDetailView,
   PaymentIntentView,
@@ -245,5 +246,86 @@ export async function createRefund(
     apiBase,
     `/admin-api/v1/payments/intents/${intentId}/refunds`,
     { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },
+  );
+}
+
+export async function getInvoices(
+  apiBase: string,
+  customerId: string,
+  accessToken?: string,
+): Promise<InvoiceView[]> {
+  const query = `?customerId=${encodeURIComponent(customerId)}`;
+  return requestPlatformApi<InvoiceView[]>(apiBase, `/admin-api/v1/billing/invoices${query}`, {
+    headers: authHeaders(accessToken),
+  });
+}
+
+export async function createInvoice(
+  apiBase: string,
+  request: {
+    tenantId: string;
+    customerId: string;
+    subscriptionId?: string;
+    currency: string;
+    periodStart: string;
+    periodEnd: string;
+    dueAt: string;
+  },
+  accessToken?: string,
+): Promise<InvoiceView> {
+  return requestPlatformApi<InvoiceView>(apiBase, "/admin-api/v1/billing/invoices", {
+    method: "POST",
+    body: JSON.stringify(request),
+    headers: authHeaders(accessToken),
+  });
+}
+
+export async function addInvoiceLine(
+  apiBase: string,
+  invoiceId: string,
+  request: { description: string; quantity: number; unitAmount: number },
+  accessToken?: string,
+): Promise<InvoiceView> {
+  return requestPlatformApi<InvoiceView>(
+    apiBase,
+    `/admin-api/v1/billing/invoices/${invoiceId}/lines`,
+    { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },
+  );
+}
+
+export async function finalizeInvoice(
+  apiBase: string,
+  invoiceId: string,
+  accessToken?: string,
+): Promise<InvoiceView> {
+  return requestPlatformApi<InvoiceView>(
+    apiBase,
+    `/admin-api/v1/billing/invoices/${invoiceId}/finalize`,
+    { method: "POST", headers: authHeaders(accessToken) },
+  );
+}
+
+export async function markInvoicePaid(
+  apiBase: string,
+  invoiceId: string,
+  amount: number,
+  accessToken?: string,
+): Promise<InvoiceView> {
+  return requestPlatformApi<InvoiceView>(
+    apiBase,
+    `/admin-api/v1/billing/invoices/${invoiceId}/mark-paid`,
+    { method: "POST", body: JSON.stringify({ amount }), headers: authHeaders(accessToken) },
+  );
+}
+
+export async function voidInvoice(
+  apiBase: string,
+  invoiceId: string,
+  accessToken?: string,
+): Promise<InvoiceView> {
+  return requestPlatformApi<InvoiceView>(
+    apiBase,
+    `/admin-api/v1/billing/invoices/${invoiceId}/void`,
+    { method: "POST", headers: authHeaders(accessToken) },
   );
 }
