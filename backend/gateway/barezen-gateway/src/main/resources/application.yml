@@ -60,6 +60,12 @@ spring:
                 - Path=/admin-api/v1/billing/**
               filters:
                 - RewritePath=/admin-api/v1/billing(?<segment>.*), /internal-api/v1/billing${segment}
+            - id: usage-admin
+              uri: ${BAREZEN_USAGE_URI:http://127.0.0.1:8087}
+              predicates:
+                - Path=/admin-api/v1/usage/**
+              filters:
+                - RewritePath=/admin-api/v1/usage(?<segment>.*), /internal-api/v1/usage${segment}
 
 server:
   port: ${SERVER_PORT:8080}

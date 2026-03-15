@@ -60,6 +60,7 @@ class GatewayRouteConfigurationTest {
         assertTrue(routes.stream().anyMatch(route -> "subscription-admin".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "payment-admin".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "billing-admin".equals(route.getId())));
+        assertTrue(routes.stream().anyMatch(route -> "usage-admin".equals(route.getId())));
     }
 
     @Test
