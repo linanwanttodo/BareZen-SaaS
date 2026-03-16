@@ -4,8 +4,12 @@ import type {
   LoginResponse,
   PlatformEnvironmentResponse,
   CustomerView,
+  EntitlementCheckView,
+  EntitlementView,
+  FeatureView,
   InvoiceView,
   MeterView,
+  PlanFeatureView,
   PriceView,
   ProductDetailView,
   PaymentIntentView,
@@ -387,5 +391,105 @@ export async function getUsageAggregate(
     apiBase,
     `/admin-api/v1/usage/aggregate${query}`,
     { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function getFeatures(
+  apiBase: string,
+  accessToken?: string,
+): Promise<FeatureView[]> {
+  return requestPlatformApi<FeatureView[]>(apiBase, "/admin-api/v1/entitlements/features", {
+    headers: authHeaders(accessToken),
+  });
+}
+
+export async function createFeature(
+  apiBase: string,
+  request: { code: string; name: string; type: string },
+  accessToken?: string,
+): Promise<FeatureView> {
+  return requestPlatformApi<FeatureView>(apiBase, "/admin-api/v1/entitlements/features", {
+    method: "POST",
+    body: JSON.stringify(request),
+    headers: authHeaders(accessToken),
+  });
+}
+
+export async function getPlanFeatures(
+  apiBase: string,
+  planId: string,
+  accessToken?: string,
+): Promise<PlanFeatureView[]> {
+  return requestPlatformApi<PlanFeatureView[]>(
+    apiBase,
+    `/admin-api/v1/entitlements/plans/${planId}/features`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function getEntitlements(
+  apiBase: string,
+  customerId: string,
+  accessToken?: string,
+): Promise<EntitlementView[]> {
+  const query = `?customerId=${encodeURIComponent(customerId)}`;
+  return requestPlatformApi<EntitlementView[]>(
+    apiBase,
+    `/admin-api/v1/entitlements/entitlements${query}`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function grantEntitlement(
+  apiBase: string,
+  request: {
+    tenantId: string;
+    customerId: string;
+    featureCode: string;
+    limitValue: number | null;
+    periodStart: string;
+    periodEnd: string;
+  },
+  accessToken?: string,
+): Promise<EntitlementView> {
+  return requestPlatformApi<EntitlementView>(
+    apiBase,
+    "/admin-api/v1/entitlements/entitlements/grant",
+    { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },
+  );
+}
+
+export async function checkEntitlement(
+  apiBase: string,
+  customerId: string,
+  featureCode: string,
+  accessToken?: string,
+): Promise<EntitlementCheckView> {
+  return requestPlatformApi<EntitlementCheckView>(
+    apiBase,
+    "/admin-api/v1/entitlements/entitlements/check",
+    {
+      method: "POST",
+      body: JSON.stringify({ customerId, featureCode }),
+      headers: authHeaders(accessToken),
+    },
+  );
+}
+
+export async function consumeEntitlement(
+  apiBase: string,
+  customerId: string,
+  featureCode: string,
+  amount: number,
+  accessToken?: string,
+): Promise<EntitlementCheckView> {
+  return requestPlatformApi<EntitlementCheckView>(
+    apiBase,
+    "/admin-api/v1/entitlements/entitlements/consume",
+    {
+      method: "POST",
+      body: JSON.stringify({ customerId, featureCode, amount }),
+      headers: authHeaders(accessToken),
+    },
   );
 }

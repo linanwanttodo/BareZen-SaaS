@@ -48,6 +48,7 @@ onMounted(async () => {
         <RouterLink to="/payments" class="app-shell__nav-item">支付</RouterLink>
         <RouterLink to="/billing" class="app-shell__nav-item">账单</RouterLink>
         <RouterLink to="/usage" class="app-shell__nav-item">用量</RouterLink>
+        <RouterLink to="/entitlements" class="app-shell__nav-item">权益</RouterLink>
         <RouterLink to="/system/services" class="app-shell__nav-item">系统服务</RouterLink>
       </nav>
     </aside>

@@ -1,0 +1,316 @@
+<script setup lang="ts">
+/**
+ * 权益与配额：功能定义、客户授权、检查与消费。
+ */
+import { ref } from "vue";
+import {
+  checkEntitlement,
+  consumeEntitlement,
+  createFeature,
+  getEntitlements,
+  getFeatures,
+} from "@barezen/api-client";
+import type {
+  EntitlementCheckView,
+  EntitlementView,
+  FeatureView,
+} from "@barezen/shared-types";
+import { PlatformApiError } from "@barezen/shared-utils";
+import { StateBlock } from "@barezen/ui";
+import { readSession } from "@/auth";
+
+const apiBase = import.meta.env.VITE_API_BASE ?? "";
+const customerId = ref("00000000-0000-0000-0000-000000000211");
+const featureCode = ref("api_calls");
+const consumeAmount = ref(1);
+const features = ref<FeatureView[]>([]);
+const entitlements = ref<EntitlementView[]>([]);
+const check = ref<EntitlementCheckView | null>(null);
+const state = ref<"idle" | "loading" | "ready" | "error">("idle");
+const errorMessage = ref("");
+const newCode = ref("");
+const newName = ref("");
+const newType = ref("QUOTA");
+
+function token(): string | undefined {
+  return readSession()?.accessToken;
+}
+
+async function load(): Promise<void> {
+  errorMessage.value = "";
+  state.value = "loading";
+  try {
+    const [featureList, entitlementList] = await Promise.all([
+      getFeatures(apiBase, token()),
+      getEntitlements(apiBase, customerId.value.trim(), token()),
+    ]);
+    features.value = featureList;
+    entitlements.value = entitlementList;
+    state.value = "ready";
+  } catch (error) {
+    errorMessage.value = error instanceof PlatformApiError ? error.message : "权益加载失败";
+    state.value = "error";
+  }
+}
+
+async function submitFeature(): Promise<void> {
+  errorMessage.value = "";
+  try {
+    await createFeature(
+      apiBase,
+      { code: newCode.value.trim(), name: newName.value.trim(), type: newType.value },
+      token(),
+    );
+    newCode.value = "";
+    newName.value = "";
+    await load();
+  } catch (error) {
+    errorMessage.value = error instanceof PlatformApiError ? error.message : "创建功能失败";
+  }
+}
+
+async function doCheck(): Promise<void> {
+  errorMessage.value = "";
+  try {
+    check.value = await checkEntitlement(
+      apiBase,
+      customerId.value.trim(),
+      featureCode.value.trim(),
+      token(),
+    );
+  } catch (error) {
+    errorMessage.value = error instanceof PlatformApiError ? error.message : "检查失败";
+  }
+}
+
+async function doConsume(): Promise<void> {
+  errorMessage.value = "";
+  try {
+    check.value = await consumeEntitlement(
+      apiBase,
+      customerId.value.trim(),
+      featureCode.value.trim(),
+      consumeAmount.value,
+      token(),
+    );
+    await load();
+  } catch (error) {
+    errorMessage.value = error instanceof PlatformApiError ? error.message : "消费失败";
+  }
+}
+
+function formatTime(value: string): string {
+  return new Date(value).toLocaleString("zh-CN");
+}
+</script>
+
+<template>
+  <section>
+    <h1 class="page-title">权益</h1>
+    <p class="page-note">功能定义与客户配额；消费使用行锁，超限返回冲突。</p>
+
+    <form class="toolbar" @submit.prevent="load">
+      <label>
+        <span>客户 ID</span>
+        <input v-model="customerId" required />
+      </label>
+      <button type="submit">加载权益</button>
+    </form>
+
+    <form class="toolbar" @submit.prevent="submitFeature">
+      <label>
+        <span>功能编码</span>
+        <input v-model="newCode" required pattern="[a-z][a-z0-9_]{1,48}" />
+      </label>
+      <label>
+        <span>名称</span>
+        <input v-model="newName" required maxlength="100" />
+      </label>
+      <label>
+        <span>类型</span>
+        <select v-model="newType">
+          <option value="QUOTA">配额</option>
+          <option value="BOOLEAN">开关</option>
+        </select>
+      </label>
+      <button type="submit">创建功能</button>
+    </form>
+
+    <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
+
+    <StateBlock v-if="state === 'idle'" kind="empty" title="加载后查看权益" />
+    <StateBlock v-else-if="state === 'loading'" kind="loading" />
+    <StateBlock v-else-if="state === 'error'" kind="error" title="权益加载失败" @retry="load" />
+    <template v-else>
+      <h2 class="section-title">功能</h2>
+      <table v-if="features.length > 0" class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">编码</th>
+            <th scope="col">名称</th>
+            <th scope="col">类型</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="feature in features" :key="feature.id">
+            <td data-label="编码">{{ feature.code }}</td>
+            <td data-label="名称">{{ feature.name }}</td>
+            <td data-label="类型">{{ feature.type }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-else class="page-note">尚未定义功能。</p>
+
+      <h2 class="section-title">客户权益</h2>
+      <table v-if="entitlements.length > 0" class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">功能</th>
+            <th scope="col">额度</th>
+            <th scope="col">已用</th>
+            <th scope="col">周期</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in entitlements" :key="item.id">
+            <td data-label="功能">{{ item.featureCode }}</td>
+            <td data-label="额度">{{ item.limitValue ?? "不限" }}</td>
+            <td data-label="已用">{{ item.usedValue }}</td>
+            <td data-label="周期">
+              {{ formatTime(item.periodStart) }} - {{ formatTime(item.periodEnd) }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-else class="page-note">该客户暂无权益。</p>
+
+      <form class="toolbar" @submit.prevent="doCheck">
+        <label>
+          <span>功能编码</span>
+          <input v-model="featureCode" required />
+        </label>
+        <label>
+          <span>消费数量</span>
+          <input v-model.number="consumeAmount" type="number" min="1" />
+        </label>
+        <button type="submit">检查</button>
+        <button type="button" class="secondary" @click="doConsume">消费</button>
+      </form>
+
+      <p v-if="check" class="check-line">
+        允许：{{ check.allowed ? "是" : "否" }}，额度：{{ check.limit ?? "不限" }}，
+        已用：{{ check.used }}，剩余：{{ check.remaining ?? "不限" }}
+      </p>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.page-title {
+  margin: 0 0 var(--bz-space-1);
+  font-size: var(--bz-text-xl);
+}
+
+.page-note {
+  margin: 0 0 var(--bz-space-3);
+  color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-sm);
+}
+
+.section-title {
+  margin: var(--bz-space-4) 0 var(--bz-space-2);
+  font-size: var(--bz-text-lg);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bz-space-2);
+  align-items: flex-end;
+  margin-bottom: var(--bz-space-3);
+}
+
+.toolbar label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bz-space-1);
+  font-size: var(--bz-text-sm);
+  color: var(--bz-color-text-secondary);
+}
+
+.toolbar input,
+.toolbar select {
+  height: 34px;
+  min-width: 180px;
+  padding: 0 var(--bz-space-2);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-sm);
+  font-size: var(--bz-text-sm);
+}
+
+.toolbar button {
+  height: 34px;
+  padding: 0 var(--bz-space-3);
+  border: none;
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-accent);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.toolbar button.secondary {
+  background: var(--bz-color-bg-subtle);
+  color: var(--bz-color-text);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+}
+
+.form-error {
+  margin: 0 0 var(--bz-space-3);
+  color: var(--bz-color-down);
+  font-size: var(--bz-text-sm);
+}
+
+.check-line {
+  margin: var(--bz-space-2) 0 0;
+  font-size: var(--bz-text-sm);
+  color: var(--bz-color-text-secondary);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bz-color-bg);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+}
+
+.data-table th,
+.data-table td {
+  padding: var(--bz-space-2) var(--bz-space-3);
+  border-bottom: var(--bz-border-width) solid var(--bz-color-border);
+  text-align: left;
+  font-size: var(--bz-text-sm);
+}
+
+@media (max-width: 720px) {
+  .data-table thead {
+    display: none;
+  }
+
+  .data-table tr {
+    display: block;
+    border-bottom: var(--bz-border-width) solid var(--bz-color-border);
+    padding: var(--bz-space-2) 0;
+  }
+
+  .data-table td {
+    display: flex;
+    justify-content: space-between;
+    border: none;
+  }
+
+  .data-table td::before {
+    content: attr(data-label);
+    color: var(--bz-color-text-secondary);
+  }
+}
+</style>

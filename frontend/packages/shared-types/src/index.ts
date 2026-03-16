@@ -231,6 +231,44 @@ export interface UsageAggregateView {
   eventCount: number;
 }
 
+export interface FeatureView {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  createdAt: string;
+}
+
+export interface PlanFeatureView {
+  id: string;
+  planId: string;
+  featureCode: string;
+  limitValue: number | null;
+  createdAt: string;
+}
+
+export interface EntitlementView {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  featureCode: string;
+  limitValue: number | null;
+  usedValue: number;
+  periodStart: string;
+  periodEnd: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EntitlementCheckView {
+  allowed: boolean;
+  limit: number | null;
+  used: number;
+  remaining: number | null;
+  periodEnd: string | null;
+}
+
 /**
  * 统一错误结构，与后端 ApiError 一致。
  */

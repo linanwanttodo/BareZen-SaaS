@@ -4,6 +4,7 @@ import App from "./App.vue";
 import BillingPage from "./pages/BillingPage.vue";
 import CatalogPage from "./pages/CatalogPage.vue";
 import DashboardPage from "./pages/DashboardPage.vue";
+import EntitlementsPage from "./pages/EntitlementsPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
 import PaymentsPage from "./pages/PaymentsPage.vue";
 import ServicesPage from "./pages/ServicesPage.vue";
@@ -31,6 +32,7 @@ const router = createRouter({
     { path: "/payments", name: "payments", component: PaymentsPage },
     { path: "/billing", name: "billing", component: BillingPage },
     { path: "/usage", name: "usage", component: UsagePage },
+    { path: "/entitlements", name: "entitlements", component: EntitlementsPage },
     { path: "/system/services", name: "services", component: ServicesPage },
   ],
 });
