@@ -159,6 +159,7 @@ services:
       BAREZEN_PAYMENT_URI: "http://payment-service:8080"
       BAREZEN_BILLING_URI: "http://billing-service:8080"
       BAREZEN_USAGE_URI: "http://usage-service:8080"
+      BAREZEN_ENTITLEMENT_URI: "http://entitlement-service:8080"
       BAREZEN_GATEWAY_JWT_SECRET: "barezen-identity-dev-only-signing-key-0123456789"
     ports:
       - "127.0.0.1:8080:8080"

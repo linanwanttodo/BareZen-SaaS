@@ -60,3 +60,9 @@ spring:
                 - Path=/admin-api/v1/usage/**
               filters:
                 - RewritePath=/admin-api/v1/usage(?<segment>.*), /internal-api/v1/usage${segment}
+            - id: entitlement-admin
+              uri: ${BAREZEN_ENTITLEMENT_URI:http://entitlement-service:8080}
+              predicates:
+                - Path=/admin-api/v1/entitlements/**
+              filters:
+                - RewritePath=/admin-api/v1/entitlements(?<segment>.*), /internal-api/v1/entitlements${segment}
