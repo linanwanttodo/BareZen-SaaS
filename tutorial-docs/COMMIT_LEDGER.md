@@ -35,3 +35,4 @@
 | 28 | 28-payment-business.md | feat: 实现支付意图与退款业务 | 已提交 |
 | 29 | 29-billing-business.md | feat: 实现账单与明细业务 | 已提交 |
 | 30 | 30-usage-business.md | feat: 实现用量计量业务 | 已提交 |
+| 31 | 31-entitlement-business.md | feat: 实现功能与配额业务 | 已提交 |

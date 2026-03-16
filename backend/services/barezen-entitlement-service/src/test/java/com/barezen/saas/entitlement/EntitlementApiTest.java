@@ -1,0 +1,466 @@
+package com.barezen.saas.entitlement;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Entitlement 真实端口接口测试。
+ *
+ * <p>使用 H2 内存库并由 JPA 建表，Flyway 在测试中关闭，不依赖外部 PostgreSQL。</p>
+ */
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "spring.profiles.active=dev",
+                "spring.cloud.nacos.discovery.enabled=false",
+                "spring.cloud.nacos.config.enabled=false",
+                "spring.config.import=",
+                "spring.flyway.enabled=false",
+                "spring.jpa.hibernate.ddl-auto=create-drop",
+                "spring.jpa.open-in-view=false",
+                "spring.datasource.url=jdbc:h2:mem:entitlementapi;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+                "spring.datasource.driver-class-name=org.h2.Driver",
+                "spring.datasource.username=sa",
+                "spring.datasource.password=",
+                "management.server.port=0",
+                "barezen.security.trust-incoming-trace-parent=false"
+        })
+class EntitlementApiTest {
+
+    private static final ObjectMapper MAPPER = JsonMapper.builder().build();
+    private static final String BASE = "/internal-api/v1/entitlements";
+
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
+
+    @LocalServerPort
+    private int serverPort;
+
+    @Test
+    void createsFeature() throws Exception {
+        String code = uniqueCode("feature");
+
+        HttpResponse<String> response = post(BASE + "/features",
+                featureBody(code, "接口调用", "QUOTA"));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertNotNull(data.get("id"));
+        assertEquals(code, data.get("code"));
+        assertEquals("接口调用", data.get("name"));
+        assertEquals("QUOTA", data.get("type"));
+        assertNotNull(data.get("createdAt"));
+
+        HttpResponse<String> byCode = get(BASE + "/features/" + code);
+        assertEquals(200, byCode.statusCode(), byCode.body());
+        assertEquals(code, dataOf(byCode.body()).get("code"));
+    }
+
+    @Test
+    void duplicateFeatureReturnsConflict() throws Exception {
+        String code = uniqueCode("feature");
+        assertEquals(200, post(BASE + "/features",
+                featureBody(code, "接口调用", "QUOTA")).statusCode());
+
+        HttpResponse<String> response = post(BASE + "/features",
+                featureBody(code, "另一个名称", "BOOLEAN"));
+
+        assertEquals(409, response.statusCode(), response.body());
+        Map<String, Object> error = errorOf(response.body());
+        assertEquals("COMMON_CONFLICT", error.get("code"));
+        assertTrue(detailsOf(error).containsKey("code"));
+    }
+
+    @Test
+    void invalidCodeReturnsInvalidArgument() throws Exception {
+        HttpResponse<String> response = post(BASE + "/features",
+                featureBody("Api_Calls", "接口调用", "QUOTA"));
+
+        assertEquals(400, response.statusCode(), response.body());
+        Map<String, Object> error = errorOf(response.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", error.get("code"));
+        assertTrue(detailsOf(error).containsKey("code"));
+    }
+
+    @Test
+    void missingFeatureReturnsNotFound() throws Exception {
+        HttpResponse<String> response = get(BASE + "/features/" + uniqueCode("missing"));
+
+        assertEquals(404, response.statusCode(), response.body());
+        assertEquals("COMMON_NOT_FOUND", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void bindsPlanFeature() throws Exception {
+        String code = createFeature("QUOTA");
+        UUID planId = UUID.randomUUID();
+
+        HttpResponse<String> response = post(BASE + "/plans/" + planId + "/features",
+                planFeatureBody(code, 100L));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertNotNull(data.get("id"));
+        assertEquals(planId.toString(), data.get("planId"));
+        assertEquals(code, data.get("featureCode"));
+        assertEquals(100L, numberValue(data.get("limitValue")));
+
+        HttpResponse<String> list = get(BASE + "/plans/" + planId + "/features");
+        assertEquals(200, list.statusCode(), list.body());
+        List<Map<String, Object>> planFeatures = dataListOf(list.body());
+        assertEquals(1, planFeatures.size());
+        assertEquals(code, planFeatures.get(0).get("featureCode"));
+    }
+
+    @Test
+    void duplicatePlanFeatureReturnsConflict() throws Exception {
+        String code = createFeature("QUOTA");
+        UUID planId = UUID.randomUUID();
+        assertEquals(200, post(BASE + "/plans/" + planId + "/features",
+                planFeatureBody(code, 100L)).statusCode());
+
+        HttpResponse<String> response = post(BASE + "/plans/" + planId + "/features",
+                planFeatureBody(code, 200L));
+
+        assertEquals(409, response.statusCode(), response.body());
+        assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+        assertTrue(detailsOf(errorOf(response.body())).containsKey("featureCode"));
+    }
+
+    @Test
+    void grantsEntitlement() throws Exception {
+        String code = createFeature("QUOTA");
+        UUID customerId = UUID.randomUUID();
+        Instant start = Instant.now().minus(Duration.ofHours(1));
+        Instant end = Instant.now().plus(Duration.ofHours(1));
+
+        HttpResponse<String> response = post(BASE + "/entitlements/grant",
+                grantBody(UUID.randomUUID(), customerId, code, 100L, start, end));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertNotNull(data.get("id"));
+        assertEquals(customerId.toString(), data.get("customerId"));
+        assertEquals(code, data.get("featureCode"));
+        assertEquals(100L, numberValue(data.get("limitValue")));
+        assertEquals(0L, numberValue(data.get("usedValue")));
+        assertEquals("ACTIVE", data.get("status"));
+        assertEquals(start.toString(), data.get("periodStart"));
+        assertEquals(end.toString(), data.get("periodEnd"));
+    }
+
+    @Test
+    void duplicateGrantReturnsConflict() throws Exception {
+        String code = createFeature("QUOTA");
+        UUID customerId = UUID.randomUUID();
+        Instant start = Instant.now().minus(Duration.ofHours(1));
+        Instant end = Instant.now().plus(Duration.ofHours(1));
+        String body = grantBody(UUID.randomUUID(), customerId, code, 100L, start, end);
+        assertEquals(200, post(BASE + "/entitlements/grant", body).statusCode());
+
+        HttpResponse<String> response = post(BASE + "/entitlements/grant", body);
+
+        assertEquals(409, response.statusCode(), response.body());
+        assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+        assertTrue(detailsOf(errorOf(response.body())).containsKey("periodStart"));
+    }
+
+    @Test
+    void grantUnknownFeatureReturnsNotFound() throws Exception {
+        HttpResponse<String> response = post(BASE + "/entitlements/grant",
+                grantBody(UUID.randomUUID(), UUID.randomUUID(), uniqueCode("missing"), 10L,
+                        Instant.now().minus(Duration.ofHours(1)),
+                        Instant.now().plus(Duration.ofHours(1))));
+
+        assertEquals(404, response.statusCode(), response.body());
+        assertEquals("COMMON_NOT_FOUND", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void checkWithEntitlementReturnsAllowed() throws Exception {
+        String code = createFeature("QUOTA");
+        UUID customerId = UUID.randomUUID();
+        Instant end = Instant.now().plus(Duration.ofHours(1))
+                .truncatedTo(ChronoUnit.MICROS);
+        grant(UUID.randomUUID(), customerId, code, 100L,
+                Instant.now().minus(Duration.ofHours(1)), end);
+
+        HttpResponse<String> response = post(BASE + "/entitlements/check",
+                checkBody(customerId, code));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals(true, data.get("allowed"));
+        assertEquals(100L, numberValue(data.get("limit")));
+        assertEquals(0L, numberValue(data.get("used")));
+        assertEquals(100L, numberValue(data.get("remaining")));
+        assertEquals(end.toString(), data.get("periodEnd"));
+    }
+
+    @Test
+    void checkWithoutEntitlementReturnsNotAllowed() throws Exception {
+        String code = createFeature("QUOTA");
+
+        HttpResponse<String> response = post(BASE + "/entitlements/check",
+                checkBody(UUID.randomUUID(), code));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals(false, data.get("allowed"));
+        assertNull(data.get("limit"));
+        assertNull(data.get("remaining"));
+    }
+
+    @Test
+    void consumeSucceedsAndReturnsUpdatedCheck() throws Exception {
+        String code = createFeature("QUOTA");
+        UUID customerId = UUID.randomUUID();
+        grant(UUID.randomUUID(), customerId, code, 100L,
+                Instant.now().minus(Duration.ofHours(1)),
+                Instant.now().plus(Duration.ofHours(1)));
+
+        HttpResponse<String> response = post(BASE + "/entitlements/consume",
+                consumeBody(customerId, code, 30L));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals(true, data.get("allowed"));
+        assertEquals(100L, numberValue(data.get("limit")));
+        assertEquals(30L, numberValue(data.get("used")));
+        assertEquals(70L, numberValue(data.get("remaining")));
+
+        HttpResponse<String> second = post(BASE + "/entitlements/consume",
+                consumeBody(customerId, code, 20L));
+        assertEquals(200, second.statusCode(), second.body());
+        assertEquals(50L, numberValue(dataOf(second.body()).get("used")));
+        assertEquals(50L, numberValue(dataOf(second.body()).get("remaining")));
+    }
+
+    @Test
+    void consumeOverLimitReturnsConflict() throws Exception {
+        String code = createFeature("QUOTA");
+        UUID customerId = UUID.randomUUID();
+        grant(UUID.randomUUID(), customerId, code, 10L,
+                Instant.now().minus(Duration.ofHours(1)),
+                Instant.now().plus(Duration.ofHours(1)));
+
+        HttpResponse<String> response = post(BASE + "/entitlements/consume",
+                consumeBody(customerId, code, 11L));
+
+        assertEquals(409, response.statusCode(), response.body());
+        Map<String, Object> error = errorOf(response.body());
+        assertEquals("COMMON_CONFLICT", error.get("code"));
+        assertTrue(detailsOf(error).containsKey("amount"));
+    }
+
+    @Test
+    void consumeBooleanFeatureReturnsInvalidArgument() throws Exception {
+        String code = createFeature("BOOLEAN");
+        UUID customerId = UUID.randomUUID();
+        grant(UUID.randomUUID(), customerId, code, null,
+                Instant.now().minus(Duration.ofHours(1)),
+                Instant.now().plus(Duration.ofHours(1)));
+
+        HttpResponse<String> response = post(BASE + "/entitlements/consume",
+                consumeBody(customerId, code, 1L));
+
+        assertEquals(400, response.statusCode(), response.body());
+        Map<String, Object> error = errorOf(response.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", error.get("code"));
+        assertTrue(detailsOf(error).containsKey("featureCode"));
+    }
+
+    @Test
+    void expiredPeriodCheckIsNotAllowed() throws Exception {
+        String code = createFeature("QUOTA");
+        UUID customerId = UUID.randomUUID();
+        HttpResponse<String> granted = grant(UUID.randomUUID(), customerId, code, 10L,
+                Instant.now().minus(Duration.ofHours(2)),
+                Instant.now().minus(Duration.ofHours(1)));
+        assertEquals("EXPIRED", dataOf(granted.body()).get("status"));
+
+        HttpResponse<String> response = post(BASE + "/entitlements/check",
+                checkBody(customerId, code));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals(false, data.get("allowed"));
+        assertNull(data.get("limit"));
+        assertNull(data.get("remaining"));
+    }
+
+    @Test
+    void listsEntitlementsByCustomerInDescendingPeriodStart() throws Exception {
+        String firstCode = createFeature("QUOTA");
+        String secondCode = createFeature("QUOTA");
+        UUID customerId = UUID.randomUUID();
+        Instant now = Instant.now();
+        grant(UUID.randomUUID(), customerId, firstCode, 10L,
+                now.minus(Duration.ofHours(2)), now.plus(Duration.ofHours(1)));
+        grant(UUID.randomUUID(), customerId, secondCode, 20L,
+                now.minus(Duration.ofHours(1)), now.plus(Duration.ofHours(1)));
+
+        HttpResponse<String> response = get(BASE + "/entitlements?customerId=" + customerId);
+
+        assertEquals(200, response.statusCode(), response.body());
+        List<Map<String, Object>> entitlements = dataListOf(response.body());
+        assertEquals(2, entitlements.size());
+        assertEquals(secondCode, entitlements.get(0).get("featureCode"));
+        assertEquals(firstCode, entitlements.get(1).get("featureCode"));
+    }
+
+    private String createFeature(String type) throws Exception {
+        String code = uniqueCode("feature");
+        HttpResponse<String> response = post(BASE + "/features",
+                featureBody(code, "功能", type));
+        assertEquals(200, response.statusCode(), response.body());
+        return code;
+    }
+
+    private HttpResponse<String> grant(UUID tenantId, UUID customerId, String featureCode,
+                                       Long limitValue, Instant start, Instant end)
+            throws Exception {
+        HttpResponse<String> response = post(BASE + "/entitlements/grant",
+                grantBody(tenantId, customerId, featureCode, limitValue, start, end));
+        assertEquals(200, response.statusCode(), response.body());
+        return response;
+    }
+
+    private static String uniqueCode(String prefix) {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        return prefix + "_" + suffix;
+    }
+
+    private HttpResponse<String> post(String path, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> get(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String featureBody(String code, String name, String type) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("code", code);
+        body.put("name", name);
+        body.put("type", type);
+        return MAPPER.writeValueAsString(body);
+    }
+
+    private static String planFeatureBody(String featureCode, Long limitValue) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("featureCode", featureCode);
+        body.put("limitValue", limitValue);
+        return MAPPER.writeValueAsString(body);
+    }
+
+    private static String grantBody(UUID tenantId, UUID customerId, String featureCode,
+                                    Long limitValue, Instant start, Instant end)
+            throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("tenantId", tenantId.toString());
+        body.put("customerId", customerId.toString());
+        body.put("featureCode", featureCode);
+        body.put("limitValue", limitValue);
+        body.put("periodStart", start.toString());
+        body.put("periodEnd", end.toString());
+        return MAPPER.writeValueAsString(body);
+    }
+
+    private static String checkBody(UUID customerId, String featureCode) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("customerId", customerId.toString());
+        body.put("featureCode", featureCode);
+        return MAPPER.writeValueAsString(body);
+    }
+
+    private static String consumeBody(UUID customerId, String featureCode, Long amount)
+            throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("customerId", customerId.toString());
+        body.put("featureCode", featureCode);
+        body.put("amount", amount);
+        return MAPPER.writeValueAsString(body);
+    }
+
+    private static long numberValue(Object value) {
+        assertNotNull(value, "缺少数量字段");
+        return ((Number) value).longValue();
+    }
+
+    private static Map<String, Object> dataOf(String body) {
+        Map<String, Object> root = parse(body);
+        Map<String, Object> data = mapOf(root.get("data"));
+        assertNotNull(data, "响应缺少 data: " + body);
+        return data;
+    }
+
+    private static List<Map<String, Object>> dataListOf(String body) {
+        Map<String, Object> root = parse(body);
+        Object data = root.get("data");
+        assertTrue(data instanceof List<?>, "期望列表: " + body);
+        return mapListOf(data);
+    }
+
+    private static Map<String, Object> errorOf(String body) {
+        Map<String, Object> root = parse(body);
+        Map<String, Object> error = mapOf(root.get("error"));
+        assertNotNull(error, "响应缺少 error: " + body);
+        return error;
+    }
+
+    private static Map<String, Object> detailsOf(Map<String, Object> error) {
+        Map<String, Object> details = mapOf(error.get("details"));
+        assertNotNull(details, "错误缺少 details: " + error);
+        return details;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> mapOf(Object value) {
+        return value instanceof Map<?, ?> ? (Map<String, Object>) value : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> mapListOf(Object value) {
+        assertTrue(value instanceof List<?>, "期望列表: " + value);
+        return (List<Map<String, Object>>) value;
+    }
+
+    private static Map<String, Object> parse(String body) {
+        return MAPPER.readValue(body, new TypeReference<Map<String, Object>>() {
+        });
+    }
+}
