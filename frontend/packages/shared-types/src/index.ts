@@ -205,6 +205,32 @@ export interface InvoiceView {
   lines: InvoiceLineView[];
 }
 
+export interface MeterView {
+  id: string;
+  tenantId: string;
+  code: string;
+  name: string;
+  unit: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface UsageEventView {
+  id: string;
+  meterId: string;
+  customerId: string;
+  quantity: number;
+  occurredAt: string;
+  idempotencyKey: string;
+  properties: string | null;
+  createdAt: string;
+}
+
+export interface UsageAggregateView {
+  total: number;
+  eventCount: number;
+}
+
 /**
  * 统一错误结构，与后端 ApiError 一致。
  */

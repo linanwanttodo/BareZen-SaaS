@@ -9,6 +9,7 @@ import PaymentsPage from "./pages/PaymentsPage.vue";
 import ServicesPage from "./pages/ServicesPage.vue";
 import SubscriptionsPage from "./pages/SubscriptionsPage.vue";
 import TenantsPage from "./pages/TenantsPage.vue";
+import UsagePage from "./pages/UsagePage.vue";
 import "@barezen/ui/src/styles/tokens.css";
 import "./styles/app.css";
 
@@ -29,6 +30,7 @@ const router = createRouter({
     { path: "/subscriptions", name: "subscriptions", component: SubscriptionsPage },
     { path: "/payments", name: "payments", component: PaymentsPage },
     { path: "/billing", name: "billing", component: BillingPage },
+    { path: "/usage", name: "usage", component: UsagePage },
     { path: "/system/services", name: "services", component: ServicesPage },
   ],
 });

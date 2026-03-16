@@ -5,12 +5,15 @@ import type {
   PlatformEnvironmentResponse,
   CustomerView,
   InvoiceView,
+  MeterView,
   PriceView,
   ProductDetailView,
   PaymentIntentView,
   ProductView,
   RefundView,
   SubscriptionView,
+  UsageAggregateView,
+  UsageEventView,
   ServiceStatusResponse,
   TenantView,
 } from "@barezen/shared-types";
@@ -327,5 +330,62 @@ export async function voidInvoice(
     apiBase,
     `/admin-api/v1/billing/invoices/${invoiceId}/void`,
     { method: "POST", headers: authHeaders(accessToken) },
+  );
+}
+
+export async function getMeters(
+  apiBase: string,
+  tenantId: string,
+  accessToken?: string,
+): Promise<MeterView[]> {
+  const query = `?tenantId=${encodeURIComponent(tenantId)}`;
+  return requestPlatformApi<MeterView[]>(apiBase, `/admin-api/v1/usage/meters${query}`, {
+    headers: authHeaders(accessToken),
+  });
+}
+
+export async function createMeter(
+  apiBase: string,
+  request: { tenantId: string; code: string; name: string; unit: string },
+  accessToken?: string,
+): Promise<MeterView> {
+  return requestPlatformApi<MeterView>(apiBase, "/admin-api/v1/usage/meters", {
+    method: "POST",
+    body: JSON.stringify(request),
+    headers: authHeaders(accessToken),
+  });
+}
+
+export async function getUsageEvents(
+  apiBase: string,
+  meterId: string,
+  customerId: string,
+  from: string,
+  to: string,
+  accessToken?: string,
+): Promise<UsageEventView[]> {
+  const query = `?meterId=${encodeURIComponent(meterId)}&customerId=${encodeURIComponent(customerId)}`
+    + `&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+  return requestPlatformApi<UsageEventView[]>(
+    apiBase,
+    `/admin-api/v1/usage/events${query}`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function getUsageAggregate(
+  apiBase: string,
+  meterId: string,
+  customerId: string,
+  from: string,
+  to: string,
+  accessToken?: string,
+): Promise<UsageAggregateView> {
+  const query = `?meterId=${encodeURIComponent(meterId)}&customerId=${encodeURIComponent(customerId)}`
+    + `&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+  return requestPlatformApi<UsageAggregateView>(
+    apiBase,
+    `/admin-api/v1/usage/aggregate${query}`,
+    { headers: authHeaders(accessToken) },
   );
 }
