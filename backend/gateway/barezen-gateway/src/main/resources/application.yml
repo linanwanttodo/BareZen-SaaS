@@ -72,6 +72,12 @@ spring:
                 - Path=/admin-api/v1/entitlements/**
               filters:
                 - RewritePath=/admin-api/v1/entitlements(?<segment>.*), /internal-api/v1/entitlements${segment}
+            - id: webhook-admin
+              uri: ${BAREZEN_WEBHOOK_URI:http://127.0.0.1:8089}
+              predicates:
+                - Path=/admin-api/v1/webhooks/**
+              filters:
+                - RewritePath=/admin-api/v1/webhooks(?<segment>.*), /internal-api/v1/webhooks${segment}
 
 server:
   port: ${SERVER_PORT:8080}
