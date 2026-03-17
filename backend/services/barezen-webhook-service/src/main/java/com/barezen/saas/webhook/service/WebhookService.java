@@ -1,0 +1,265 @@
+package com.barezen.saas.webhook.service;
+
+import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.core.error.CommonErrorCode;
+import com.barezen.saas.webhook.delivery.DeliveryResult;
+import com.barezen.saas.webhook.delivery.EndpointTarget;
+import com.barezen.saas.webhook.delivery.WebhookDeliveryEntity;
+import com.barezen.saas.webhook.delivery.WebhookDeliveryRepository;
+import com.barezen.saas.webhook.delivery.WebhookSender;
+import com.barezen.saas.webhook.endpoint.WebhookEndpointEntity;
+import com.barezen.saas.webhook.endpoint.WebhookEndpointRepository;
+import com.barezen.saas.webhook.web.CreateDeliveryRequest;
+import com.barezen.saas.webhook.web.CreateEndpointRequest;
+import com.barezen.saas.webhook.web.DeliveryView;
+import com.barezen.saas.webhook.web.EndpointView;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Webhook 业务：端点注册、停用、投递登记与重试。
+ *
+ * <p>网络投递刻意不放在长事务内：读取与保存由仓储的短事务完成，
+ * HTTP 调用期间不持有数据库连接与行锁。</p>
+ */
+@Service
+public class WebhookService {
+
+    private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
+
+    private final WebhookEndpointRepository endpointRepository;
+    private final WebhookDeliveryRepository deliveryRepository;
+    private final WebhookSender sender;
+
+    public WebhookService(WebhookEndpointRepository endpointRepository,
+                          WebhookDeliveryRepository deliveryRepository,
+                          WebhookSender sender) {
+        this.endpointRepository = endpointRepository;
+        this.deliveryRepository = deliveryRepository;
+        this.sender = sender;
+    }
+
+    /**
+     * 注册端点，返回的 secret 为掩码。
+     */
+    @Transactional
+    public EndpointView createEndpoint(CreateEndpointRequest request) {
+        if (request == null) {
+            throw invalid("request", "请求体不能为空");
+        }
+        UUID tenantId = WebhookRules.requireId(request.tenantId(), "tenantId", "租户 ID");
+        String url = WebhookRules.requireUrl(request.url());
+        String secret = WebhookRules.requireSecret(request.secret());
+        String events = WebhookRules.requireEvents(request.events());
+
+        Instant now = Instant.now();
+        WebhookEndpointEntity endpoint = new WebhookEndpointEntity();
+        endpoint.setId(UUID.randomUUID());
+        endpoint.setTenantId(tenantId);
+        endpoint.setUrl(url);
+        endpoint.setSecret(secret);
+        endpoint.setEvents(events);
+        endpoint.setStatus(WebhookRules.ENDPOINT_ACTIVE);
+        endpoint.setCreatedAt(now);
+        endpoint.setUpdatedAt(now);
+        endpointRepository.saveAndFlush(endpoint);
+        return toView(endpoint);
+    }
+
+    /**
+     * 按租户列出端点，按创建时间倒序。
+     */
+    @Transactional(readOnly = true)
+    public List<EndpointView> listEndpoints(UUID tenantId) {
+        UUID requiredTenantId = WebhookRules.requireId(tenantId, "tenantId", "租户 ID");
+        return endpointRepository.findByTenantIdOrderByCreatedAtDesc(requiredTenantId).stream()
+                .map(WebhookService::toView)
+                .toList();
+    }
+
+    /**
+     * 停用端点，重复停用保持幂等。
+     */
+    @Transactional
+    public EndpointView disableEndpoint(UUID endpointId) {
+        UUID requiredId = WebhookRules.requireId(endpointId, "endpointId", "端点 ID");
+        WebhookEndpointEntity endpoint = requireEndpoint(requiredId);
+        endpoint.setStatus(WebhookRules.ENDPOINT_DISABLED);
+        endpoint.setUpdatedAt(Instant.now());
+        endpointRepository.saveAndFlush(endpoint);
+        return toView(endpoint);
+    }
+
+    /**
+     * 登记投递。同一端点与事件 ID 重复时返回已有记录，不重复投递。
+     */
+    @Transactional
+    public DeliveryRegistration registerDelivery(CreateDeliveryRequest request) {
+        if (request == null) {
+            throw invalid("request", "请求体不能为空");
+        }
+        UUID endpointId = WebhookRules.requireId(request.endpointId(), "endpointId", "端点 ID");
+        String eventId = WebhookRules.requireEventId(request.eventId());
+        String eventType = WebhookRules.requireEventType(request.eventType());
+        String payload = WebhookRules.requirePayload(request.payload());
+
+        WebhookEndpointEntity endpoint = requireEndpoint(endpointId);
+        if (!WebhookRules.ENDPOINT_ACTIVE.equals(endpoint.getStatus())) {
+            throw endpointDisabled();
+        }
+        return deliveryRepository.findByEndpointIdAndEventId(endpointId, eventId)
+                .map(existing -> new DeliveryRegistration(toView(existing), false))
+                .orElseGet(() -> createNewDelivery(endpointId, eventId, eventType, payload));
+    }
+
+    private DeliveryRegistration createNewDelivery(UUID endpointId, String eventId,
+                                                   String eventType, String payload) {
+        Instant now = Instant.now();
+        WebhookDeliveryEntity delivery = new WebhookDeliveryEntity();
+        delivery.setId(UUID.randomUUID());
+        delivery.setEndpointId(endpointId);
+        delivery.setEventId(eventId);
+        delivery.setEventType(eventType);
+        delivery.setPayload(payload);
+        delivery.setStatus(WebhookRules.DELIVERY_PENDING);
+        delivery.setAttempts(0);
+        delivery.setNextAttemptAt(null);
+        delivery.setLastError(null);
+        delivery.setCreatedAt(now);
+        delivery.setUpdatedAt(now);
+        try {
+            deliveryRepository.saveAndFlush(delivery);
+        } catch (DataIntegrityViolationException exception) {
+            throw deliveryConflict();
+        }
+        return new DeliveryRegistration(toView(delivery), true);
+    }
+
+    /**
+     * 立即投递一次。网络调用在事务之外，结果用短事务保存。
+     */
+    public DeliveryView attemptDelivery(UUID deliveryId) {
+        WebhookDeliveryEntity delivery = requireDelivery(deliveryId);
+        WebhookEndpointEntity endpoint = requireEndpoint(delivery.getEndpointId());
+        if (!WebhookRules.ENDPOINT_ACTIVE.equals(endpoint.getStatus())) {
+            throw endpointDisabled();
+        }
+
+        EndpointTarget target = new EndpointTarget(endpoint.getUrl(), endpoint.getSecret(),
+                delivery.getEventId(), delivery.getEventType(), delivery.getPayload());
+        DeliveryResult result = sender.send(target);
+
+        Instant now = Instant.now();
+        int attempts = delivery.getAttempts() + 1;
+        delivery.setAttempts(attempts);
+        delivery.setUpdatedAt(now);
+        if (result.success()) {
+            delivery.setStatus(WebhookRules.DELIVERY_DELIVERED);
+            delivery.setNextAttemptAt(null);
+            delivery.setLastError(null);
+        } else {
+            delivery.setLastError(WebhookRules.truncateError(result.errorMessage()));
+            if (attempts >= WebhookRules.MAX_ATTEMPTS) {
+                delivery.setStatus(WebhookRules.DELIVERY_EXHAUSTED);
+                delivery.setNextAttemptAt(null);
+            } else {
+                long backoff = WebhookRules.backoffMillis(attempts);
+                delivery.setStatus(WebhookRules.DELIVERY_RETRYING);
+                delivery.setNextAttemptAt(now.plusMillis(backoff));
+            }
+        }
+        deliveryRepository.saveAndFlush(delivery);
+        return toView(delivery);
+    }
+
+    /**
+     * 手动重试。次数耗尽后返回冲突，不发起网络请求。
+     */
+    public DeliveryView retryDelivery(UUID deliveryId) {
+        WebhookDeliveryEntity delivery = requireDelivery(deliveryId);
+        if (delivery.getAttempts() >= WebhookRules.MAX_ATTEMPTS) {
+            throw retryExhausted();
+        }
+        return attemptDelivery(deliveryId);
+    }
+
+    /**
+     * 按端点列出投递记录，按创建时间倒序。
+     */
+    @Transactional(readOnly = true)
+    public List<DeliveryView> listDeliveries(UUID endpointId) {
+        UUID requiredId = WebhookRules.requireId(endpointId, "endpointId", "端点 ID");
+        requireEndpoint(requiredId);
+        return deliveryRepository.findByEndpointIdOrderByCreatedAtDesc(requiredId).stream()
+                .map(WebhookService::toView)
+                .toList();
+    }
+
+    /**
+     * 查询单条投递记录。
+     */
+    @Transactional(readOnly = true)
+    public DeliveryView findDelivery(UUID deliveryId) {
+        UUID requiredId = WebhookRules.requireId(deliveryId, "deliveryId", "投递记录 ID");
+        return toView(requireDelivery(requiredId));
+    }
+
+    private WebhookEndpointEntity requireEndpoint(UUID endpointId) {
+        return endpointRepository.findById(endpointId)
+                .orElseThrow(WebhookService::endpointNotFound);
+    }
+
+    private WebhookDeliveryEntity requireDelivery(UUID deliveryId) {
+        return deliveryRepository.findById(deliveryId)
+                .orElseThrow(WebhookService::deliveryNotFound);
+    }
+
+    private static EndpointView toView(WebhookEndpointEntity endpoint) {
+        return new EndpointView(endpoint.getId(), endpoint.getTenantId(), endpoint.getUrl(),
+                WebhookRules.maskSecret(endpoint.getSecret()),
+                WebhookRules.splitEvents(endpoint.getEvents()), endpoint.getStatus(),
+                endpoint.getCreatedAt(), endpoint.getUpdatedAt());
+    }
+
+    private static DeliveryView toView(WebhookDeliveryEntity delivery) {
+        return new DeliveryView(delivery.getId(), delivery.getEndpointId(),
+                delivery.getEventId(), delivery.getEventType(), delivery.getPayload(),
+                delivery.getStatus(), delivery.getAttempts(), delivery.getNextAttemptAt(),
+                delivery.getLastError(), delivery.getCreatedAt(), delivery.getUpdatedAt());
+    }
+
+    private static BareZenException endpointNotFound() {
+        return new BareZenException(CommonErrorCode.NOT_FOUND,
+                "端点不存在", Map.of("endpointId", "端点不存在"));
+    }
+
+    private static BareZenException deliveryNotFound() {
+        return new BareZenException(CommonErrorCode.NOT_FOUND,
+                "投递记录不存在", Map.of("deliveryId", "投递记录不存在"));
+    }
+
+    private static BareZenException endpointDisabled() {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "端点已停用", Map.of("endpointId", "端点已停用"));
+    }
+
+    private static BareZenException deliveryConflict() {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "事件已投递", Map.of("eventId", "同一端点下事件已存在"));
+    }
+
+    private static BareZenException retryExhausted() {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "重试次数已耗尽", Map.of("deliveryId", "重试次数已耗尽"));
+    }
+
+    private static BareZenException invalid(String field, String hint) {
+        return new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                INVALID_ARGUMENT_MESSAGE, Map.of(field, hint));
+    }
+}
