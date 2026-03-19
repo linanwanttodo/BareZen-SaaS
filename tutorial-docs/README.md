@@ -69,6 +69,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 30 | [30-usage-business.md](30-usage-business.md) | 用量计量 | 已提交 |
 | 31 | [31-entitlement-business.md](31-entitlement-business.md) | 功能与配额 | 已提交 |
 | 32 | [32-webhook-business.md](32-webhook-business.md) | Webhook 端点与投递 | 已提交 |
+| 33 | [33-notification-business.md](33-notification-business.md) | 通知模板与消息 | 已提交 |
 
 ## 4. 提交记录
 
