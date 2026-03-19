@@ -18,6 +18,8 @@ import type {
   SubscriptionView,
   UsageAggregateView,
   UsageEventView,
+  WebhookDeliveryView,
+  WebhookEndpointView,
   ServiceStatusResponse,
   TenantView,
 } from "@barezen/shared-types";
@@ -491,5 +493,67 @@ export async function consumeEntitlement(
       body: JSON.stringify({ customerId, featureCode, amount }),
       headers: authHeaders(accessToken),
     },
+  );
+}
+
+export async function getWebhookEndpoints(
+  apiBase: string,
+  tenantId: string,
+  accessToken?: string,
+): Promise<WebhookEndpointView[]> {
+  const query = `?tenantId=${encodeURIComponent(tenantId)}`;
+  return requestPlatformApi<WebhookEndpointView[]>(
+    apiBase,
+    `/admin-api/v1/webhooks/endpoints${query}`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function createWebhookEndpoint(
+  apiBase: string,
+  request: { tenantId: string; url: string; secret: string; events: string[] },
+  accessToken?: string,
+): Promise<WebhookEndpointView> {
+  return requestPlatformApi<WebhookEndpointView>(
+    apiBase,
+    "/admin-api/v1/webhooks/endpoints",
+    { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },
+  );
+}
+
+export async function disableWebhookEndpoint(
+  apiBase: string,
+  endpointId: string,
+  accessToken?: string,
+): Promise<WebhookEndpointView> {
+  return requestPlatformApi<WebhookEndpointView>(
+    apiBase,
+    `/admin-api/v1/webhooks/endpoints/${endpointId}/disable`,
+    { method: "POST", headers: authHeaders(accessToken) },
+  );
+}
+
+export async function getWebhookDeliveries(
+  apiBase: string,
+  endpointId: string,
+  accessToken?: string,
+): Promise<WebhookDeliveryView[]> {
+  const query = `?endpointId=${encodeURIComponent(endpointId)}`;
+  return requestPlatformApi<WebhookDeliveryView[]>(
+    apiBase,
+    `/admin-api/v1/webhooks/deliveries${query}`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function retryWebhookDelivery(
+  apiBase: string,
+  deliveryId: string,
+  accessToken?: string,
+): Promise<WebhookDeliveryView> {
+  return requestPlatformApi<WebhookDeliveryView>(
+    apiBase,
+    `/admin-api/v1/webhooks/deliveries/${deliveryId}/retry`,
+    { method: "POST", headers: authHeaders(accessToken) },
   );
 }

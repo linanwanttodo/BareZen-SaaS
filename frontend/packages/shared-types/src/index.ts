@@ -269,6 +269,28 @@ export interface EntitlementCheckView {
   periodEnd: string | null;
 }
 
+export interface WebhookEndpointView {
+  id: string;
+  tenantId: string;
+  url: string;
+  secret: string;
+  events: string[];
+  status: string;
+  createdAt: string;
+}
+
+export interface WebhookDeliveryView {
+  id: string;
+  endpointId: string;
+  eventId: string;
+  eventType: string;
+  status: string;
+  attempts: number;
+  nextAttemptAt: string | null;
+  lastError: string | null;
+  createdAt: string;
+}
+
 /**
  * 统一错误结构，与后端 ApiError 一致。
  */
