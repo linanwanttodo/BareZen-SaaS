@@ -13,10 +13,10 @@ BareZen-SaaS 由 Spring Boot 微服务、Vue 前端与本地基础设施组成�
 | barezen-catalog-service | catalog_db | 产品、套餐、价格 |
 | barezen-subscription-service | subscription_db | 客户、结账会话、订阅生命周期 |
 | barezen-payment-service | payment_db | 支付意图、确认、退款 |
-| barezen-billing-service | billing_db | 账单与账单明细 |
-| barezen-usage-service | usage_db | 用量事件与聚合 |
-| barezen-entitlement-service | entitlement_db | 功能与配额 |
-| barezen-webhook-service | webhook_db | Webhook 端点与投递 |
+| barezen-billing-service | billing_db | 草稿、明细、finalize、付款登记与作废 |
+| barezen-usage-service | usage_db | 计量、事件幂等写入与区间聚合 |
+| barezen-entitlement-service | entitlement_db | 功能、套餐绑定、授权、检查与消费 |
+| barezen-webhook-service | webhook_db | 端点、签名投递与重试 |
 | barezen-notification-service | notification_db | 通知模板与消息 |
 
 服务之间不共享表、实体或 Repository；跨服务只引用 ID。
