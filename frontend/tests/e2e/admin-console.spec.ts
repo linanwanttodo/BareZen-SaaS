@@ -56,8 +56,12 @@ test("管理后台渲染两个页面且无空白页", async ({ page }) => {
   await expect(page.locator("h1")).toHaveText("Webhook");
   await expect(page.locator("main")).not.toBeEmpty();
 
+  await page.goto("/notifications");
+  await expect(page.locator("h1")).toHaveText("通知");
+  await expect(page.locator("main")).not.toBeEmpty();
+
   // 导航只包含真实存在的页面
-  await expect(page.locator("nav a")).toHaveCount(10);
+  await expect(page.locator("nav a")).toHaveCount(11);
 });
 
 test("登录页渲染表单且错误可读", async ({ page }) => {

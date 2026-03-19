@@ -50,6 +50,7 @@ onMounted(async () => {
         <RouterLink to="/usage" class="app-shell__nav-item">用量</RouterLink>
         <RouterLink to="/entitlements" class="app-shell__nav-item">权益</RouterLink>
         <RouterLink to="/webhooks" class="app-shell__nav-item">Webhook</RouterLink>
+        <RouterLink to="/notifications" class="app-shell__nav-item">通知</RouterLink>
         <RouterLink to="/system/services" class="app-shell__nav-item">系统服务</RouterLink>
       </nav>
     </aside>

@@ -6,6 +6,7 @@ import CatalogPage from "./pages/CatalogPage.vue";
 import DashboardPage from "./pages/DashboardPage.vue";
 import EntitlementsPage from "./pages/EntitlementsPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
+import NotificationsPage from "./pages/NotificationsPage.vue";
 import PaymentsPage from "./pages/PaymentsPage.vue";
 import ServicesPage from "./pages/ServicesPage.vue";
 import SubscriptionsPage from "./pages/SubscriptionsPage.vue";
@@ -35,6 +36,7 @@ const router = createRouter({
     { path: "/usage", name: "usage", component: UsagePage },
     { path: "/entitlements", name: "entitlements", component: EntitlementsPage },
     { path: "/webhooks", name: "webhooks", component: WebhooksPage },
+    { path: "/notifications", name: "notifications", component: NotificationsPage },
     { path: "/system/services", name: "services", component: ServicesPage },
   ],
 });

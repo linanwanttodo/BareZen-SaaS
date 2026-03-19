@@ -291,6 +291,27 @@ export interface WebhookDeliveryView {
   createdAt: string;
 }
 
+export interface NotificationTemplateView {
+  id: string;
+  code: string;
+  channel: string;
+  subject: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface NotificationMessageView {
+  id: string;
+  tenantId: string;
+  recipient: string;
+  templateCode: string;
+  payload: string | null;
+  status: string;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+}
+
 /**
  * 统一错误结构，与后端 ApiError 一致。
  */

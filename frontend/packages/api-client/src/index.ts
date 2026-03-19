@@ -9,6 +9,8 @@ import type {
   FeatureView,
   InvoiceView,
   MeterView,
+  NotificationMessageView,
+  NotificationTemplateView,
   PlanFeatureView,
   PriceView,
   ProductDetailView,
@@ -554,6 +556,71 @@ export async function retryWebhookDelivery(
   return requestPlatformApi<WebhookDeliveryView>(
     apiBase,
     `/admin-api/v1/webhooks/deliveries/${deliveryId}/retry`,
+    { method: "POST", headers: authHeaders(accessToken) },
+  );
+}
+
+export async function getNotificationTemplates(
+  apiBase: string,
+  accessToken?: string,
+): Promise<NotificationTemplateView[]> {
+  return requestPlatformApi<NotificationTemplateView[]>(
+    apiBase,
+    "/admin-api/v1/notifications/templates",
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function createNotificationTemplate(
+  apiBase: string,
+  request: { code: string; channel: string; subject: string; body: string },
+  accessToken?: string,
+): Promise<NotificationTemplateView> {
+  return requestPlatformApi<NotificationTemplateView>(
+    apiBase,
+    "/admin-api/v1/notifications/templates",
+    { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },
+  );
+}
+
+export async function getNotificationMessages(
+  apiBase: string,
+  tenantId: string,
+  accessToken?: string,
+): Promise<NotificationMessageView[]> {
+  const query = `?tenantId=${encodeURIComponent(tenantId)}`;
+  return requestPlatformApi<NotificationMessageView[]>(
+    apiBase,
+    `/admin-api/v1/notifications/messages${query}`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function createNotificationMessage(
+  apiBase: string,
+  request: {
+    tenantId: string;
+    recipient: string;
+    templateCode: string;
+    payload?: string;
+  },
+  accessToken?: string,
+): Promise<NotificationMessageView> {
+  return requestPlatformApi<NotificationMessageView>(
+    apiBase,
+    "/admin-api/v1/notifications/messages",
+    { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },
+  );
+}
+
+export async function sendNotificationMessage(
+  apiBase: string,
+  messageId: string,
+  accessToken?: string,
+): Promise<NotificationMessageView> {
+  return requestPlatformApi<NotificationMessageView>(
+    apiBase,
+    `/admin-api/v1/notifications/messages/${messageId}/send`,
     { method: "POST", headers: authHeaders(accessToken) },
   );
 }
