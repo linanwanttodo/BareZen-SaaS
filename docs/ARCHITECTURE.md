@@ -17,7 +17,7 @@ BareZen-SaaS 由 Spring Boot 微服务、Vue 前端与本地基础设施组成�
 | barezen-usage-service | usage_db | 计量、事件幂等写入与区间聚合 |
 | barezen-entitlement-service | entitlement_db | 功能、套餐绑定、授权、检查与消费 |
 | barezen-webhook-service | webhook_db | 端点、签名投递与重试 |
-| barezen-notification-service | notification_db | 通知模板与消息 |
+| barezen-notification-service | notification_db | 通知模板、消息、发送与失败重发 |
 
 服务之间不共享表、实体或 Repository；跨服务只引用 ID。
 
@@ -54,5 +54,5 @@ BareZen-SaaS 由 Spring Boot 微服务、Vue 前端与本地基础设施组成�
 
 ## 6. 下一步
 
-订阅、支付、账单、用量、权益、Webhook 与通知的业务闭环正在按顺序补齐，
-每一步都有对应教程与提交记录。
+十个业务服务的核心闭环已经落地，后续工作集中在托管结账公开流程、真实支付与通知渠道接入、
+跨服务事件消费、分页与查询能力，以及在生产环境下用真实密钥复核认证边界。
