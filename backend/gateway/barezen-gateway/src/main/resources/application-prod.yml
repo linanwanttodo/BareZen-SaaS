@@ -72,3 +72,9 @@ spring:
                 - Path=/admin-api/v1/webhooks/**
               filters:
                 - RewritePath=/admin-api/v1/webhooks(?<segment>.*), /internal-api/v1/webhooks${segment}
+            - id: notification-admin
+              uri: ${BAREZEN_NOTIFICATION_URI:http://notification-service:8080}
+              predicates:
+                - Path=/admin-api/v1/notifications/**
+              filters:
+                - RewritePath=/admin-api/v1/notifications(?<segment>.*), /internal-api/v1/notifications${segment}

@@ -63,6 +63,7 @@ class GatewayRouteConfigurationTest {
         assertTrue(routes.stream().anyMatch(route -> "usage-admin".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "entitlement-admin".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "webhook-admin".equals(route.getId())));
+        assertTrue(routes.stream().anyMatch(route -> "notification-admin".equals(route.getId())));
     }
 
     @Test
