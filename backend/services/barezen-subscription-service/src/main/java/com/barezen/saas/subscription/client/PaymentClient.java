@@ -1,0 +1,25 @@
+package com.barezen.saas.subscription.client;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Payment 内部接口客户端。
+ */
+public interface PaymentClient {
+
+    /**
+     * 按幂等键查询支付意图，不存在时返回空。
+     */
+    Optional<PaymentIntent> findByIdempotencyKey(String idempotencyKey);
+
+    /**
+     * 创建支付意图。相同幂等键由支付服务返回已有记录。
+     */
+    PaymentIntent createIntent(CreatePaymentIntentCommand command);
+
+    /**
+     * 确认支付意图。
+     */
+    PaymentIntent confirmIntent(UUID paymentIntentId, String providerReference);
+}

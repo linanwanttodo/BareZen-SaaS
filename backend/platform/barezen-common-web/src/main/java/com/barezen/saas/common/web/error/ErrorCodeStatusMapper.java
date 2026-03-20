@@ -26,6 +26,7 @@ public final class ErrorCodeStatusMapper {
                 case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
                 case FORBIDDEN -> HttpStatus.FORBIDDEN;
                 case INTERNAL_ERROR -> HttpStatus.INTERNAL_SERVER_ERROR;
+                case SERVICE_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
             };
         }
         return HttpStatus.INTERNAL_SERVER_ERROR;

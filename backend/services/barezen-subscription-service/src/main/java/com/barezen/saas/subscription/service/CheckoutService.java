@@ -1,0 +1,174 @@
+package com.barezen.saas.subscription.service;
+
+import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.core.error.CommonErrorCode;
+import com.barezen.saas.subscription.checkout.CheckoutSessionStatus;
+import com.barezen.saas.subscription.client.CatalogCheckoutDetail;
+import com.barezen.saas.subscription.client.CatalogClient;
+import com.barezen.saas.subscription.client.CreatePaymentIntentCommand;
+import com.barezen.saas.subscription.client.PaymentClient;
+import com.barezen.saas.subscription.client.PaymentIntent;
+import com.barezen.saas.subscription.web.CheckoutSessionPublicView;
+import com.barezen.saas.subscription.web.CheckoutSessionView;
+import com.barezen.saas.subscription.web.CompleteCheckoutSessionRequest;
+import com.barezen.saas.subscription.web.PayCheckoutRequest;
+import com.barezen.saas.subscription.web.PayCheckoutResponse;
+import com.barezen.saas.subscription.web.SubscriptionView;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+
+/**
+ * 托管结账公开流程编排。
+ *
+ * <p>金额与币种只取自目录服务；支付意图使用结账会话派生幂等键，重复支付直接返回
+ * 首次创建的订阅。任一依赖调用失败返回 503，不伪造成功结果。</p>
+ */
+@Service
+public class CheckoutService {
+
+    private static final String PAYMENT_IDEMPOTENCY_PREFIX = "checkout-";
+    private static final String PAYMENT_REQUIRES_CONFIRMATION = "REQUIRES_CONFIRMATION";
+    private static final String PAYMENT_SUCCEEDED = "SUCCEEDED";
+    private static final String DEFAULT_PAYMENT_DESCRIPTION = "托管结账支付";
+
+    private final SubscriptionService subscriptionService;
+    private final CatalogClient catalogClient;
+    private final PaymentClient paymentClient;
+
+    public CheckoutService(SubscriptionService subscriptionService,
+                           CatalogClient catalogClient,
+                           PaymentClient paymentClient) {
+        this.subscriptionService = subscriptionService;
+        this.catalogClient = catalogClient;
+        this.paymentClient = paymentClient;
+    }
+
+    /**
+     * 查询公开结账会话。已完成会话返回订阅 ID；过期或失效会话返回 409。
+     */
+    public CheckoutSessionPublicView findSession(UUID sessionId) {
+        CheckoutSessionView session = subscriptionService.findCheckoutSessionById(sessionId);
+        ensureDisplayable(session);
+        CatalogCheckoutDetail detail = catalogClient.findCheckoutDetail(
+                session.planId(), session.priceId());
+        String customerEmail = subscriptionService.findCustomerById(session.customerId()).email();
+        String subscriptionId = null;
+        if (CheckoutSessionStatus.COMPLETED.name().equals(session.status())) {
+            subscriptionId = subscriptionService.findSubscriptionByCheckoutSessionId(session.id())
+                    .map(SubscriptionView::id)
+                    .map(UUID::toString)
+                    .orElse(null);
+        }
+        return new CheckoutSessionPublicView(session.id(), session.status(), session.expiresAt(),
+                customerEmail, detail.productName(), detail.planName(), detail.unitAmount(),
+                detail.currency(), detail.billingInterval(), detail.intervalCount(),
+                session.successUrl(), session.cancelUrl(), subscriptionId, session.completedAt());
+    }
+
+    /**
+     * 支付并完成结账。已完成会话重复调用返回既有订阅，不再访问支付服务。
+     */
+    public PayCheckoutResponse pay(UUID sessionId, PayCheckoutRequest request) {
+        CheckoutSessionView session = subscriptionService.findCheckoutSessionById(sessionId);
+        CheckoutSessionStatus status = statusOf(session);
+        if (status == CheckoutSessionStatus.COMPLETED) {
+            SubscriptionView completed = subscriptionService
+                    .findSubscriptionByCheckoutSessionId(sessionId)
+                    .orElseThrow(CheckoutService::completedSessionWithoutSubscription);
+            return new PayCheckoutResponse(completed.id().toString(), completed.status(),
+                    session.successUrl());
+        }
+        if (status != CheckoutSessionStatus.OPEN) {
+            throw sessionConflict("结账会话已失效");
+        }
+        if (session.expiresAt() == null || !session.expiresAt().isAfter(Instant.now())) {
+            throw sessionConflict("结账会话已过期");
+        }
+
+        CatalogCheckoutDetail detail = catalogClient.findCheckoutDetail(
+                session.planId(), session.priceId());
+        if (!detail.active()) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "商品当前不可购买", Map.of("active", "产品或套餐或价格非 ACTIVE"));
+        }
+
+        String idempotencyKey = PAYMENT_IDEMPOTENCY_PREFIX + sessionId;
+        PaymentIntent intent = paymentClient.findByIdempotencyKey(idempotencyKey)
+                .orElseGet(() -> paymentClient.createIntent(new CreatePaymentIntentCommand(
+                        session.tenantId(), session.customerId(), null, detail.unitAmount(),
+                        detail.currency(), DEFAULT_PAYMENT_DESCRIPTION, idempotencyKey)));
+        requireCompatible(intent, detail);
+
+        if (PAYMENT_REQUIRES_CONFIRMATION.equals(intent.status())) {
+            intent = paymentClient.confirmIntent(intent.id(),
+                    request == null ? null : request.providerReference());
+        } else if (!PAYMENT_SUCCEEDED.equals(intent.status())) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付意图当前状态不可支付",
+                    Map.of("status", "只有待确认或已成功的支付可以继续"));
+        }
+        if (!PAYMENT_SUCCEEDED.equals(intent.status())) {
+            throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
+                    "支付服务未返回成功状态", Map.of("service", "支付服务"));
+        }
+
+        SubscriptionView subscription = subscriptionService.completeCheckoutSession(sessionId,
+                new CompleteCheckoutSessionRequest(paymentReferenceOf(request, intent),
+                        detail.billingInterval(), detail.intervalCount()));
+        return new PayCheckoutResponse(subscription.id().toString(), subscription.status(),
+                session.successUrl());
+    }
+
+    private static void ensureDisplayable(CheckoutSessionView session) {
+        CheckoutSessionStatus status = statusOf(session);
+        if (status == CheckoutSessionStatus.COMPLETED) {
+            return;
+        }
+        if (status == CheckoutSessionStatus.OPEN && session.expiresAt() != null
+                && session.expiresAt().isAfter(Instant.now())) {
+            return;
+        }
+        if (status == CheckoutSessionStatus.OPEN) {
+            throw sessionConflict("结账会话已过期");
+        }
+        throw sessionConflict("结账会话已失效");
+    }
+
+    private static void requireCompatible(PaymentIntent intent, CatalogCheckoutDetail detail) {
+        if (intent.amount() != detail.unitAmount()
+                || intent.currency() == null
+                || !intent.currency().equals(detail.currency())) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付意图与当前价格不一致",
+                    Map.of("amount", "支付意图金额或币种与目录价格不一致"));
+        }
+    }
+
+    private static String paymentReferenceOf(PayCheckoutRequest request, PaymentIntent intent) {
+        if (request != null && request.providerReference() != null
+                && !request.providerReference().isBlank()) {
+            return request.providerReference().trim();
+        }
+        return intent.id().toString();
+    }
+
+    private static CheckoutSessionStatus statusOf(CheckoutSessionView session) {
+        try {
+            return CheckoutSessionStatus.valueOf(session.status());
+        } catch (IllegalArgumentException exception) {
+            throw new BareZenException(CommonErrorCode.INTERNAL_ERROR, "结账会话状态异常");
+        }
+    }
+
+    private static BareZenException sessionConflict(String message) {
+        return new BareZenException(CommonErrorCode.CONFLICT, message,
+                Map.of("status", message));
+    }
+
+    private static BareZenException completedSessionWithoutSubscription() {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "结账会话已完成但缺少订阅记录", Map.of("id", "已完成会话缺少订阅记录"));
+    }
+}

@@ -14,7 +14,8 @@ public enum CommonErrorCode implements ErrorCode {
     CONFLICT("COMMON_CONFLICT", "资源状态冲突"),
     UNAUTHORIZED("COMMON_UNAUTHORIZED", "未认证或认证已失效"),
     FORBIDDEN("COMMON_FORBIDDEN", "没有访问权限"),
-    INTERNAL_ERROR("COMMON_INTERNAL_ERROR", "服务器内部错误");
+    INTERNAL_ERROR("COMMON_INTERNAL_ERROR", "服务器内部错误"),
+    SERVICE_UNAVAILABLE("COMMON_SERVICE_UNAVAILABLE", "依赖服务暂时不可用");
 
     private final String code;
     private final String defaultMessage;

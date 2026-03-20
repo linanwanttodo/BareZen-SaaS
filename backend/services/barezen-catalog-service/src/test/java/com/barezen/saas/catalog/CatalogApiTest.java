@@ -5,6 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.barezen.saas.catalog.plan.PlanEntity;
+import com.barezen.saas.catalog.plan.PlanRepository;
+import com.barezen.saas.catalog.plan.PlanStatus;
+import com.barezen.saas.catalog.price.PriceEntity;
+import com.barezen.saas.catalog.price.PriceRepository;
+import com.barezen.saas.catalog.price.PriceStatus;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -14,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import tools.jackson.core.type.TypeReference;
@@ -53,6 +60,12 @@ class CatalogApiTest {
 
     @LocalServerPort
     private int serverPort;
+
+    @Autowired
+    private PlanRepository planRepository;
+
+    @Autowired
+    private PriceRepository priceRepository;
 
     @Test
     void createsProductAndReturnsActiveView() throws Exception {
@@ -243,6 +256,94 @@ class CatalogApiTest {
     }
 
     @Test
+    void checkoutDetailReturnsDisplayData() throws Exception {
+        String productId = createProduct("Checkout Product");
+        String planId = createPlanForProduct(productId, "Monthly", "MONTH");
+        String priceId = createPrice(planId, "CNY", 9900);
+
+        HttpResponse<String> response = get(BASE + "/checkout-detail?planId=" + planId
+                + "&priceId=" + priceId);
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals(productId, data.get("productId"));
+        assertEquals("Checkout Product", data.get("productName"));
+        assertEquals(planId, data.get("planId"));
+        assertEquals("Monthly", data.get("planName"));
+        assertEquals("MONTH", data.get("billingInterval"));
+        assertEquals(1, data.get("intervalCount"));
+        assertEquals(priceId, data.get("priceId"));
+        assertEquals(9900, data.get("unitAmount"));
+        assertEquals("CNY", data.get("currency"));
+        assertEquals(true, data.get("active"));
+    }
+
+    @Test
+    void checkoutDetailRejectsPriceFromAnotherPlan() throws Exception {
+        String firstPlanId = createPlan("First Checkout Product");
+        String secondPlanId = createPlan("Second Checkout Product");
+        String foreignPriceId = createPrice(secondPlanId, "CNY", 5000);
+
+        HttpResponse<String> wrongPrice = get(BASE + "/checkout-detail?planId=" + firstPlanId
+                + "&priceId=" + foreignPriceId);
+        HttpResponse<String> unknownPlan = get(BASE + "/checkout-detail?planId="
+                + UUID.randomUUID() + "&priceId=" + foreignPriceId);
+        HttpResponse<String> unknownPrice = get(BASE + "/checkout-detail?planId=" + firstPlanId
+                + "&priceId=" + UUID.randomUUID());
+
+        assertEquals(404, wrongPrice.statusCode(), wrongPrice.body());
+        assertEquals(404, unknownPlan.statusCode(), unknownPlan.body());
+        assertEquals(404, unknownPrice.statusCode(), unknownPrice.body());
+        assertEquals("COMMON_NOT_FOUND", errorOf(wrongPrice.body()).get("code"));
+        assertTrue(detailsOf(errorOf(wrongPrice.body())).containsKey("priceId"));
+    }
+
+    @Test
+    void checkoutDetailRejectsInvalidIdentifier() throws Exception {
+        HttpResponse<String> invalid = get(BASE + "/checkout-detail?planId=not-a-uuid&priceId="
+                + UUID.randomUUID());
+        HttpResponse<String> missing = get(BASE + "/checkout-detail?planId=" + UUID.randomUUID());
+
+        assertEquals(400, invalid.statusCode(), invalid.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(invalid.body()).get("code"));
+        assertTrue(detailsOf(errorOf(invalid.body())).containsKey("id"));
+        assertEquals(400, missing.statusCode(), missing.body());
+    }
+
+    @Test
+    void checkoutDetailMarksArchivedPlanInactive() throws Exception {
+        String productId = createProduct("Archived Plan Product");
+        String planId = createPlanForProduct(productId, "Monthly", "MONTH");
+        String priceId = createPrice(planId, "CNY", 4200);
+
+        PlanEntity plan = planRepository.findById(UUID.fromString(planId)).orElseThrow();
+        plan.setStatus(PlanStatus.ARCHIVED);
+        planRepository.saveAndFlush(plan);
+
+        HttpResponse<String> response = get(BASE + "/checkout-detail?planId=" + planId
+                + "&priceId=" + priceId);
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals(false, dataOf(response.body()).get("active"));
+    }
+
+    @Test
+    void checkoutDetailMarksArchivedPriceInactive() throws Exception {
+        String planId = createPlan("Archived Price Product");
+        String priceId = createPrice(planId, "CNY", 4300);
+
+        PriceEntity price = priceRepository.findById(UUID.fromString(priceId)).orElseThrow();
+        price.setStatus(PriceStatus.ARCHIVED);
+        priceRepository.saveAndFlush(price);
+
+        HttpResponse<String> response = get(BASE + "/checkout-detail?planId=" + planId
+                + "&priceId=" + priceId);
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals(false, dataOf(response.body()).get("active"));
+    }
+
+    @Test
     void unknownProductReturnsNotFound() throws Exception {
         String missingProductId = UUID.randomUUID().toString();
 
@@ -275,6 +376,13 @@ class CatalogApiTest {
             throws Exception {
         HttpResponse<String> response = post(BASE + "/products/" + productId + "/plans",
                 planBody(uniqueCode("pl"), name, interval, 1));
+        assertEquals(200, response.statusCode(), response.body());
+        return (String) dataOf(response.body()).get("id");
+    }
+
+    private String createPrice(String planId, String currency, long amount) throws Exception {
+        HttpResponse<String> response = post(BASE + "/plans/" + planId + "/prices",
+                priceBody(currency, amount, "RECURRING"));
         assertEquals(200, response.statusCode(), response.body());
         return (String) dataOf(response.body()).get("id");
     }
@@ -313,6 +421,18 @@ class CatalogApiTest {
                 "name", name,
                 "billingInterval", interval,
                 "intervalCount", count));
+    }
+
+    @Test
+    void rejectsOneTimePriceForRecurringPlan() throws Exception {
+        String productId = createProduct("一次性价格产品");
+        String planId = createPlanForProduct(productId, "月付", "MONTH");
+
+        HttpResponse<String> response = post(BASE + "/plans/" + planId + "/prices",
+                priceBody("CNY", 9900, "ONE_TIME"));
+
+        assertEquals(400, response.statusCode(), response.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(response.body()).get("code"));
     }
 
     private static String priceBody(String currency, long amount, String type) throws Exception {

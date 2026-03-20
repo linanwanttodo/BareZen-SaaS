@@ -80,6 +80,13 @@ public class InternalCatalogController {
         return ApiResponse.ok(catalogService.listPrices(parseUuid(planId, "套餐 ID")));
     }
 
+    @GetMapping("/checkout-detail")
+    public ApiResponse<CheckoutDetailView> checkoutDetail(@RequestParam String planId,
+                                                          @RequestParam String priceId) {
+        return ApiResponse.ok(catalogService.checkoutDetail(
+                parseUuid(planId, "套餐 ID"), parseUuid(priceId, "价格 ID")));
+    }
+
     private static UUID parseUuid(String rawId, String fieldLabel) {
         try {
             return UUID.fromString(rawId);

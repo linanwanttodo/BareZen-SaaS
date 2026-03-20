@@ -42,11 +42,20 @@ export interface LoginRequest {
  */
 export interface LoginResponse {
   accessToken: string;
+  refreshToken: string;
   tokenType: string;
   expiresIn: number;
+  refreshExpiresIn: number;
   userId: string;
   displayName: string;
   roles: string[];
+}
+
+/**
+ * 刷新令牌请求。
+ */
+export interface RefreshTokenRequest {
+  refreshToken: string;
 }
 
 /**
@@ -136,6 +145,35 @@ export interface CheckoutSessionView {
   createdAt: string;
   completedAt: string | null;
   paymentReference: string | null;
+}
+
+/**
+ * 公开结账会话视图。不包含租户、客户、套餐或价格等内部标识。
+ */
+export interface CheckoutPublicSessionView {
+  sessionId: string;
+  status: string;
+  expiresAt: string;
+  customerEmail: string;
+  productName: string;
+  planName: string;
+  amount: number;
+  currency: string;
+  billingInterval: string;
+  intervalCount: number;
+  successUrl: string | null;
+  cancelUrl: string | null;
+  subscriptionId: string | null;
+  completedAt: string | null;
+}
+
+/**
+ * 公开结账支付结果。
+ */
+export interface CheckoutPayResponse {
+  subscriptionId: string;
+  status: string;
+  successUrl: string | null;
 }
 
 export interface SubscriptionView {

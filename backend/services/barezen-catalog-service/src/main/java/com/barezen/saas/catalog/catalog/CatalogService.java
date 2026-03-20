@@ -11,6 +11,7 @@ import com.barezen.saas.catalog.price.PriceType;
 import com.barezen.saas.catalog.product.ProductEntity;
 import com.barezen.saas.catalog.product.ProductRepository;
 import com.barezen.saas.catalog.product.ProductStatus;
+import com.barezen.saas.catalog.web.CheckoutDetailView;
 import com.barezen.saas.catalog.web.CreatePlanRequest;
 import com.barezen.saas.catalog.web.CreatePriceRequest;
 import com.barezen.saas.catalog.web.CreateProductRequest;
@@ -171,6 +172,10 @@ public class CatalogService {
         String currency = CatalogRules.requireCurrency(request.currency());
         long unitAmount = CatalogRules.requireUnitAmount(request.unitAmount());
         PriceType type = CatalogRules.parsePriceType(request.type());
+        if (type != PriceType.RECURRING) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "请求参数不合法", Map.of("type", "套餐价格必须使用 RECURRING 类型"));
+        }
         if (priceRepository.existsByPlanIdAndCurrencyAndType(planId, currency, type)) {
             throw priceConflict();
         }
@@ -219,6 +224,27 @@ public class CatalogService {
         return new ProductDetailView(toView(product), planDetails);
     }
 
+    /**
+     * 结账展示数据。价格必须属于套餐，任一层级不存在返回 404；
+     * 产品、套餐或价格非 ACTIVE 时返回 active=false，由调用方决定是否允许支付。
+     */
+    @Transactional(readOnly = true)
+    public CheckoutDetailView checkoutDetail(UUID planId, UUID priceId) {
+        PlanEntity plan = requirePlan(planId);
+        PriceEntity price = requirePrice(priceId);
+        if (!price.getPlanId().equals(planId)) {
+            throw new BareZenException(CommonErrorCode.NOT_FOUND,
+                    "价格不存在", Map.of("priceId", "价格不属于该套餐"));
+        }
+        ProductEntity product = requireProduct(plan.getProductId());
+        boolean active = product.getStatus() == ProductStatus.ACTIVE
+                && plan.getStatus() == PlanStatus.ACTIVE
+                && price.getStatus() == PriceStatus.ACTIVE;
+        return new CheckoutDetailView(product.getId(), product.getName(), plan.getId(),
+                plan.getName(), plan.getBillingInterval().name(), plan.getIntervalCount(),
+                price.getId(), price.getUnitAmount(), price.getCurrency(), active);
+    }
+
     private Map<UUID, List<PriceView>> loadPricesByPlan(Collection<UUID> planIds) {
         if (planIds.isEmpty()) {
             return Map.of();
@@ -239,6 +265,12 @@ public class CatalogService {
         return planRepository.findById(planId)
                 .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
                         "套餐不存在", Map.of("id", "套餐不存在")));
+    }
+
+    private PriceEntity requirePrice(UUID priceId) {
+        return priceRepository.findById(priceId)
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
+                        "价格不存在", Map.of("id", "价格不存在")));
     }
 
     private static ProductView toView(ProductEntity product) {

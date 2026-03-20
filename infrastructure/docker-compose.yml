@@ -188,6 +188,7 @@ services:
     profiles: ["backend"]
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-identity-service.yaml?group=DEFAULT_GROUP"
@@ -218,6 +219,7 @@ services:
     profiles: ["backend"]
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-tenant-service.yaml?group=DEFAULT_GROUP"
@@ -247,6 +249,7 @@ services:
     profiles: ["backend"]
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-catalog-service.yaml?group=DEFAULT_GROUP"
@@ -276,12 +279,15 @@ services:
     profiles: ["backend"]
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-subscription-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/subscription_db
       BAREZEN_DB_USERNAME: subscription_user
       BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_CATALOG_URI: "http://catalog-service:8080"
+      BAREZEN_PAYMENT_URI: "http://payment-service:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -305,6 +311,7 @@ services:
     profiles: ["backend"]
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-payment-service.yaml?group=DEFAULT_GROUP"
@@ -340,6 +347,7 @@ services:
     profiles: ["backend"]
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-billing-service.yaml?group=DEFAULT_GROUP"
@@ -369,6 +377,7 @@ services:
     profiles: ["backend"]
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-usage-service.yaml?group=DEFAULT_GROUP"
@@ -398,6 +407,7 @@ services:
     profiles: ["backend"]
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-entitlement-service.yaml?group=DEFAULT_GROUP"
@@ -427,6 +437,7 @@ services:
     profiles: ["backend"]
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-webhook-service.yaml?group=DEFAULT_GROUP"
@@ -456,6 +467,7 @@ services:
     profiles: ["backend"]
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-notification-service.yaml?group=DEFAULT_GROUP"

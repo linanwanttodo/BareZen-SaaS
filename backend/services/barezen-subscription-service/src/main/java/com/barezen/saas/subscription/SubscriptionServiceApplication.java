@@ -1,8 +1,10 @@
 package com.barezen.saas.subscription;
 
 import com.barezen.saas.common.security.guard.BareZenSecurityProperties;
+import com.barezen.saas.subscription.client.CheckoutClientProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 /**
@@ -12,7 +14,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
  * 业务接口只暴露在内网 /internal-api 下，不进入网关路由表。</p>
  */
 @SpringBootApplication
-@EnableConfigurationProperties(BareZenSecurityProperties.class)
+@EnableScheduling
+@EnableConfigurationProperties({BareZenSecurityProperties.class, CheckoutClientProperties.class})
 public class SubscriptionServiceApplication {
 
     public static void main(String[] args) {

@@ -1,23 +1,32 @@
 <script setup lang="ts">
 /**
- * 结账页。
+ * 托管结账页。
  *
- * 状态优先级：
- * 1. 环境配置加载中 -> Loading 页。
- * 2. 环境配置失败 -> Error 页与重试。
- * 3. Session ID 缺失或格式非法 -> 「Session 无效或已过期」，不显示价格。
- * 4. Session ID 合法但支付会话 API 未实现 -> 「结账会话尚未接入」，
- *    不伪造商品、金额或支付结果，也不收集卡号等敏感信息。
+ * 真实流程：加载公开结账会话，展示商品、套餐、金额、周期与到期时间；
+ * 确认支付后完成支付意图与订阅，返回成功跳转地址。
+ * 不收集卡号，不展示租户、客户、套餐或价格等内部标识。
  */
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
-import { getPlatformEnvironment } from "@barezen/api-client";
-import type { PlatformEnvironmentResponse } from "@barezen/shared-types";
+import { getCheckoutSession, payCheckoutSession } from "@barezen/api-client";
+import type {
+  CheckoutPayResponse,
+  CheckoutPublicSessionView,
+} from "@barezen/shared-types";
+import { PlatformApiError } from "@barezen/shared-utils";
 import { StateBlock } from "@barezen/ui";
 
+type PageState = "loading" | "ready" | "completed" | "invalid" | "expired" | "error";
+
 const route = useRoute();
-const envState = ref<"loading" | "ready" | "error">("loading");
-const environment = ref<PlatformEnvironmentResponse | null>(null);
+const apiBase = import.meta.env.VITE_API_BASE ?? "";
+
+const pageState = ref<PageState>("loading");
+const session = ref<CheckoutPublicSessionView | null>(null);
+const completion = ref<CheckoutPayResponse | null>(null);
+const loadError = ref("");
+const payError = ref("");
+const paying = ref(false);
 
 const sessionId = computed(() => {
   const raw = route.params.sessionId;
@@ -25,53 +34,206 @@ const sessionId = computed(() => {
   if (!value) {
     return null;
   }
-  // 只接受服务端生成的会话标识形态：字母数字与连字符，长度受限
-  return /^[A-Za-z0-9_-]{8,64}$/.test(value) ? value : null;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+    ? value
+    : null;
 });
 
-async function loadEnvironment() {
-  envState.value = "loading";
+const amountText = computed(() =>
+  session.value ? formatAmount(session.value.amount, session.value.currency) : "",
+);
+const intervalText = computed(() =>
+  session.value
+    ? formatInterval(session.value.billingInterval, session.value.intervalCount)
+    : "",
+);
+const expiresText = computed(() =>
+  session.value ? formatDateTime(session.value.expiresAt) : "",
+);
+const successUrl = computed(
+  () => completion.value?.successUrl ?? session.value?.successUrl ?? null,
+);
+
+async function loadSession() {
+  if (!sessionId.value) {
+    pageState.value = "invalid";
+    return;
+  }
+  pageState.value = "loading";
+  loadError.value = "";
   try {
-    environment.value = await getPlatformEnvironment(
-      import.meta.env.VITE_API_BASE ?? "",
-    );
-    envState.value = "ready";
-  } catch {
-    envState.value = "error";
+    const data = await getCheckoutSession(apiBase, sessionId.value);
+    session.value = data;
+    if (data.status === "COMPLETED") {
+      completion.value = {
+        subscriptionId: data.subscriptionId ?? "",
+        status: "ACTIVE",
+        successUrl: data.successUrl,
+      };
+      pageState.value = "completed";
+      return;
+    }
+    pageState.value = data.status === "OPEN" ? "ready" : "expired";
+  } catch (error) {
+    applyLoadError(error);
   }
 }
 
-onMounted(loadEnvironment);
+function applyLoadError(error: unknown) {
+  if (error instanceof PlatformApiError) {
+    if (error.code === "COMMON_NOT_FOUND") {
+      pageState.value = "invalid";
+      return;
+    }
+    if (error.code === "COMMON_CONFLICT") {
+      loadError.value = error.message;
+      pageState.value = "expired";
+      return;
+    }
+    loadError.value = error.code === "COMMON_SERVICE_UNAVAILABLE"
+      ? "结账依赖服务暂时不可用，请稍后重试。"
+      : error.message;
+    pageState.value = "error";
+    return;
+  }
+  loadError.value = "结账会话加载失败，请稍后重试。";
+  pageState.value = "error";
+}
+
+async function pay() {
+  if (!sessionId.value || !session.value || paying.value) {
+    return;
+  }
+  paying.value = true;
+  payError.value = "";
+  try {
+    const result = await payCheckoutSession(apiBase, sessionId.value);
+    completion.value = result;
+    pageState.value = "completed";
+  } catch (error) {
+    payError.value = payErrorMessage(error);
+  } finally {
+    paying.value = false;
+  }
+}
+
+function payErrorMessage(error: unknown): string {
+  if (error instanceof PlatformApiError) {
+    if (error.code === "COMMON_SERVICE_UNAVAILABLE") {
+      return "支付依赖服务暂时不可用，请稍后重试。";
+    }
+    return error.message;
+  }
+  return "支付未完成，请重试。";
+}
+
+function formatAmount(amount: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat("zh-CN", { style: "currency", currency }).format(amount / 100);
+  } catch {
+    return `${(amount / 100).toFixed(2)} ${currency}`;
+  }
+}
+
+function formatInterval(interval: string, count: number): string {
+  if (interval === "MONTH") {
+    return `每 ${count} 个月`;
+  }
+  if (interval === "YEAR") {
+    return `每 ${count} 年`;
+  }
+  return `${interval} 周期 ${count}`;
+}
+
+function formatDateTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return new Intl.DateTimeFormat("zh-CN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+onMounted(loadSession);
 </script>
 
 <template>
   <div class="checkout">
     <StateBlock
-      v-if="envState === 'loading'"
+      v-if="pageState === 'loading'"
       kind="loading"
-      title="正在加载结账环境"
+      title="正在加载结账会话"
     />
-    <StateBlock
-      v-else-if="envState === 'error'"
-      kind="error"
-      title="结账环境加载失败"
-      @retry="loadEnvironment"
-    />
-    <div v-else class="checkout__card">
-      <p class="checkout__brand">BareZen 安全结账</p>
 
+    <div v-else-if="pageState === 'invalid'" class="checkout__card">
+      <p class="checkout__brand">BareZen 安全结账</p>
       <StateBlock
-        v-if="!sessionId"
         kind="empty"
         title="Session 无效或已过期"
         message="请从商户页面重新发起购买，不要手动输入链接。"
       />
+    </div>
+
+    <div v-else-if="pageState === 'expired'" class="checkout__card">
+      <p class="checkout__brand">BareZen 安全结账</p>
       <StateBlock
-        v-else
         kind="empty"
-        title="结账会话尚未接入"
-        :message="`会话 ${sessionId} 有效，但支付会话接口尚未开放。当前页面不收集任何支付信息。`"
+        title="结账会话已过期"
+        :message="loadError || '请返回商户页面重新发起购买。'"
       />
+    </div>
+
+    <StateBlock
+      v-else-if="pageState === 'error'"
+      kind="error"
+      title="结账会话加载失败"
+      :message="loadError"
+      @retry="loadSession"
+    />
+
+    <div v-else-if="pageState === 'completed'" class="checkout__card">
+      <p class="checkout__brand">BareZen 安全结账</p>
+      <div class="checkout__success" role="status">
+        <p class="checkout__success-title">支付成功</p>
+        <p class="checkout__success-text">
+          {{ session ? `${session.productName}，${session.planName} 已生效。` : "订阅已生效。" }}
+        </p>
+      </div>
+      <a v-if="successUrl" class="checkout__button checkout__button--link" :href="successUrl">
+        返回商户页面
+      </a>
+      <p v-else class="checkout__hint">订阅已完成，可以关闭此页面。</p>
+    </div>
+
+    <div v-else-if="session" class="checkout__card">
+      <p class="checkout__brand">BareZen 安全结账</p>
+      <h1 class="checkout__product">{{ session.productName }}</h1>
+      <p class="checkout__plan">{{ session.planName }}</p>
+      <p class="checkout__amount">{{ amountText }}</p>
+
+      <dl class="checkout__details">
+        <div class="checkout__detail">
+          <dt>计费周期</dt>
+          <dd>{{ intervalText }}</dd>
+        </div>
+        <div class="checkout__detail">
+          <dt>买家邮箱</dt>
+          <dd>{{ session.customerEmail }}</dd>
+        </div>
+        <div class="checkout__detail">
+          <dt>支付截止</dt>
+          <dd>{{ expiresText }}</dd>
+        </div>
+      </dl>
+
+      <p v-if="payError" class="checkout__error" role="alert">{{ payError }}</p>
+
+      <button type="button" class="checkout__button" :disabled="paying" @click="pay">
+        {{ paying ? "正在支付..." : "确认支付" }}
+      </button>
+      <p class="checkout__hint">当前页面不收集卡号；支付由商户配置的渠道完成。</p>
     </div>
   </div>
 </template>
@@ -98,5 +260,113 @@ onMounted(loadEnvironment);
   font-size: var(--bz-text-lg);
   font-weight: 600;
   text-align: center;
+}
+
+.checkout__product {
+  margin: 0;
+  font-size: var(--bz-text-xl);
+  font-weight: 600;
+}
+
+.checkout__plan {
+  margin: var(--bz-space-1) 0 0;
+  color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-sm);
+}
+
+.checkout__amount {
+  margin: var(--bz-space-4) 0 var(--bz-space-5);
+  font-size: var(--bz-text-2xl);
+  font-weight: 600;
+}
+
+.checkout__details {
+  margin: 0 0 var(--bz-space-5);
+  padding: 0;
+  border-top: var(--bz-border-width) solid var(--bz-color-border);
+}
+
+.checkout__detail {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--bz-space-4);
+  padding: var(--bz-space-3) 0;
+  border-bottom: var(--bz-border-width) solid var(--bz-color-border);
+}
+
+.checkout__detail dt {
+  color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-sm);
+}
+
+.checkout__detail dd {
+  margin: 0;
+  font-size: var(--bz-text-sm);
+  text-align: right;
+  word-break: break-all;
+}
+
+.checkout__button {
+  width: 100%;
+  padding: var(--bz-space-3) var(--bz-space-4);
+  border: var(--bz-border-width) solid var(--bz-color-accent);
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-accent);
+  color: #ffffff;
+  font-size: var(--bz-text-base);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.checkout__button:hover:not(:disabled) {
+  background: var(--bz-color-accent-strong);
+  border-color: var(--bz-color-accent-strong);
+}
+
+.checkout__button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.checkout__button--link {
+  display: block;
+  box-sizing: border-box;
+  text-align: center;
+  text-decoration: none;
+}
+
+.checkout__hint {
+  margin: var(--bz-space-3) 0 0;
+  color: var(--bz-color-text-muted);
+  font-size: var(--bz-text-xs);
+  text-align: center;
+}
+
+.checkout__error {
+  margin: 0 0 var(--bz-space-4);
+  padding: var(--bz-space-3);
+  border: var(--bz-border-width) solid var(--bz-color-error-border);
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-error-bg);
+  color: var(--bz-color-down);
+  font-size: var(--bz-text-sm);
+}
+
+.checkout__success {
+  padding: var(--bz-space-5) 0;
+  text-align: center;
+}
+
+.checkout__success-title {
+  margin: 0 0 var(--bz-space-2);
+  font-size: var(--bz-text-xl);
+  font-weight: 600;
+  color: var(--bz-color-up);
+}
+
+.checkout__success-text {
+  margin: 0;
+  color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-sm);
 }
 </style>

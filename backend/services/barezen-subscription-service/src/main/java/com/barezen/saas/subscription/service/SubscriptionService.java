@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -158,7 +159,7 @@ public class SubscriptionService {
     @Transactional
     public SubscriptionView completeCheckoutSession(UUID checkoutSessionId,
                                                     CompleteCheckoutSessionRequest request) {
-        CheckoutSessionEntity session = requireCheckoutSession(checkoutSessionId);
+        CheckoutSessionEntity session = requireCheckoutSessionForUpdate(checkoutSessionId);
         if (session.getStatus() == CheckoutSessionStatus.COMPLETED) {
             return findSubscriptionOfCompletedSession(session.getId());
         }
@@ -199,6 +200,19 @@ public class SubscriptionService {
         appendEvent(subscription.getId(), SubscriptionEventType.CREATED,
                 checkoutSessionDetail(session.getId()));
         return toView(subscription);
+    }
+
+    /**
+     * 按结账会话查询已创建的订阅。会话尚未完成或缺少事件记录时返回空。
+     */
+    @Transactional(readOnly = true)
+    public Optional<SubscriptionView> findSubscriptionByCheckoutSessionId(UUID checkoutSessionId) {
+        UUID requiredSessionId = requireId(checkoutSessionId, "checkoutSessionId");
+        return subscriptionEventRepository
+                .findFirstByTypeAndDetailOrderByCreatedAtAsc(
+                        SubscriptionEventType.CREATED, checkoutSessionDetail(requiredSessionId))
+                .flatMap(event -> subscriptionRepository.findById(event.getSubscriptionId()))
+                .map(SubscriptionService::toView);
     }
 
     /**
@@ -246,6 +260,9 @@ public class SubscriptionService {
             return toView(subscription);
         }
 
+        if (subscription.getStatus() == SubscriptionStatus.CANCELED) {
+            return toView(subscription);
+        }
         if (!SubscriptionRules.canCancelNow(subscription.getStatus())) {
             throw cancelConflict();
         }
@@ -264,6 +281,10 @@ public class SubscriptionService {
     @Transactional
     public SubscriptionView resumeSubscription(UUID subscriptionId) {
         SubscriptionEntity subscription = requireSubscription(subscriptionId);
+        if (subscription.getStatus() == SubscriptionStatus.ACTIVE
+                && !subscription.isCancelAtPeriodEnd()) {
+            return toView(subscription);
+        }
         if (!SubscriptionRules.canResume(subscription.getStatus(),
                 subscription.isCancelAtPeriodEnd())) {
             throw resumeConflict();
@@ -276,12 +297,52 @@ public class SubscriptionService {
         return toView(subscription);
     }
 
+    /**
+     * 列出已到周期结束时间的 ACTIVE 订阅，供定时任务处理。
+     */
+    @Transactional(readOnly = true)
+    public List<UUID> findDueSubscriptionIds() {
+        return subscriptionRepository
+                .findTop50ByStatusAndCurrentPeriodEndLessThanEqualOrderByCurrentPeriodEndAsc(
+                        SubscriptionStatus.ACTIVE, Instant.now())
+                .stream()
+                .map(SubscriptionEntity::getId)
+                .toList();
+    }
+
+    /**
+     * 处理单条到期订阅：已计划取消的转为 CANCELED，其余进入 PAST_DUE。
+     */
+    @Transactional
+    public SubscriptionView processDueSubscription(UUID subscriptionId) {
+        SubscriptionEntity subscription = subscriptionRepository
+                .findByIdForUpdate(requireId(subscriptionId, "subscriptionId"))
+                .orElseThrow(SubscriptionService::subscriptionNotFound);
+        Instant now = Instant.now();
+        if (subscription.getStatus() != SubscriptionStatus.ACTIVE
+                || subscription.getCurrentPeriodEnd().isAfter(now)) {
+            return toView(subscription);
+        }
+
+        if (subscription.isCancelAtPeriodEnd()) {
+            subscription.setStatus(SubscriptionStatus.CANCELED);
+            subscription.setCancelAtPeriodEnd(false);
+            subscription.setCanceledAt(now);
+            subscription.setUpdatedAt(now);
+            subscriptionRepository.save(subscription);
+            appendEvent(subscription.getId(), SubscriptionEventType.CANCELED, "periodEnded");
+        } else {
+            subscription.setStatus(SubscriptionStatus.PAST_DUE);
+            subscription.setUpdatedAt(now);
+            subscriptionRepository.save(subscription);
+            appendEvent(subscription.getId(), SubscriptionEventType.PAST_DUE,
+                    "periodEnd=" + subscription.getCurrentPeriodEnd());
+        }
+        return toView(subscription);
+    }
+
     private SubscriptionView findSubscriptionOfCompletedSession(UUID checkoutSessionId) {
-        return subscriptionEventRepository
-                .findFirstByTypeAndDetailOrderByCreatedAtAsc(
-                        SubscriptionEventType.CREATED, checkoutSessionDetail(checkoutSessionId))
-                .flatMap(event -> subscriptionRepository.findById(event.getSubscriptionId()))
-                .map(SubscriptionService::toView)
+        return findSubscriptionByCheckoutSessionId(checkoutSessionId)
                 .orElseThrow(() -> new BareZenException(CommonErrorCode.CONFLICT,
                         "结账会话已完成", Map.of("id", "已完成会话缺少订阅记录")));
     }
@@ -307,10 +368,21 @@ public class SubscriptionService {
                         "结账会话不存在", Map.of("id", "结账会话不存在")));
     }
 
+    private CheckoutSessionEntity requireCheckoutSessionForUpdate(UUID checkoutSessionId) {
+        return checkoutSessionRepository
+                .findByIdForUpdate(requireId(checkoutSessionId, "checkoutSessionId"))
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
+                        "结账会话不存在", Map.of("id", "结账会话不存在")));
+    }
+
     private SubscriptionEntity requireSubscription(UUID subscriptionId) {
         return subscriptionRepository.findById(requireId(subscriptionId, "subscriptionId"))
-                .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
-                        "订阅不存在", Map.of("id", "订阅不存在")));
+                .orElseThrow(SubscriptionService::subscriptionNotFound);
+    }
+
+    private static BareZenException subscriptionNotFound() {
+        return new BareZenException(CommonErrorCode.NOT_FOUND,
+                "订阅不存在", Map.of("id", "订阅不存在"));
     }
 
     private static UUID requireId(UUID id, String field) {

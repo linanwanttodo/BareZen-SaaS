@@ -3,11 +3,12 @@ package com.barezen.saas.subscription.subscription;
 /**
  * 订阅状态。
  *
- * <p>当前阶段不处理 PAST_DUE 等支付失败状态，后续由支付与账单服务补充。</p>
+ * <p>周期结束且未续费时进入 PAST_DUE，等待新的结账会话或人工处理。</p>
  */
 public enum SubscriptionStatus {
 
     INCOMPLETE,
     ACTIVE,
+    PAST_DUE,
     CANCELED
 }

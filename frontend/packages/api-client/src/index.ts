@@ -2,8 +2,11 @@ import { fetchPlatformApi, requestPlatformApi } from "@barezen/shared-utils";
 import type {
   LoginRequest,
   LoginResponse,
+  RefreshTokenRequest,
   PlatformEnvironmentResponse,
   CustomerView,
+  CheckoutPayResponse,
+  CheckoutPublicSessionView,
   EntitlementCheckView,
   EntitlementView,
   FeatureView,
@@ -47,6 +50,37 @@ export async function getServiceStatus(apiBase: string): Promise<ServiceStatusRe
   );
 }
 
+/**
+ * 公开结账会话查询，不要求令牌。
+ */
+export async function getCheckoutSession(
+  apiBase: string,
+  sessionId: string,
+): Promise<CheckoutPublicSessionView> {
+  return requestPlatformApi<CheckoutPublicSessionView>(
+    apiBase,
+    `/platform-api/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
+  );
+}
+
+/**
+ * 公开结账支付。金额与币种由服务端从目录读取，客户端不提交。
+ */
+export async function payCheckoutSession(
+  apiBase: string,
+  sessionId: string,
+  providerReference?: string,
+): Promise<CheckoutPayResponse> {
+  return requestPlatformApi<CheckoutPayResponse>(
+    apiBase,
+    `/platform-api/v1/checkout/sessions/${encodeURIComponent(sessionId)}/pay`,
+    {
+      method: "POST",
+      body: JSON.stringify(providerReference ? { providerReference } : {}),
+    },
+  );
+}
+
 export async function login(
   apiBase: string,
   request: LoginRequest,
@@ -54,6 +88,34 @@ export async function login(
   return requestPlatformApi<LoginResponse>(apiBase, "/platform-api/v1/auth/login", {
     method: "POST",
     body: JSON.stringify(request),
+  });
+}
+
+/**
+ * 用刷新令牌换取新的访问令牌，旧刷新令牌立即失效。
+ */
+export async function refreshLogin(
+  apiBase: string,
+  refreshToken: string,
+): Promise<LoginResponse> {
+  const body: RefreshTokenRequest = { refreshToken };
+  return requestPlatformApi<LoginResponse>(apiBase, "/platform-api/v1/auth/refresh", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+ * 撤销刷新令牌。本地会话无论如何都会被清除。
+ */
+export async function logoutSession(
+  apiBase: string,
+  refreshToken: string,
+): Promise<void> {
+  const body: RefreshTokenRequest = { refreshToken };
+  await requestPlatformApi<null>(apiBase, "/platform-api/v1/auth/logout", {
+    method: "POST",
+    body: JSON.stringify(body),
   });
 }
 

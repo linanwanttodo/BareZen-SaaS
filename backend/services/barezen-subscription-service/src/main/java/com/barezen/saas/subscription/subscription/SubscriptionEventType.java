@@ -8,5 +8,6 @@ public enum SubscriptionEventType {
     CREATED,
     CANCEL_SCHEDULED,
     CANCELED,
-    RESUMED
+    RESUMED,
+    PAST_DUE
 }
