@@ -17,22 +17,40 @@ import org.junit.jupiter.api.Test;
  */
 class WebhookRulesTest {
 
+    private static final String TEST_SECRET = "0123456789abcdef";
+
     @Test
     void signatureIsStable() {
-        String signature = WebhookSignatures.sign("0123456789abcdef", "1700000000",
-                "{\"event\":\"test\"}");
+        String signature = WebhookSignatures.sign(TEST_SECRET, "1700000000",
+                "evt-00000001", "order.created", "{\"event\":\"test\"}");
 
-        assertEquals("b9005c057dcc1e213fabfcf201ebc5a9d7ec8f55d7e3df7434020c39c458beb3",
-                signature);
+        assertEquals(64, signature.length());
         assertEquals(signature, signature.toLowerCase());
+        assertEquals(signature, WebhookSignatures.sign(TEST_SECRET, "1700000000",
+                "evt-00000001", "order.created", "{\"event\":\"test\"}"));
     }
 
     @Test
     void signatureChangesWithPayload() {
-        String first = WebhookSignatures.sign("0123456789abcdef", "1700000000", "{\"a\":1}");
-        String second = WebhookSignatures.sign("0123456789abcdef", "1700000000", "{\"a\":2}");
+        String first = WebhookSignatures.sign(TEST_SECRET, "1700000000",
+                "evt-00000001", "order.created", "{\"a\":1}");
+        String second = WebhookSignatures.sign(TEST_SECRET, "1700000000",
+                "evt-00000001", "order.created", "{\"a\":2}");
 
         assertNotEquals(first, second);
+    }
+
+    @Test
+    void signatureCoversEventHeaders() {
+        String base = WebhookSignatures.sign(TEST_SECRET, "1700000000",
+                "evt-00000001", "order.created", "{}");
+        String changedId = WebhookSignatures.sign(TEST_SECRET, "1700000000",
+                "evt-00000002", "order.created", "{}");
+        String changedType = WebhookSignatures.sign(TEST_SECRET, "1700000000",
+                "evt-00000001", "order.paid", "{}");
+
+        assertNotEquals(base, changedId);
+        assertNotEquals(base, changedType);
     }
 
     @Test

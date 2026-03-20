@@ -105,9 +105,16 @@ public class UsageService {
         String idempotencyKey = UsageRules.requireIdempotencyKey(request.idempotencyKey());
         String properties = UsageRules.requireProperties(request.properties());
 
-        UsageEventEntity existing = usageEventRepository.findByIdempotencyKey(idempotencyKey)
+        UsageEventEntity existing = usageEventRepository
+                .findByMeterIdAndIdempotencyKey(meterId, idempotencyKey)
                 .orElse(null);
         if (existing != null) {
+            if (!existing.getCustomerId().equals(customerId)
+                    || existing.getQuantity() != quantity) {
+                throw new BareZenException(CommonErrorCode.CONFLICT,
+                        "幂等键已被使用",
+                        Map.of("idempotencyKey", "同一计量项下该幂等键已用于不同的事件内容"));
+            }
             return toView(existing);
         }
         requireMeter(meterId);
@@ -135,7 +142,7 @@ public class UsageService {
         UUID requiredCustomerId = requireId(customerId, "customerId", "客户 ID");
         UsageRules.requireRange(from, to);
         return usageEventRepository
-                .findTop200ByMeterIdAndCustomerIdAndOccurredAtBetweenOrderByOccurredAtDesc(
+                .findTop200ByMeterIdAndCustomerIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDesc(
                         requiredMeterId, requiredCustomerId, from, to)
                 .stream()
                 .map(UsageService::toView)

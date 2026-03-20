@@ -13,10 +13,12 @@ import org.springframework.data.repository.query.Param;
  */
 public interface UsageEventRepository extends JpaRepository<UsageEventEntity, UUID> {
 
-    Optional<UsageEventEntity> findByIdempotencyKey(String idempotencyKey);
+    Optional<UsageEventEntity> findByMeterIdAndIdempotencyKey(
+            UUID meterId, String idempotencyKey);
 
-    List<UsageEventEntity> findTop200ByMeterIdAndCustomerIdAndOccurredAtBetweenOrderByOccurredAtDesc(
-            UUID meterId, UUID customerId, Instant from, Instant to);
+    List<UsageEventEntity>
+            findTop200ByMeterIdAndCustomerIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDesc(
+                    UUID meterId, UUID customerId, Instant from, Instant to);
 
     @Query("""
             select coalesce(sum(e.quantity), 0) as total,
@@ -24,7 +26,8 @@ public interface UsageEventRepository extends JpaRepository<UsageEventEntity, UU
             from UsageEventEntity e
             where e.meterId = :meterId
               and e.customerId = :customerId
-              and e.occurredAt between :from and :to
+              and e.occurredAt >= :from
+              and e.occurredAt < :to
             """)
     UsageAggregate aggregate(@Param("meterId") UUID meterId,
                              @Param("customerId") UUID customerId,

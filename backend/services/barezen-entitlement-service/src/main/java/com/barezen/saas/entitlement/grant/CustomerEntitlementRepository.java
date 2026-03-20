@@ -26,6 +26,33 @@ public interface CustomerEntitlementRepository
                     UUID customerId, String featureCode);
 
     /**
+     * 查询当前时刻落在周期内的有效权益，避免未来或过期周期遮蔽当前权益。
+     */
+    Optional<CustomerEntitlementEntity>
+            findFirstByCustomerIdAndFeatureCodeAndStatusAndPeriodStartLessThanEqualAndPeriodEndGreaterThanEqualOrderByPeriodStartDesc(
+                    UUID customerId, String featureCode, String status,
+                    Instant periodStart, Instant periodEnd);
+
+    /**
+     * 悲观锁读取当前有效的权益行，扣减时使用。
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select e from CustomerEntitlementEntity e
+            where e.customerId = :customerId
+              and e.featureCode = :featureCode
+              and e.status = :status
+              and e.periodStart <= :now
+              and e.periodEnd >= :now
+            order by e.periodStart desc
+            """)
+    List<CustomerEntitlementEntity> findActiveForUpdate(
+            @Param("customerId") UUID customerId,
+            @Param("featureCode") String featureCode,
+            @Param("status") String status,
+            @Param("now") Instant now);
+
+    /**
      * 悲观锁读取客户功能对应的权益行，按周期起点倒序，扣减时使用。
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

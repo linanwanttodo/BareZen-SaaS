@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
  * Entitlement 服务启动入口。
  *
  * <p>本服务负责权益、配额与功能开关领域，拥有独立数据库与独立迁移目录。
- * 骨架阶段只提供服务自述与健康检查，不包含业务接口。</p>
+ * 服务拥有独立数据库与独立迁移目录，对外只暴露内部接口与健康检查。</p>
  */
 @SpringBootApplication
 @EnableConfigurationProperties(BareZenSecurityProperties.class)

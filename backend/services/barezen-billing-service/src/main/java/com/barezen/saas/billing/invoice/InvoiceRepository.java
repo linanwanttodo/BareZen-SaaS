@@ -1,9 +1,13 @@
 package com.barezen.saas.billing.invoice;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /**
  * 账单仓储。
@@ -13,4 +17,11 @@ public interface InvoiceRepository extends JpaRepository<InvoiceEntity, UUID> {
     Optional<InvoiceEntity> findByNumber(String number);
 
     List<InvoiceEntity> findByCustomerIdOrderByCreatedAtDesc(UUID customerId);
+
+    /**
+     * 悲观写锁读取账单，明细修改、定稿与付款登记都在锁内串行执行。
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from InvoiceEntity i where i.id = :id")
+    Optional<InvoiceEntity> findByIdForUpdate(@Param("id") UUID id);
 }

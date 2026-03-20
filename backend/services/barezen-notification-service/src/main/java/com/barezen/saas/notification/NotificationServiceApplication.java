@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
  * Notification 服务启动入口。
  *
  * <p>本服务负责邮件通知、站内通知与模板管理领域，拥有独立数据库与独立迁移目录。
- * 本轮接入 RabbitMQ 连接与拓扑验证，是消息消费端的骨架验证服务。</p>
+ * 服务拥有独立数据库与独立迁移目录，对外只暴露内部接口与健康检查。</p>
  */
 @SpringBootApplication
 @EnableConfigurationProperties(BareZenSecurityProperties.class)

@@ -1,9 +1,14 @@
 package com.barezen.saas.webhook.delivery;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Webhook 投递仓储。
@@ -13,4 +18,24 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
     Optional<WebhookDeliveryEntity> findByEndpointIdAndEventId(UUID endpointId, String eventId);
 
     List<WebhookDeliveryEntity> findByEndpointIdOrderByCreatedAtDesc(UUID endpointId);
+
+    List<WebhookDeliveryEntity>
+            findTop20ByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(
+                    String status, Instant now);
+
+    /**
+     * 原子抢占一次投递，只有待投递或待重试的记录能进入发送中。
+     */
+    @Modifying
+    @Transactional
+    @Query("""
+            update WebhookDeliveryEntity d
+            set d.status = 'SENDING',
+                d.updatedAt = :now
+            where d.id = :id
+              and d.status in ('PENDING', 'RETRYING')
+              and d.attempts < :maxAttempts
+            """)
+    int claimForAttempt(@Param("id") UUID id, @Param("now") Instant now,
+                        @Param("maxAttempts") int maxAttempts);
 }

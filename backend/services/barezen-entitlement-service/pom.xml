@@ -13,7 +13,7 @@
 
     <artifactId>barezen-entitlement-service</artifactId>
     <name>BareZen Entitlement Service</name>
-    <description>Entitlement 服务骨架，不是完整业务实现</description>
+    <description>功能、授权与配额扣减</description>
 
     <dependencies>
         <dependency>

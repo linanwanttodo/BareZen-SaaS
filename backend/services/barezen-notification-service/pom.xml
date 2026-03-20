@@ -13,7 +13,7 @@
 
     <artifactId>barezen-notification-service</artifactId>
     <name>BareZen Notification Service</name>
-    <description>Notification 服务骨架，不是完整业务实现</description>
+    <description>通知模板、消息与发送</description>
 
     <dependencies>
         <dependency>

@@ -12,10 +12,7 @@ class SecurityStartupGuardTest {
 
     private BareZenSecurityProperties fullProperties() {
         BareZenSecurityProperties properties = new BareZenSecurityProperties();
-        properties.setJwtPublicKey("public-key");
-        properties.setJwtIssuer("https://issuer.example");
-        properties.setJwtAudience("barezen");
-        properties.setApiKeyConfig("config-ref");
+        properties.setAuthenticationEnabled(true);
         properties.setCorsAllowedOrigins(List.of("https://app.example"));
         return properties;
     }
@@ -36,7 +33,7 @@ class SecurityStartupGuardTest {
 
         IllegalStateException exception = assertThrows(IllegalStateException.class,
                 () -> new SecurityStartupGuard(new BareZenSecurityProperties(), environment).check());
-        assertTrue(exception.getMessage().contains("jwt-public-key"));
+        assertTrue(exception.getMessage().contains("authentication-enabled"));
         assertTrue(exception.getMessage().contains("cors.allowed-origins"));
     }
 
@@ -46,6 +43,17 @@ class SecurityStartupGuardTest {
         environment.setActiveProfiles("prod");
 
         assertDoesNotThrow(() -> new SecurityStartupGuard(fullProperties(), environment).check());
+    }
+
+    @Test
+    void wildcardCorsFails() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod");
+        BareZenSecurityProperties properties = fullProperties();
+        properties.setCorsAllowedOrigins(List.of("*"));
+
+        assertThrows(IllegalStateException.class,
+                () -> new SecurityStartupGuard(properties, environment).check());
     }
 
     @Test

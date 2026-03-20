@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration;
  * 通知服务消息配置。
  *
  * <p>声明统一业务交换机与死信交换机，供拓扑验证使用。
- * 骨架阶段不创建常驻业务队列，也不注册真实消费者；
+ * 当前只声明拓扑，尚未注册常驻消费者；
  * 消费者与 Inbox 幂等在业务阶段实现。</p>
  */
 @Configuration

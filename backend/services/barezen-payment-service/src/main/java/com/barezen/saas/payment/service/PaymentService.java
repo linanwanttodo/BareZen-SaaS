@@ -132,7 +132,7 @@ public class PaymentService {
     @Transactional
     public PaymentIntentView confirmIntent(UUID paymentIntentId,
                                            ConfirmPaymentIntentRequest request) {
-        PaymentIntentEntity intent = requireIntent(paymentIntentId);
+        PaymentIntentEntity intent = requireIntentForUpdate(paymentIntentId);
         if (!PaymentRules.canConfirm(intent.getStatus())) {
             throw invalid("status", "只有待确认的支付可以确认");
         }
@@ -158,7 +158,7 @@ public class PaymentService {
      */
     @Transactional
     public RefundView createRefund(UUID paymentIntentId, CreateRefundRequest request) {
-        PaymentIntentEntity intent = requireIntent(paymentIntentId);
+        PaymentIntentEntity intent = requireIntentForUpdate(paymentIntentId);
         long amount = PaymentRules.requireAmount(request.amount());
         String reason = PaymentRules.normalizeReason(request.reason());
         String idempotencyKey = PaymentRules.requireIdempotencyKey(request.idempotencyKey());
@@ -166,10 +166,11 @@ public class PaymentService {
         RefundEntity existing = refundRepository.findByIdempotencyKey(idempotencyKey)
                 .orElse(null);
         if (existing != null) {
-            if (!existing.getPaymentIntentId().equals(intent.getId())) {
+            if (!existing.getPaymentIntentId().equals(intent.getId())
+                    || existing.getAmount() != amount) {
                 throw new BareZenException(CommonErrorCode.CONFLICT,
                         "幂等键已被使用",
-                        Map.of("idempotencyKey", "该幂等键已用于其他退款"));
+                        Map.of("idempotencyKey", "该幂等键已用于其他退款或金额不一致"));
             }
             return toView(existing);
         }
@@ -202,6 +203,12 @@ public class PaymentService {
             if (raced == null) {
                 throw exception;
             }
+            if (!raced.getPaymentIntentId().equals(intent.getId())
+                    || raced.getAmount() != amount) {
+                throw new BareZenException(CommonErrorCode.CONFLICT,
+                        "幂等键已被使用",
+                        Map.of("idempotencyKey", "该幂等键已用于其他退款或金额不一致"));
+            }
             return toView(raced);
         }
 
@@ -224,6 +231,12 @@ public class PaymentService {
 
     private PaymentIntentEntity requireIntent(UUID paymentIntentId) {
         return paymentIntentRepository.findById(requireId(paymentIntentId, "paymentIntentId"))
+                .orElseThrow(PaymentService::intentNotFound);
+    }
+
+    private PaymentIntentEntity requireIntentForUpdate(UUID paymentIntentId) {
+        return paymentIntentRepository.findByIdForUpdate(
+                        requireId(paymentIntentId, "paymentIntentId"))
                 .orElseThrow(PaymentService::intentNotFound);
     }
 

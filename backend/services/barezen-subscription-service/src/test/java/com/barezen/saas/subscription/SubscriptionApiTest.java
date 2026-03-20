@@ -280,6 +280,12 @@ class SubscriptionApiTest {
         assertEquals("CANCELED", data.get("status"));
         assertFalse((Boolean) data.get("cancelAtPeriodEnd"));
         assertNotNull(data.get("canceledAt"));
+
+        HttpResponse<String> repeat = post(BASE + "/subscriptions/"
+                + fixture.subscriptionId() + "/cancel",
+                MAPPER.writeValueAsString(Map.of("atPeriodEnd", false)));
+        assertEquals(200, repeat.statusCode(), repeat.body());
+        assertEquals("CANCELED", dataOf(repeat.body()).get("status"));
     }
 
     @Test

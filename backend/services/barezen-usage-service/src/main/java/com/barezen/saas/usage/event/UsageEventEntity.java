@@ -4,17 +4,21 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.UUID;
 
 /**
  * 用量事件实体。
  *
- * <p>幂等键全局唯一，重复上报时按幂等键返回已有事件。
+ * <p>幂等键在同一计量项内唯一，重复上报时按计量项与幂等键返回已有事件。
  * properties 作为不透明文本保存，本服务不解析其结构。</p>
  */
 @Entity
-@Table(name = "usage_events")
+@Table(name = "usage_events",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_usage_events_meter_key",
+                columnNames = {"meter_id", "idempotency_key"}))
 public class UsageEventEntity {
 
     @Id
@@ -33,7 +37,7 @@ public class UsageEventEntity {
     @Column(name = "occurred_at", nullable = false)
     private Instant occurredAt;
 
-    @Column(name = "idempotency_key", nullable = false, unique = true, length = 100)
+    @Column(name = "idempotency_key", nullable = false, length = 100)
     private String idempotencyKey;
 
     @Column(name = "properties", length = 2000)

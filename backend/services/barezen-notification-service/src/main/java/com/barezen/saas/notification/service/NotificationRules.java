@@ -14,6 +14,7 @@ public final class NotificationRules {
     public static final String CHANNEL_EMAIL = "EMAIL";
 
     public static final String MESSAGE_PENDING = "PENDING";
+    public static final String MESSAGE_SENDING = "SENDING";
     public static final String MESSAGE_SENT = "SENT";
     public static final String MESSAGE_FAILED = "FAILED";
 
@@ -110,7 +111,7 @@ public final class NotificationRules {
     }
 
     /**
-     * 消息处于 PENDING 或 FAILED 时才允许发送。
+     * 消息处于 PENDING 或 FAILED 时才允许抢占发送。
      */
     public static boolean canSend(String status) {
         return MESSAGE_PENDING.equals(status) || MESSAGE_FAILED.equals(status);

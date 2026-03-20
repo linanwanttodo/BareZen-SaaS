@@ -116,7 +116,7 @@ public class BillingService {
      */
     @Transactional
     public InvoiceLineView addLine(UUID invoiceId, AddInvoiceLineRequest request) {
-        InvoiceEntity invoice = requireInvoice(invoiceId);
+        InvoiceEntity invoice = requireInvoiceForUpdate(invoiceId);
         requireEditable(invoice);
         if (request == null) {
             throw invalid("request", "请求体不能为空");
@@ -146,7 +146,7 @@ public class BillingService {
      */
     @Transactional
     public void deleteLine(UUID invoiceId, UUID lineId) {
-        InvoiceEntity invoice = requireInvoice(invoiceId);
+        InvoiceEntity invoice = requireInvoiceForUpdate(invoiceId);
         requireEditable(invoice);
         UUID requiredLineId = requireId(lineId, "lineId", "明细 ID");
         InvoiceLineEntity line = invoiceLineRepository
@@ -163,7 +163,7 @@ public class BillingService {
      */
     @Transactional
     public InvoiceView finalizeInvoice(UUID invoiceId) {
-        InvoiceEntity invoice = requireInvoice(invoiceId);
+        InvoiceEntity invoice = requireInvoiceForUpdate(invoiceId);
         if (!BillingRules.canFinalize(invoice.getStatus())) {
             throw statusConflict("只有草稿账单可以定稿");
         }
@@ -191,7 +191,7 @@ public class BillingService {
      */
     @Transactional
     public InvoiceView markPaid(UUID invoiceId, MarkInvoicePaidRequest request) {
-        InvoiceEntity invoice = requireInvoice(invoiceId);
+        InvoiceEntity invoice = requireInvoiceForUpdate(invoiceId);
         if (!BillingRules.canPay(invoice.getStatus())) {
             throw statusConflict("只有开放或已付款的账单可以登记付款");
         }
@@ -216,9 +216,12 @@ public class BillingService {
      */
     @Transactional
     public InvoiceView voidInvoice(UUID invoiceId) {
-        InvoiceEntity invoice = requireInvoice(invoiceId);
+        InvoiceEntity invoice = requireInvoiceForUpdate(invoiceId);
         if (!BillingRules.canVoid(invoice.getStatus())) {
             throw statusConflict("只有草稿或开放的账单可以作废");
+        }
+        if (invoice.getAmountPaid() > 0) {
+            throw statusConflict("已登记付款的账单不能作废，请先处理退款");
         }
         invoice.setStatus(InvoiceStatus.VOID);
         invoice.setUpdatedAt(Instant.now());
@@ -251,6 +254,11 @@ public class BillingService {
 
     private InvoiceEntity requireInvoice(UUID invoiceId) {
         return invoiceRepository.findById(requireId(invoiceId, "invoiceId", "账单 ID"))
+                .orElseThrow(BillingService::invoiceNotFound);
+    }
+
+    private InvoiceEntity requireInvoiceForUpdate(UUID invoiceId) {
+        return invoiceRepository.findByIdForUpdate(requireId(invoiceId, "invoiceId", "账单 ID"))
                 .orElseThrow(BillingService::invoiceNotFound);
     }
 

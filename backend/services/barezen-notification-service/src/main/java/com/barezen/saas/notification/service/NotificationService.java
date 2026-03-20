@@ -154,22 +154,28 @@ public class NotificationService {
         }
         NotificationTemplateEntity template = requireTemplate(message.getTemplateCode());
 
+        // 先原子抢占发送权，并发请求只有一个能进入发送
+        if (messageRepository.claimForSending(requiredId) == 0) {
+            throw messageConflict(requireMessage(requiredId).getStatus());
+        }
+
         NotificationRequest request = new NotificationRequest(template.getCode(),
                 message.getRecipient(), template.getSubject(), template.getBody());
-        DeliveryResult result = provider.send(request);
-
         Instant now = Instant.now();
-        if (result.success()) {
-            message.setStatus(NotificationRules.MESSAGE_SENT);
-            message.setSentAt(now);
-            message.setLastError(null);
-        } else {
-            message.setStatus(NotificationRules.MESSAGE_FAILED);
-            message.setSentAt(null);
-            message.setLastError(NotificationRules.truncateError(result.errorMessage()));
+        try {
+            DeliveryResult result = provider.send(request);
+            if (result.success()) {
+                messageRepository.finishSending(requiredId, NotificationRules.MESSAGE_SENT,
+                        now, null);
+            } else {
+                messageRepository.finishSending(requiredId, NotificationRules.MESSAGE_FAILED,
+                        null, NotificationRules.truncateError(result.errorMessage()));
+            }
+        } catch (RuntimeException exception) {
+            messageRepository.finishSending(requiredId, NotificationRules.MESSAGE_FAILED,
+                    null, "发送渠道暂时不可用");
         }
-        messageRepository.saveAndFlush(message);
-        return toView(message);
+        return toView(requireMessage(requiredId));
     }
 
     private NotificationTemplateEntity requireTemplate(String code) {

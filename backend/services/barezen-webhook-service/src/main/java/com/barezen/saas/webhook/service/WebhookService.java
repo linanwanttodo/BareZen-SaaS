@@ -112,6 +112,9 @@ public class WebhookService {
         if (!WebhookRules.ENDPOINT_ACTIVE.equals(endpoint.getStatus())) {
             throw endpointDisabled();
         }
+        if (!WebhookRules.supportsEvent(endpoint.getEvents(), eventType)) {
+            throw invalid("eventType", "该端点未订阅此事件");
+        }
         return deliveryRepository.findByEndpointIdAndEventId(endpointId, eventId)
                 .map(existing -> new DeliveryRegistration(toView(existing), false))
                 .orElseGet(() -> createNewDelivery(endpointId, eventId, eventType, payload));
@@ -149,6 +152,11 @@ public class WebhookService {
         if (!WebhookRules.ENDPOINT_ACTIVE.equals(endpoint.getStatus())) {
             throw endpointDisabled();
         }
+        // 原子抢占，避免并发重复投递
+        if (deliveryRepository.claimForAttempt(deliveryId, Instant.now(),
+                WebhookRules.MAX_ATTEMPTS) == 0) {
+            throw deliveryConflict(requireDelivery(deliveryId).getStatus());
+        }
 
         EndpointTarget target = new EndpointTarget(endpoint.getUrl(), endpoint.getSecret(),
                 delivery.getEventId(), delivery.getEventType(), delivery.getPayload());
@@ -182,10 +190,34 @@ public class WebhookService {
      */
     public DeliveryView retryDelivery(UUID deliveryId) {
         WebhookDeliveryEntity delivery = requireDelivery(deliveryId);
-        if (delivery.getAttempts() >= WebhookRules.MAX_ATTEMPTS) {
+        if (WebhookRules.DELIVERY_DELIVERED.equals(delivery.getStatus())) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "投递已完成", Map.of("status", "已投递的记录不能重试"));
+        }
+        if (delivery.getAttempts() >= WebhookRules.MAX_ATTEMPTS
+                || WebhookRules.DELIVERY_EXHAUSTED.equals(delivery.getStatus())) {
             throw retryExhausted();
         }
         return attemptDelivery(deliveryId);
+    }
+
+    /**
+     * 扫描到达重试时间的投递并逐条尝试，供定时任务调用。
+     */
+    public int retryDueDeliveries() {
+        List<WebhookDeliveryEntity> due = deliveryRepository
+                .findTop20ByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(
+                        WebhookRules.DELIVERY_RETRYING, Instant.now());
+        int attempted = 0;
+        for (WebhookDeliveryEntity delivery : due) {
+            try {
+                attemptDelivery(delivery.getId());
+                attempted++;
+            } catch (RuntimeException exception) {
+                // 单条失败不影响其余投递，下一轮扫描会再次尝试
+            }
+        }
+        return attempted;
     }
 
     /**
@@ -251,6 +283,11 @@ public class WebhookService {
     private static BareZenException deliveryConflict() {
         return new BareZenException(CommonErrorCode.CONFLICT,
                 "事件已投递", Map.of("eventId", "同一端点下事件已存在"));
+    }
+
+    private static BareZenException deliveryConflict(String status) {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "投递状态不允许执行", Map.of("status", "当前状态为 " + status));
     }
 
     private static BareZenException retryExhausted() {

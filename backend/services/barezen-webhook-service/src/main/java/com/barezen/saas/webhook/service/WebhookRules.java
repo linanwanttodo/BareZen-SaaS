@@ -21,6 +21,7 @@ public final class WebhookRules {
     public static final String ENDPOINT_DISABLED = "DISABLED";
 
     public static final String DELIVERY_PENDING = "PENDING";
+    public static final String DELIVERY_SENDING = "SENDING";
     public static final String DELIVERY_DELIVERED = "DELIVERED";
     public static final String DELIVERY_RETRYING = "RETRYING";
     public static final String DELIVERY_EXHAUSTED = "EXHAUSTED";
@@ -122,6 +123,13 @@ public final class WebhookRules {
             }
         }
         return List.copyOf(events);
+    }
+
+    /**
+     * 端点订阅列表中包含该事件类型时才允许投递。
+     */
+    public static boolean supportsEvent(String storedEvents, String eventType) {
+        return splitEvents(storedEvents).contains(eventType);
     }
 
     /**

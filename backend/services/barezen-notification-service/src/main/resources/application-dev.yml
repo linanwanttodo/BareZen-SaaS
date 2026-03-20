@@ -6,3 +6,8 @@ barezen:
 logging:
   level:
     root: INFO
+
+spring:
+  flyway:
+    # 开发环境加载演示数据，其他环境只执行建表迁移
+    locations: classpath:db/migration,classpath:db/seed

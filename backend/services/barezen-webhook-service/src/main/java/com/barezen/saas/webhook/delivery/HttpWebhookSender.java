@@ -45,7 +45,8 @@ public class HttpWebhookSender implements WebhookSender {
             return DeliveryResult.failure(null, "目标地址不被允许");
         }
         String timestamp = String.valueOf(Instant.now().getEpochSecond());
-        String signature = WebhookSignatures.sign(target.secret(), timestamp, target.payload());
+        String signature = WebhookSignatures.sign(target.secret(), timestamp,
+                target.eventId(), target.eventType(), target.payload());
         HttpRequest request;
         try {
             request = HttpRequest.newBuilder()

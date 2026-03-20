@@ -129,6 +129,9 @@ public final class UsageRules {
         if (to == null) {
             throw invalid("to", INSTANT_HINT);
         }
+        if (!from.isBefore(to)) {
+            throw invalid("from", "起始时间必须早于结束时间");
+        }
     }
 
     private static BareZenException invalid(String field, String hint) {

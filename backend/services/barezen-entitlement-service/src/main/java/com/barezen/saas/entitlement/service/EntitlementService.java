@@ -198,11 +198,12 @@ public class EntitlementService {
         }
         UUID customerId = EntitlementRules.requireId(request.customerId(), "customerId", "客户 ID");
         String featureCode = EntitlementRules.requireFeatureCode(request.featureCode());
+        Instant now = Instant.now();
         CustomerEntitlementEntity entitlement = customerEntitlementRepository
-                .findFirstByCustomerIdAndFeatureCodeOrderByPeriodStartDesc(
-                        customerId, featureCode)
+                .findFirstByCustomerIdAndFeatureCodeAndStatusAndPeriodStartLessThanEqualAndPeriodEndGreaterThanEqualOrderByPeriodStartDesc(
+                        customerId, featureCode, EntitlementRules.STATUS_ACTIVE, now, now)
                 .orElse(null);
-        return evaluate(entitlement, Instant.now());
+        return evaluate(entitlement, now);
     }
 
     /**
@@ -223,12 +224,13 @@ public class EntitlementService {
                     Map.of("featureCode", "BOOLEAN 类型功能不支持扣减"));
         }
 
+        Instant now = Instant.now();
         CustomerEntitlementEntity entitlement = customerEntitlementRepository
-                .findAllForUpdate(customerId, featureCode)
+                .findActiveForUpdate(customerId, featureCode,
+                        EntitlementRules.STATUS_ACTIVE, now)
                 .stream()
                 .findFirst()
                 .orElseThrow(EntitlementService::entitlementNotFound);
-        Instant now = Instant.now();
         if (!EntitlementRules.isUsable(entitlement.getStatus(), entitlement.getPeriodStart(),
                 entitlement.getPeriodEnd(), now)) {
             throw new BareZenException(CommonErrorCode.CONFLICT,
