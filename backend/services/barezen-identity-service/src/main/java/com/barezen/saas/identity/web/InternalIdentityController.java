@@ -50,6 +50,17 @@ public class InternalIdentityController {
         return ApiResponse.ok(userService.findByEmail(email));
     }
 
+    @PostMapping("/roles")
+    public ApiResponse<RoleView> createRole(@Valid @RequestBody CreateRoleRequest request) {
+        return ApiResponse.ok(userService.createRole(request));
+    }
+
+    @PostMapping("/users/{id}/roles")
+    public ApiResponse<UserView> assignRoles(@PathVariable String id,
+                                             @Valid @RequestBody AssignRolesRequest request) {
+        return ApiResponse.ok(userService.assignRoles(parseUserId(id), request.roles()));
+    }
+
     @PostMapping("/authenticate")
     public ApiResponse<TokenResponse> authenticate(@Valid @RequestBody CredentialsRequest request) {
         return ApiResponse.ok(userService.login(request.email(), request.password()));

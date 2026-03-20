@@ -120,8 +120,11 @@ class IdentityApiTest {
         Map<String, Object> data = dataOf(login.body());
         String accessToken = (String) data.get("accessToken");
         assertNotNull(accessToken);
+        String refreshToken = (String) data.get("refreshToken");
+        assertNotNull(refreshToken);
         assertEquals("Bearer", data.get("tokenType"));
         assertEquals(900, ((Number) data.get("expiresIn")).intValue());
+        assertEquals(2592000, ((Number) data.get("refreshExpiresIn")).intValue());
         assertEquals(userId, data.get("userId"));
         assertEquals("Active User", data.get("displayName"));
         assertTrue(data.get("roles") instanceof List<?>);
@@ -132,6 +135,98 @@ class IdentityApiTest {
         assertEquals(userId, claims.subject());
         assertEquals("barezen-identity", claims.issuer());
         assertEquals("barezen-api", claims.audience());
+    }
+
+    @Test
+    void refreshRotatesTokensAndRejectsReuse() throws Exception {
+        String email = uniqueEmail("refresh");
+        String password = "Password1";
+        assertEquals(200, post("/internal-api/v1/identity/users",
+                createUserBody(email, password)).statusCode());
+        Map<String, Object> login = dataOf(
+                post("/platform-api/v1/auth/login", credentialsBody(email, password)).body());
+        String firstRefresh = (String) login.get("refreshToken");
+
+        HttpResponse<String> refreshed = post("/platform-api/v1/auth/refresh",
+                MAPPER.writeValueAsString(Map.of("refreshToken", firstRefresh)));
+
+        assertEquals(200, refreshed.statusCode(), refreshed.body());
+        Map<String, Object> rotated = dataOf(refreshed.body());
+        String newAccessToken = (String) rotated.get("accessToken");
+        String secondRefresh = (String) rotated.get("refreshToken");
+        assertNotNull(newAccessToken);
+        assertNotNull(secondRefresh);
+        assertFalse(firstRefresh.equals(secondRefresh));
+        assertEquals((String) login.get("userId"), jwtService.parse(newAccessToken).subject());
+
+        HttpResponse<String> reuse = post("/platform-api/v1/auth/refresh",
+                MAPPER.writeValueAsString(Map.of("refreshToken", firstRefresh)));
+        assertEquals(401, reuse.statusCode(), reuse.body());
+        assertEquals("COMMON_UNAUTHORIZED", errorOf(reuse.body()).get("code"));
+
+        HttpResponse<String> secondUse = post("/platform-api/v1/auth/refresh",
+                MAPPER.writeValueAsString(Map.of("refreshToken", secondRefresh)));
+        assertEquals(200, secondUse.statusCode(), secondUse.body());
+    }
+
+    @Test
+    void logoutRevokesRefreshToken() throws Exception {
+        String email = uniqueEmail("logout");
+        String password = "Password1";
+        assertEquals(200, post("/internal-api/v1/identity/users",
+                createUserBody(email, password)).statusCode());
+        String refreshToken = (String) dataOf(
+                post("/platform-api/v1/auth/login", credentialsBody(email, password)).body())
+                .get("refreshToken");
+        String body = MAPPER.writeValueAsString(Map.of("refreshToken", refreshToken));
+
+        HttpResponse<String> logout = post("/platform-api/v1/auth/logout", body);
+        assertEquals(200, logout.statusCode(), logout.body());
+
+        HttpResponse<String> afterLogout = post("/platform-api/v1/auth/refresh", body);
+        assertEquals(401, afterLogout.statusCode(), afterLogout.body());
+        assertEquals(200, post("/platform-api/v1/auth/logout", body).statusCode());
+    }
+
+    @Test
+    void unknownOrBlankRefreshTokenReturnsUnauthorized() throws Exception {
+        HttpResponse<String> unknown = post("/platform-api/v1/auth/refresh",
+                MAPPER.writeValueAsString(Map.of("refreshToken", "unknown-token")));
+        HttpResponse<String> blank = post("/platform-api/v1/auth/refresh",
+                MAPPER.writeValueAsString(Map.of("refreshToken", "")));
+
+        assertEquals(401, unknown.statusCode(), unknown.body());
+        assertEquals(401, blank.statusCode(), blank.body());
+        assertEquals("COMMON_UNAUTHORIZED", errorOf(unknown.body()).get("code"));
+        assertEquals("COMMON_UNAUTHORIZED", errorOf(blank.body()).get("code"));
+    }
+
+    @Test
+    void createsRoleAndAssignsItToUser() throws Exception {
+        String email = uniqueEmail("roles");
+        String password = "Password1";
+        String userId = (String) dataOf(post("/internal-api/v1/identity/users",
+                createUserBody(email, password)).body()).get("id");
+
+        HttpResponse<String> role = post("/internal-api/v1/identity/roles",
+                MAPPER.writeValueAsString(Map.of("code", "OPS", "name", "运维")));
+        assertEquals(200, role.statusCode(), role.body());
+        assertEquals("OPS", dataOf(role.body()).get("code"));
+
+        HttpResponse<String> assigned = post(
+                "/internal-api/v1/identity/users/" + userId + "/roles",
+                MAPPER.writeValueAsString(Map.of("roles", List.of("ops"))));
+        assertEquals(200, assigned.statusCode(), assigned.body());
+        assertEquals(List.of("OPS"), dataOf(assigned.body()).get("roles"));
+
+        Map<String, Object> login = dataOf(
+                post("/platform-api/v1/auth/login", credentialsBody(email, password)).body());
+        assertEquals(List.of("OPS"), login.get("roles"));
+
+        HttpResponse<String> unknown = post(
+                "/internal-api/v1/identity/users/" + userId + "/roles",
+                MAPPER.writeValueAsString(Map.of("roles", List.of("MISSING"))));
+        assertEquals(400, unknown.statusCode(), unknown.body());
     }
 
     @Test

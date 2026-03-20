@@ -31,6 +31,11 @@ public class JwtProperties {
      */
     private Duration accessTokenTtl = Duration.ofMinutes(15);
 
+    /**
+     * 刷新令牌有效期。
+     */
+    private Duration refreshTokenTtl = Duration.ofDays(30);
+
     public String getJwtSecret() {
         return jwtSecret;
     }
@@ -61,5 +66,13 @@ public class JwtProperties {
 
     public void setAccessTokenTtl(Duration accessTokenTtl) {
         this.accessTokenTtl = accessTokenTtl;
+    }
+
+    public Duration getRefreshTokenTtl() {
+        return refreshTokenTtl;
+    }
+
+    public void setRefreshTokenTtl(Duration refreshTokenTtl) {
+        this.refreshTokenTtl = refreshTokenTtl;
     }
 }

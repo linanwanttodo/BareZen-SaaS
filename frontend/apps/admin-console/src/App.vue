@@ -4,11 +4,11 @@
  *
  * 导航只包含真实存在的两个页面；dev 环境显示认证关闭的明确提示。
  */
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
-import { getPlatformEnvironment } from "@barezen/api-client";
+import { getPlatformEnvironment, logoutSession, refreshLogin } from "@barezen/api-client";
 import type { PlatformEnvironmentResponse } from "@barezen/shared-types";
-import { clearSession, readSession } from "@/auth";
+import { clearSession, readSession, saveSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const environment = ref<PlatformEnvironmentResponse | null>(null);
@@ -16,14 +16,22 @@ const route = useRoute();
 const router = useRouter();
 const session = ref(readSession());
 const isLoginPage = computed(() => route.name === "login");
+let refreshTimer: ReturnType<typeof setInterval> | undefined;
+let refreshing = false;
 
 function logout(): void {
+  const current = session.value;
   clearSession();
   session.value = null;
+  if (current?.refreshToken) {
+    void logoutSession(apiBase, current.refreshToken).catch(() => {
+      // 服务不可用时本地会话仍然清除
+    });
+  }
   void router.replace("/login");
 }
 
-onMounted(async () => {
+async function loadEnvironment(): Promise<void> {
   if (isLoginPage.value) {
     return;
   }
@@ -31,6 +39,49 @@ onMounted(async () => {
     environment.value = await getPlatformEnvironment(apiBase);
   } catch {
     environment.value = null;
+  }
+}
+
+async function refreshIfNeeded(): Promise<void> {
+  const current = session.value;
+  if (!current || refreshing || current.expiresAt - Date.now() > 120_000) {
+    return;
+  }
+  if (current.refreshExpiresAt <= Date.now()) {
+    clearSession();
+    session.value = null;
+    return;
+  }
+  refreshing = true;
+  try {
+    const response = await refreshLogin(apiBase, current.refreshToken);
+    session.value = saveSession(response);
+  } catch {
+    clearSession();
+    session.value = null;
+  } finally {
+    refreshing = false;
+  }
+}
+
+router.afterEach(() => {
+  session.value = readSession();
+  if (!isLoginPage.value && environment.value === null) {
+    void loadEnvironment();
+  }
+});
+
+onMounted(async () => {
+  await refreshIfNeeded();
+  await loadEnvironment();
+  refreshTimer = setInterval(() => {
+    void refreshIfNeeded();
+  }, 30_000);
+});
+
+onUnmounted(() => {
+  if (refreshTimer) {
+    clearInterval(refreshTimer);
   }
 });
 </script>

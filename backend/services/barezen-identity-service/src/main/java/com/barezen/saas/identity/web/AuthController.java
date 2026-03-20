@@ -25,4 +25,15 @@ public class AuthController {
     public ApiResponse<TokenResponse> login(@Valid @RequestBody CredentialsRequest request) {
         return ApiResponse.ok(userService.login(request.email(), request.password()));
     }
+
+    @PostMapping("/refresh")
+    public ApiResponse<TokenResponse> refresh(@RequestBody RefreshTokenRequest request) {
+        return ApiResponse.ok(userService.refresh(request.refreshToken()));
+    }
+
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout(@RequestBody RefreshTokenRequest request) {
+        userService.logout(request.refreshToken());
+        return ApiResponse.ok(null);
+    }
 }

@@ -4,9 +4,11 @@ const STORAGE_KEY = "barezen.admin.session";
 
 export interface AdminSession {
   accessToken: string;
+  refreshToken: string;
   displayName: string;
   roles: string[];
   expiresAt: number;
+  refreshExpiresAt: number;
 }
 
 /**
@@ -16,9 +18,11 @@ export interface AdminSession {
 export function saveSession(login: LoginResponse): AdminSession {
   const session: AdminSession = {
     accessToken: login.accessToken,
+    refreshToken: login.refreshToken,
     displayName: login.displayName,
     roles: login.roles,
     expiresAt: Date.now() + login.expiresIn * 1000,
+    refreshExpiresAt: Date.now() + login.refreshExpiresIn * 1000,
   };
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
   return session;

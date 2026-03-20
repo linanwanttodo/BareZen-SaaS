@@ -20,8 +20,8 @@ spring:
       connection-timeout: 5000
   flyway:
     enabled: true
-    # db/seed 只存放开发演示数据，生产环境在 application-prod.yml 中排除该目录
-    locations: classpath:db/migration,classpath:db/seed
+    # db/seed 只存放开发演示数据，仅在 dev profile 中加载
+    locations: classpath:db/migration
     validate-on-migrate: true
   jpa:
     open-in-view: false
@@ -64,3 +64,4 @@ barezen:
     issuer: ${BAREZEN_IDENTITY_JWT_ISSUER:barezen-identity}
     audience: ${BAREZEN_IDENTITY_JWT_AUDIENCE:barezen-api}
     access-token-ttl: ${BAREZEN_IDENTITY_ACCESS_TOKEN_TTL:15m}
+    refresh-token-ttl: ${BAREZEN_IDENTITY_REFRESH_TOKEN_TTL:30d}
