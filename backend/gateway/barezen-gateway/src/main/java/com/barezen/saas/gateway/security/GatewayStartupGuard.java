@@ -25,15 +25,18 @@ public class GatewayStartupGuard implements ApplicationListener<ApplicationReady
 
     private final Environment environment;
     private final BareZenSecurityProperties securityProperties;
+    private final GatewayJwtVerifier jwtVerifier;
     private final String apiBase;
     private final String docsUrl;
 
     public GatewayStartupGuard(Environment environment,
                                BareZenSecurityProperties securityProperties,
+                               GatewayJwtVerifier jwtVerifier,
                                @Value("${barezen.platform.api-base}") String apiBase,
                                @Value("${barezen.platform.docs-url}") String docsUrl) {
         this.environment = environment;
         this.securityProperties = securityProperties;
+        this.jwtVerifier = jwtVerifier;
         this.apiBase = apiBase;
         this.docsUrl = docsUrl;
     }
@@ -63,6 +66,13 @@ public class GatewayStartupGuard implements ApplicationListener<ApplicationReady
         if (securityProperties.getCorsAllowedOrigins().isEmpty()) {
             problems.add("barezen.security.cors.allowed-origins 不能为空");
         }
+        if (securityProperties.getCorsAllowedOrigins().stream()
+                .anyMatch(origin -> origin == null || origin.isBlank() || "*".equals(origin.trim()))) {
+            problems.add("barezen.security.cors.allowed-origins 不允许通配符，需列出具体来源");
+        }
+        if (!jwtVerifier.isConfigured()) {
+            problems.add("barezen.gateway.auth.jwt-secret 必须配置且不少于32字节");
+        }
         if (isLocalAddress(apiBase)) {
             problems.add("barezen.platform.api-base 不能使用本机回环地址");
         }
@@ -76,13 +86,13 @@ public class GatewayStartupGuard implements ApplicationListener<ApplicationReady
         }
     }
 
+    /**
+     * 只有 dev 是唯一激活的 profile 时才视为开发环境。
+     * 同时激活 prod 与 dev 时按生产校验，避免 dev 覆盖生产开关。
+     */
     private boolean isDevProfile() {
-        for (String profile : environment.getActiveProfiles()) {
-            if (profile.toLowerCase(Locale.ROOT).equals("dev")) {
-                return true;
-            }
-        }
-        return false;
+        String[] profiles = environment.getActiveProfiles();
+        return profiles.length == 1 && profiles[0].toLowerCase(Locale.ROOT).equals("dev");
     }
 
     private static boolean isLocalAddress(String value) {

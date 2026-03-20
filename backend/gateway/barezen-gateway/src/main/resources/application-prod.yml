@@ -24,6 +24,20 @@ spring:
               uri: ${BAREZEN_IDENTITY_URI:http://identity-service:8080}
               predicates:
                 - Path=/platform-api/v1/auth/login
+            - id: identity-auth-refresh
+              uri: ${BAREZEN_IDENTITY_URI:http://identity-service:8080}
+              predicates:
+                - Path=/platform-api/v1/auth/refresh
+            - id: identity-auth-logout
+              uri: ${BAREZEN_IDENTITY_URI:http://identity-service:8080}
+              predicates:
+                - Path=/platform-api/v1/auth/logout
+            - id: checkout-public
+              uri: ${BAREZEN_SUBSCRIPTION_URI:http://subscription-service:8080}
+              predicates:
+                - Path=/platform-api/v1/checkout/**
+              filters:
+                - RewritePath=/platform-api/v1/checkout(?<segment>.*), /internal-api/v1/checkout${segment}
             - id: tenant-admin
               uri: ${BAREZEN_TENANT_URI:http://tenant-service:8080}
               predicates:

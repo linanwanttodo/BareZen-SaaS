@@ -21,8 +21,8 @@ import reactor.core.publisher.Mono;
 /**
  * 平台状态与环境信息。
  *
- * <p>服务状态聚合只在 dev 或携带管理员凭据时可用；认证未实现的阶段，
- * 非 dev 默认拒绝，不降级开放。响应只包含服务名、三态状态和检查时间。</p>
+ * <p>服务状态聚合只在 dev 环境或携带管理员角色时可用；非 dev 默认拒绝，不降级开放。
+ * 响应只包含服务名、三态状态和检查时间。</p>
  */
 @RestController
 @RequestMapping("/platform-api/v1/system")
@@ -51,14 +51,13 @@ public class SystemController {
      */
     @GetMapping("/services")
     public Mono<ResponseEntity<ApiResponse<ServiceStatusResponse>>> services(
-            @RequestHeader(value = "Authorization", required = false) String authorization) {
-        return allowedToViewServices(authorization)
+            @RequestHeader(value = "X-BareZen-Roles", required = false) String roles) {
+        return allowedToViewServices(roles)
                 .flatMap(allowed -> {
                     if (!allowed) {
-                        // 认证未实现时非 dev 默认拒绝，不降级开放
                         return Mono.just(ResponseEntity.status(403)
                                 .<ApiResponse<ServiceStatusResponse>>body(failure("COMMON_FORBIDDEN",
-                                        "未实现管理员认证时默认拒绝")));
+                                        "需要平台管理员权限")));
                     }
                     return statusProbe.probeAll()
                             .map(results -> ResponseEntity.ok(ApiResponse.ok(toResponse(results))));
@@ -82,17 +81,19 @@ public class SystemController {
     }
 
     /**
-     * dev 环境开放；非 dev 需要管理员凭据，认证未实现时默认拒绝。
+     * dev 环境开放；非 dev 需要网关校验通过后的管理员角色。
      */
-    private Mono<Boolean> allowedToViewServices(String authorization) {
+    private Mono<Boolean> allowedToViewServices(String roles) {
         if (isDevProfile()) {
             return Mono.just(true);
         }
-        if (!authenticationEnabled) {
+        if (!authenticationEnabled || roles == null || roles.isBlank()) {
             return Mono.just(false);
         }
-        // 认证实现前的占位判定：非 dev 且未配置认证一律拒绝
-        return Mono.just(false);
+        boolean admin = List.of(roles.split(",")).stream()
+                .map(String::trim)
+                .anyMatch("ADMIN"::equalsIgnoreCase);
+        return Mono.just(admin);
     }
 
     private boolean isDevProfile() {

@@ -8,7 +8,17 @@ import com.barezen.saas.common.security.guard.BareZenSecurityProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
 class GatewayStartupGuardTest {
+
+    private static final String TEST_SECRET = "0123456789abcdef0123456789abcdef";
+
+    private static GatewayJwtVerifier verifier(String secret) {
+        GatewayAuthProperties authProperties = new GatewayAuthProperties();
+        authProperties.setJwtSecret(secret);
+        return new GatewayJwtVerifier(authProperties);
+    }
 
     @Test
     void devProfileAllowsAuthenticationDisabled() {
@@ -17,7 +27,8 @@ class GatewayStartupGuardTest {
         BareZenSecurityProperties properties = new BareZenSecurityProperties();
 
         GatewayStartupGuard guard = new GatewayStartupGuard(
-                environment, properties, "http://127.0.0.1:8080", "http://127.0.0.1:5176");
+                environment, properties, verifier(""), "http://127.0.0.1:8080",
+                "http://127.0.0.1:5176");
 
         assertDoesNotThrow(guard::check);
     }
@@ -30,7 +41,8 @@ class GatewayStartupGuardTest {
         properties.setCorsAllowedOrigins(java.util.List.of("https://console.example.com"));
 
         GatewayStartupGuard guard = new GatewayStartupGuard(
-                environment, properties, "https://api.example.com", "https://docs.example.com");
+                environment, properties, verifier(TEST_SECRET),
+                "https://api.example.com", "https://docs.example.com");
 
         IllegalStateException error = assertThrows(IllegalStateException.class, guard::check);
         assertTrue(error.getMessage().contains("authentication-enabled"));
@@ -45,7 +57,8 @@ class GatewayStartupGuardTest {
         properties.setCorsAllowedOrigins(java.util.List.of("https://console.example.com"));
 
         GatewayStartupGuard guard = new GatewayStartupGuard(
-                environment, properties, "http://127.0.0.1:8080", "https://docs.example.com");
+                environment, properties, verifier(TEST_SECRET),
+                "http://127.0.0.1:8080", "https://docs.example.com");
 
         IllegalStateException error = assertThrows(IllegalStateException.class, guard::check);
         assertTrue(error.getMessage().contains("api-base"));
@@ -60,8 +73,55 @@ class GatewayStartupGuardTest {
         properties.setCorsAllowedOrigins(java.util.List.of("https://console.example.com"));
 
         GatewayStartupGuard guard = new GatewayStartupGuard(
-                environment, properties, "https://api.example.com", "https://docs.example.com");
+                environment, properties, verifier(TEST_SECRET),
+                "https://api.example.com", "https://docs.example.com");
 
         assertDoesNotThrow(guard::check);
+    }
+
+    @Test
+    void productionFailsWhenJwtSecretIsMissing() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod");
+        BareZenSecurityProperties properties = new BareZenSecurityProperties();
+        properties.setAuthenticationEnabled(true);
+        properties.setCorsAllowedOrigins(java.util.List.of("https://console.example.com"));
+
+        GatewayStartupGuard guard = new GatewayStartupGuard(
+                environment, properties, verifier(""),
+                "https://api.example.com", "https://docs.example.com");
+
+        IllegalStateException error = assertThrows(IllegalStateException.class, guard::check);
+        assertTrue(error.getMessage().contains("jwt-secret"));
+    }
+
+    @Test
+    void wildcardCorsIsRejectedInProduction() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod");
+        BareZenSecurityProperties properties = new BareZenSecurityProperties();
+        properties.setAuthenticationEnabled(true);
+        properties.setCorsAllowedOrigins(java.util.List.of("*"));
+
+        GatewayStartupGuard guard = new GatewayStartupGuard(
+                environment, properties, verifier(TEST_SECRET),
+                "https://api.example.com", "https://docs.example.com");
+
+        IllegalStateException error = assertThrows(IllegalStateException.class, guard::check);
+        assertTrue(error.getMessage().contains("通配符"));
+    }
+
+    @Test
+    void prodAndDevTogetherAreNotTreatedAsDevelopment() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod", "dev");
+        BareZenSecurityProperties properties = new BareZenSecurityProperties();
+
+        GatewayStartupGuard guard = new GatewayStartupGuard(
+                environment, properties, verifier(TEST_SECRET),
+                "https://api.example.com", "https://docs.example.com");
+
+        IllegalStateException error = assertThrows(IllegalStateException.class, guard::check);
+        assertFalse(error.getMessage().isBlank());
     }
 }

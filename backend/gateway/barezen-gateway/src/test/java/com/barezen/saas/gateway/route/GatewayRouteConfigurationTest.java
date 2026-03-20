@@ -55,6 +55,7 @@ class GatewayRouteConfigurationTest {
         assertTrue(routes.stream().anyMatch(route -> "platform-system-services".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "platform-system-environment".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "identity-auth-login".equals(route.getId())));
+        assertTrue(routes.stream().anyMatch(route -> "checkout-public".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "tenant-admin".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "catalog-admin".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "subscription-admin".equals(route.getId())));
@@ -64,6 +65,9 @@ class GatewayRouteConfigurationTest {
         assertTrue(routes.stream().anyMatch(route -> "entitlement-admin".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "webhook-admin".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "notification-admin".equals(route.getId())));
+        assertTrue(routes.stream().anyMatch(route -> "checkout-public".equals(route.getId())));
+        assertTrue(routes.stream().anyMatch(route -> "identity-auth-refresh".equals(route.getId())));
+        assertTrue(routes.stream().anyMatch(route -> "identity-auth-logout".equals(route.getId())));
     }
 
     @Test
