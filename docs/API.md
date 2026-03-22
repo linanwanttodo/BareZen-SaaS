@@ -1,0 +1,237 @@
+# 接口约定
+
+本文记录网关对外暴露的路径、认证规则与统一响应结构。
+服务内部契约以 `@RequestMapping("/internal-api/v1/...")` 为准，不直接对外发布。
+
+## 1. 入口
+
+| 环境 | 地址 |
+|---|---|
+| 本地 | `http://127.0.0.1:8080` |
+| 容器内 | `http://gateway:8080` |
+
+只有网关映射到宿主机；业务服务端口只存在于容器网络。
+
+## 2. 认证
+
+| 路径前缀 | 认证 | 说明 |
+|---|---|---|
+| `/platform-api/v1/auth/login` | 公开 | 邮箱密码登录，签发访问令牌与刷新令牌 |
+| `/platform-api/v1/auth/refresh` | 公开 | 刷新令牌轮换，旧令牌立即失效 |
+| `/platform-api/v1/auth/logout` | 公开 | 撤销刷新令牌 |
+| `/platform-api/v1/system/environment` | 公开 | 环境信息 |
+| `/platform-api/v1/system/services` | 公开 | 服务状态聚合，不返回实例地址 |
+| `/platform-api/v1/checkout/**` | 公开 | 托管结账，凭不可猜测的会话 ID 访问 |
+| `/admin-api/**` | Bearer 令牌 | 管理后台接口 |
+| `/console-api/**` | Bearer 令牌 | 控制台接口前缀，预留给租户侧 |
+| `/open-api/**` | Bearer 令牌 | 开放接口前缀，预留给租户系统集成 |
+| `/internal-api/**` | 无网关路由 | 只在容器网络内可达 |
+
+访问令牌为 HS256 JWT，默认 15 分钟；刷新令牌默认 30 天，服务端只保存哈希。
+访问令牌放在 `Authorization: Bearer <token>`。
+网关校验通过后写入 `X-BareZen-User-Id` 与 `X-BareZen-Roles`，并移除客户端伪造的同名头。
+
+开发环境默认关闭认证，页面会显示「认证已关闭，仅限本地开发」。
+非 dev 环境启动时强制要求认证开启、CORS 白名单非空、对外地址不是回环地址，否则网关拒绝启动。
+
+## 3. 路径映射
+
+管理端路由统一把 `/admin-api/v1/<domain>` 重写到 `/internal-api/v1/<domain>`：
+
+| 对外路径 | 目标服务 |
+|---|---|
+| `/admin-api/v1/tenants/**` | tenant-service |
+| `/admin-api/v1/catalog/**` | catalog-service |
+| `/admin-api/v1/subscriptions/**` | subscription-service |
+| `/admin-api/v1/payments/**` | payment-service |
+| `/admin-api/v1/billing/**` | billing-service |
+| `/admin-api/v1/usage/**` | usage-service |
+| `/admin-api/v1/entitlements/**` | entitlement-service |
+| `/admin-api/v1/webhooks/**` | webhook-service |
+| `/admin-api/v1/notifications/**` | notification-service |
+
+身份服务的用户与鉴权接口不对管理后台开放，只保留公开登录入口。
+托管结账路由把 `/platform-api/v1/checkout/**` 重写到订阅服务的 `/internal-api/v1/checkout/**`。
+
+## 4. 响应结构
+
+成功与失败都使用同一层包装：
+
+```json
+{
+  "data": { },
+  "error": null
+}
+```
+
+```json
+{
+  "data": null,
+  "error": {
+    "code": "COMMON_INVALID_ARGUMENT",
+    "message": "请求参数不合法",
+    "traceId": "5fac5fa77f31e112e9b78654342edbf5",
+    "timestamp": "2026-11-27T18:57:34.490660124Z",
+    "details": { "email": "邮箱格式不正确" }
+  }
+}
+```
+
+`details` 只包含字段名与安全提示，不返回堆栈、SQL 或内部标识。
+
+## 5. 状态码
+
+| 状态码 | 错误码 | 场景 |
+|---|---|---|
+| 400 | `COMMON_INVALID_ARGUMENT` | 参数缺失、格式错误、业务规则不允许 |
+| 401 | `COMMON_UNAUTHORIZED` | 缺少令牌、令牌无效或已过期 |
+| 403 | `COMMON_FORBIDDEN` | 已认证但没有权限 |
+| 404 | `COMMON_NOT_FOUND` | 资源不存在，或路径不存在 |
+| 405 | `COMMON_METHOD_NOT_ALLOWED` | 路径存在但不支持该方法 |
+| 409 | `COMMON_CONFLICT` | 唯一键冲突、状态不允许当前操作 |
+| 415 | `COMMON_UNSUPPORTED_MEDIA_TYPE` | 请求体不是 JSON |
+| 500 | `COMMON_INTERNAL_ERROR` | 未预期错误，响应不包含内部细节 |
+| 503 | `COMMON_SERVICE_UNAVAILABLE` | 依赖服务不可用 |
+
+## 6. 接口清单
+
+### 平台
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/platform-api/v1/auth/login` | 登录，返回访问令牌与刷新令牌 |
+| POST | `/platform-api/v1/auth/refresh` | 刷新令牌轮换 |
+| POST | `/platform-api/v1/auth/logout` | 撤销刷新令牌 |
+| GET | `/platform-api/v1/system/environment` | 环境名称、API 基址、文档地址 |
+| GET | `/platform-api/v1/system/services` | 各服务健康状态 |
+
+### 租户
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/admin-api/v1/tenants` | 创建租户 |
+| GET | `/admin-api/v1/tenants` | 租户列表 |
+| GET | `/admin-api/v1/tenants/{id}` | 租户详情 |
+| GET | `/admin-api/v1/tenants?slug=` | 按 slug 查询 |
+| POST | `/admin-api/v1/tenants/{id}/members` | 添加成员 |
+| GET | `/admin-api/v1/tenants/{id}/members` | 成员列表 |
+| POST | `/admin-api/v1/tenants/{id}/applications` | 创建开发者应用 |
+| GET | `/admin-api/v1/tenants/{id}/applications` | 应用列表 |
+
+### 产品目录
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/admin-api/v1/catalog/products` | 创建产品 |
+| GET | `/admin-api/v1/catalog/products` | 产品列表 |
+| GET | `/admin-api/v1/catalog/products?code=` | 按编码查询 |
+| GET | `/admin-api/v1/catalog/products/{id}` | 产品详情 |
+| GET | `/admin-api/v1/catalog/products/{id}/detail` | 产品、套餐与价格 |
+| POST | `/admin-api/v1/catalog/products/{id}/plans` | 创建套餐 |
+| GET | `/admin-api/v1/catalog/products/{id}/plans` | 套餐列表 |
+| POST | `/admin-api/v1/catalog/plans/{id}/prices` | 创建价格 |
+| GET | `/admin-api/v1/catalog/plans/{id}/prices` | 价格列表 |
+
+### 订阅与结账
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/admin-api/v1/subscriptions/customers` | 创建客户 |
+| GET | `/admin-api/v1/subscriptions/customers/{id}` | 客户详情 |
+| GET | `/admin-api/v1/subscriptions/customers?tenantId=&email=` | 按邮箱查询 |
+| POST | `/admin-api/v1/subscriptions/checkout-sessions` | 创建结账会话 |
+| GET | `/admin-api/v1/subscriptions/checkout-sessions/{id}` | 会话详情 |
+| POST | `/admin-api/v1/subscriptions/checkout-sessions/{id}/complete` | 完成会话并创建订阅 |
+| GET | `/admin-api/v1/subscriptions/subscriptions/{id}` | 订阅详情 |
+| GET | `/admin-api/v1/subscriptions/subscriptions?customerId=` | 客户订阅列表 |
+| POST | `/admin-api/v1/subscriptions/subscriptions/{id}/cancel` | 取消订阅 |
+| POST | `/admin-api/v1/subscriptions/subscriptions/{id}/resume` | 撤销周期末取消 |
+
+### 支付
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/admin-api/v1/payments/intents` | 创建支付意图 |
+| GET | `/admin-api/v1/payments/intents/{id}` | 支付详情 |
+| GET | `/admin-api/v1/payments/intents?idempotencyKey=` | 按幂等键查询 |
+| GET | `/admin-api/v1/payments/intents?customerId=` | 客户支付列表 |
+| POST | `/admin-api/v1/payments/intents/{id}/confirm` | 确认支付 |
+| POST | `/admin-api/v1/payments/intents/{id}/refunds` | 创建退款 |
+| GET | `/admin-api/v1/payments/refunds/{id}` | 退款详情 |
+
+### 账单
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/admin-api/v1/billing/invoices` | 创建草稿账单 |
+| GET | `/admin-api/v1/billing/invoices/{id}` | 账单详情 |
+| GET | `/admin-api/v1/billing/invoices?customerId=` | 客户账单 |
+| GET | `/admin-api/v1/billing/invoices?number=` | 按编号查询 |
+| POST | `/admin-api/v1/billing/invoices/{id}/lines` | 添加明细 |
+| DELETE | `/admin-api/v1/billing/invoices/{id}/lines/{lineId}` | 删除明细 |
+| POST | `/admin-api/v1/billing/invoices/{id}/finalize` | 定稿并生成编号 |
+| POST | `/admin-api/v1/billing/invoices/{id}/mark-paid` | 登记付款 |
+| POST | `/admin-api/v1/billing/invoices/{id}/void` | 作废 |
+
+### 用量
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/admin-api/v1/usage/meters` | 创建计量 |
+| GET | `/admin-api/v1/usage/meters` | 计量列表 |
+| GET | `/admin-api/v1/usage/meters/{id}` | 计量详情 |
+| POST | `/admin-api/v1/usage/events` | 上报用量事件 |
+| GET | `/admin-api/v1/usage/events?meterId=&customerId=` | 事件列表 |
+| GET | `/admin-api/v1/usage/aggregate?meterId=&customerId=&from=&to=` | 区间聚合 |
+
+### 权益
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/admin-api/v1/entitlements/features` | 创建功能 |
+| GET | `/admin-api/v1/entitlements/features` | 功能列表 |
+| GET | `/admin-api/v1/entitlements/features/{code}` | 功能详情 |
+| POST | `/admin-api/v1/entitlements/plans/{planId}/features` | 套餐绑定功能 |
+| GET | `/admin-api/v1/entitlements/plans/{planId}/features` | 套餐功能列表 |
+| POST | `/admin-api/v1/entitlements/entitlements/grant` | 授予权益 |
+| GET | `/admin-api/v1/entitlements/entitlements?customerId=` | 客户权益 |
+| POST | `/admin-api/v1/entitlements/entitlements/check` | 检查配额 |
+| POST | `/admin-api/v1/entitlements/entitlements/consume` | 消费配额 |
+
+### Webhook
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/admin-api/v1/webhooks/endpoints` | 创建端点 |
+| GET | `/admin-api/v1/webhooks/endpoints?tenantId=` | 端点列表 |
+| POST | `/admin-api/v1/webhooks/endpoints/{id}/disable` | 停用端点 |
+| POST | `/admin-api/v1/webhooks/deliveries` | 创建投递 |
+| GET | `/admin-api/v1/webhooks/deliveries?endpointId=` | 投递列表 |
+| GET | `/admin-api/v1/webhooks/deliveries/{id}` | 投递详情 |
+| POST | `/admin-api/v1/webhooks/deliveries/{id}/retry` | 重试投递 |
+
+### 通知
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/admin-api/v1/notifications/templates` | 创建模板 |
+| GET | `/admin-api/v1/notifications/templates` | 模板列表 |
+| GET | `/admin-api/v1/notifications/templates/{code}` | 模板详情 |
+| POST | `/admin-api/v1/notifications/messages` | 创建消息 |
+| GET | `/admin-api/v1/notifications/messages?tenantId=` | 租户消息列表 |
+| GET | `/admin-api/v1/notifications/messages/{id}` | 消息详情 |
+| POST | `/admin-api/v1/notifications/messages/{id}/send` | 发送消息 |
+
+### 托管结账
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/platform-api/v1/checkout/sessions/{id}` | 结账会话公开视图 |
+| POST | `/platform-api/v1/checkout/sessions/{id}/pay` | 完成支付并创建订阅 |
+
+## 7. 错误处理约定
+
+1. 业务错误使用统一异常与错误码，不返回自定义裸 JSON。
+2. 依赖服务失败映射为 503，并保留可读消息；不把上游堆栈透传。
+3. 列表接口当前按固定上限返回，不静默截断已有明示；分页参数在补齐后会把上限写进响应。
+4. 所有响应带 `traceId`，与日志中的链路标识一致。

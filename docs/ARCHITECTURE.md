@@ -8,15 +8,15 @@ BareZen-SaaS 由 Spring Boot 微服务、Vue 前端与本地基础设施组成�
 | 服务 | 数据库 | 已实现能力 |
 |---|---|---|
 | barezen-gateway | 无 | 显式路由、CORS、Trace 边界、令牌校验、服务状态聚合 |
-| barezen-identity-service | identity_db | 用户、角色、密码登录、JWT 签发 |
+| barezen-identity-service | identity_db | 用户、角色、登录、访问令牌与刷新令牌 |
 | barezen-tenant-service | tenant_db | 租户、成员、开发者应用 |
 | barezen-catalog-service | catalog_db | 产品、套餐、价格 |
-| barezen-subscription-service | subscription_db | 客户、结账会话、订阅生命周期 |
+| barezen-subscription-service | subscription_db | 客户、结账会话、订阅生命周期与托管结账 |
 | barezen-payment-service | payment_db | 支付意图、确认、退款 |
 | barezen-billing-service | billing_db | 草稿、明细、finalize、付款登记与作废 |
 | barezen-usage-service | usage_db | 计量、事件幂等写入与区间聚合 |
 | barezen-entitlement-service | entitlement_db | 功能、套餐绑定、授权、检查与消费 |
-| barezen-webhook-service | webhook_db | 端点、签名投递与重试 |
+| barezen-webhook-service | webhook_db | 端点、签名投递、重试与自动补偿 |
 | barezen-notification-service | notification_db | 通知模板、消息、发送与失败重发 |
 
 服务之间不共享表、实体或 Repository；跨服务只引用 ID。
@@ -27,7 +27,8 @@ BareZen-SaaS 由 Spring Boot 微服务、Vue 前端与本地基础设施组成�
 2. 网关只接受显式路由，不启用服务发现动态代理。
 3. `/internal-api/**` 没有网关路由，只在容器网络内可达。
 4. 非 dev 环境认证开关必须为 true，CORS 白名单不能为空，对外地址不能是本机回环。
-5. 登录令牌为 HMAC-SHA256 JWT，网关校验后通过内部请求头传递调用者信息，并移除客户端伪造的同名头。
+5. 访问令牌为 HMAC-SHA256 JWT，默认 15 分钟；刷新令牌默认 30 天，只保存哈希并轮换。
+   网关校验后通过内部请求头传递调用者信息，并移除客户端伪造的同名头。
 6. 服务信息接口只返回数据库产品、版本与目录名，不返回连接串或凭据。
 
 ## 3. 请求链路
@@ -54,5 +55,5 @@ BareZen-SaaS 由 Spring Boot 微服务、Vue 前端与本地基础设施组成�
 
 ## 6. 下一步
 
-十个业务服务的核心闭环已经落地，后续工作集中在托管结账公开流程、真实支付与通知渠道接入、
+十个业务服务的核心闭环已经落地，托管结账公开流程已真实可用。后续工作集中在真实支付与通知渠道接入、
 跨服务事件消费、分页与查询能力，以及在生产环境下用真实密钥复核认证边界。

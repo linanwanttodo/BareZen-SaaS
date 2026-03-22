@@ -1,6 +1,7 @@
 # 提交记录
 
-每一步对应一次提交，提交说明使用简体中文。完整提交历史用 `git log --oneline` 查看。
+骨架步骤一个提交，业务步骤通常拆成服务实现、网关开放、前端页面三次提交，
+因此提交总数多于步骤数。提交说明使用简体中文，完整历史用 `git log --oneline` 查看。
 
 | 步骤 | 教程文件 | 提交说明 | 状态 |
 |---|---|---|---|
@@ -38,3 +39,6 @@
 | 31 | 31-entitlement-business.md | feat: 实现功能与配额业务 | 已提交 |
 | 32 | 32-webhook-business.md | feat: 实现 Webhook 端点与投递 | 已提交 |
 | 33 | 33-notification-business.md | feat: 实现通知模板与消息业务 | 已提交 |
+| 34 | 34-hosted-checkout.md | feat: 实现托管结账公开流程 | 已提交 |
+| 35 | 35-refresh-token-and-roles.md | feat: 实现刷新令牌与角色分配 | 已提交 |
+| 36 | 36-concurrency-hardening.md | fix: 加固并发控制与边界处理 | 已提交 |

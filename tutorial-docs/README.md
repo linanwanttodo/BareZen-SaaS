@@ -70,10 +70,14 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 31 | [31-entitlement-business.md](31-entitlement-business.md) | 功能与配额 | 已提交 |
 | 32 | [32-webhook-business.md](32-webhook-business.md) | Webhook 端点与投递 | 已提交 |
 | 33 | [33-notification-business.md](33-notification-business.md) | 通知模板与消息 | 已提交 |
+| 34 | [34-hosted-checkout.md](34-hosted-checkout.md) | 托管结账公开流程 | 已提交 |
+| 35 | [35-refresh-token-and-roles.md](35-refresh-token-and-roles.md) | 刷新令牌与角色分配 | 已提交 |
+| 36 | [36-concurrency-hardening.md](36-concurrency-hardening.md) | 并发控制与边界加固 | 已提交 |
 
 ## 4. 提交记录
 
-每一步一个提交，提交说明使用简体中文。查询提交历史：
+骨架步骤一个提交，业务步骤通常拆成「服务实现、网关开放、前端页面」三次提交，
+因此提交总数多于步骤数。提交说明使用简体中文。查询提交历史：
 
 ```bash
 git log --oneline
@@ -84,6 +88,6 @@ git log -1 --format='%H %s'
 
 ## 5. 业务实现
 
-本目录只覆盖基础骨架。业务功能（Identity、Tenant、Catalog、Subscription、Payment、Billing、
-Usage、Entitlement、Webhook、Notification）的实现记录放在 `tutorial-docs/business/`，
-在骨架完成后按业务顺序单独编写，不并入骨架步骤。
+业务步骤从第 24 步开始，与骨架步骤放在同一目录：Identity、Tenant、Catalog、Subscription、
+Payment、Billing、Usage、Entitlement、Webhook、Notification，以及托管结账公开流程。
+每个业务步骤包含接口契约、数据库迁移、规则、测试与验收命令，可以按编号连续复现。

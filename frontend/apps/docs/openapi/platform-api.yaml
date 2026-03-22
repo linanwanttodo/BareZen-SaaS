@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: BareZen-SaaS Platform API
-  description: 平台状态与环境信息。只描述已实现的端点。
+  description: 平台状态、认证与托管结账。只描述已实现的公开端点。
   version: 1.0.0-SNAPSHOT
 servers:
   - url: http://127.0.0.1:8080
@@ -13,7 +13,7 @@ paths:
       summary: 服务状态聚合
       description: |
         返回网关与 10 个业务服务的状态。dev 环境开放；
-        非 dev 环境在管理员认证实现前默认拒绝。
+        其他环境需要访问令牌中的 ADMIN 角色。
         响应不包含注册中心实例 IP、端口、实例 ID 或元数据。
       responses:
         "200":
@@ -23,7 +23,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ServiceStatusApiResponse"
         "403":
-          description: 未实现管理员认证时默认拒绝
+          description: 缺少管理员角色
           content:
             application/json:
               schema:
@@ -44,7 +44,7 @@ paths:
       operationId: login
       summary: 邮箱密码登录
       description: |
-        签发访问令牌。邮箱不存在与密码错误统一返回 401，
+        签发访问令牌与刷新令牌。邮箱不存在与密码错误统一返回 401，
         不区分具体原因。
       requestBody:
         required: true
@@ -65,6 +65,114 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /platform-api/v1/auth/refresh:
+    post:
+      operationId: refreshToken
+      summary: 刷新访问令牌
+      description: 旧刷新令牌立即失效，返回新的访问令牌与刷新令牌。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshTokenRequest"
+      responses:
+        "200":
+          description: 刷新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginApiResponse"
+        "401":
+          description: 刷新令牌无效或已过期
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /platform-api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: 撤销刷新令牌
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshTokenRequest"
+      responses:
+        "200":
+          description: 已撤销或本就不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoidApiResponse"
+  /platform-api/v1/checkout/sessions/{sessionId}:
+    get:
+      operationId: getCheckoutSession
+      summary: 托管结账会话公开视图
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: 会话信息
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSessionApiResponse"
+        "404":
+          description: 会话不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: 会话已过期或已失效
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /platform-api/v1/checkout/sessions/{sessionId}/pay:
+    post:
+      operationId: payCheckoutSession
+      summary: 完成托管结账
+      description: 金额与币种由服务端从目录读取；重复调用返回首次创建的订阅。
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayCheckoutRequest"
+      responses:
+        "200":
+          description: 支付成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayCheckoutApiResponse"
+        "409":
+          description: 会话或商品不可支付
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: 目录或支付服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     LoginRequest:
@@ -79,18 +187,30 @@ components:
           type: string
           minLength: 8
           maxLength: 72
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
     LoginResponse:
       type: object
-      required: [accessToken, tokenType, expiresIn, userId, displayName, roles]
+      required: [accessToken, refreshToken, tokenType, expiresIn, refreshExpiresIn, userId, displayName, roles]
       properties:
         accessToken:
           type: string
+        refreshToken:
+          type: string
+          description: 只在签发时返回一次，服务端只保存哈希
         tokenType:
           type: string
           enum: [Bearer]
         expiresIn:
           type: integer
-          description: 有效期秒数
+          description: 访问令牌有效期秒数
+        refreshExpiresIn:
+          type: integer
+          description: 刷新令牌有效期秒数
         userId:
           type: string
           format: uuid
@@ -107,6 +227,92 @@ components:
         data:
           oneOf:
             - $ref: "#/components/schemas/LoginResponse"
+            - type: "null"
+        error:
+          oneOf:
+            - $ref: "#/components/schemas/ApiError"
+            - type: "null"
+    VoidApiResponse:
+      type: object
+      required: [data, error]
+      properties:
+        data:
+          type: "null"
+        error:
+          oneOf:
+            - $ref: "#/components/schemas/ApiError"
+            - type: "null"
+    CheckoutSession:
+      type: object
+      required: [sessionId, status, expiresAt, amount, currency]
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        status:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        customerEmail:
+          type: string
+          format: email
+        productName:
+          type: string
+        planName:
+          type: string
+        amount:
+          type: integer
+          description: 最小货币单位
+        currency:
+          type: string
+        billingInterval:
+          type: string
+        intervalCount:
+          type: integer
+        successUrl:
+          type: [string, "null"]
+        cancelUrl:
+          type: [string, "null"]
+        subscriptionId:
+          type: [string, "null"]
+        completedAt:
+          type: [string, "null"]
+    PayCheckoutRequest:
+      type: object
+      properties:
+        providerReference:
+          type: string
+    CheckoutPayResult:
+      type: object
+      required: [subscriptionId, status]
+      properties:
+        subscriptionId:
+          type: string
+          format: uuid
+        status:
+          type: string
+        successUrl:
+          type: [string, "null"]
+    CheckoutSessionApiResponse:
+      type: object
+      required: [data, error]
+      properties:
+        data:
+          oneOf:
+            - $ref: "#/components/schemas/CheckoutSession"
+            - type: "null"
+        error:
+          oneOf:
+            - $ref: "#/components/schemas/ApiError"
+            - type: "null"
+    PayCheckoutApiResponse:
+      type: object
+      required: [data, error]
+      properties:
+        data:
+          oneOf:
+            - $ref: "#/components/schemas/CheckoutPayResult"
             - type: "null"
         error:
           oneOf:
