@@ -13,7 +13,7 @@
 
     <artifactId>barezen-subscription-service</artifactId>
     <name>BareZen Subscription Service</name>
-    <description>Subscription 服务骨架，不是完整业务实现</description>
+    <description>客户、结账会话与订阅生命周期</description>
 
     <dependencies>
         <dependency>

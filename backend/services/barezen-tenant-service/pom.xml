@@ -13,7 +13,7 @@
 
     <artifactId>barezen-tenant-service</artifactId>
     <name>BareZen Tenant Service</name>
-    <description>Tenant 服务骨架，不是完整业务实现</description>
+    <description>租户、成员与开发者应用</description>
 
     <dependencies>
         <dependency>
