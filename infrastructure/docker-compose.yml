@@ -484,6 +484,7 @@ services:
       BAREZEN_RABBITMQ_PORT: "5672"
       BAREZEN_RABBITMQ_USERNAME: barezen
       BAREZEN_RABBITMQ_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_SUBSCRIPTION_URI: "http://subscription-service:8080"
     depends_on:
       postgres:
         condition: service_healthy

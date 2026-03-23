@@ -86,6 +86,14 @@ public class NotificationService {
     }
 
     /**
+     * 判断模板是否存在，供事件消费跳过未配置的通知。
+     */
+    @Transactional(readOnly = true)
+    public boolean hasTemplate(String code) {
+        return templateRepository.findByCode(NotificationRules.requireCode(code)).isPresent();
+    }
+
+    /**
      * 按编码查询模板。
      */
     @Transactional(readOnly = true)

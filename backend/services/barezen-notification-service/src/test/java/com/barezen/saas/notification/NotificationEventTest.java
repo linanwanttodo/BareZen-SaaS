@@ -1,0 +1,97 @@
+package com.barezen.saas.notification;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.barezen.saas.contracts.event.EventEnvelope;
+import com.barezen.saas.notification.client.CustomerClient;
+import com.barezen.saas.notification.client.CustomerContact;
+import com.barezen.saas.notification.service.NotificationService;
+import com.barezen.saas.notification.service.PaymentReceiptService;
+import com.barezen.saas.notification.web.CreateMessageRequest;
+import com.barezen.saas.notification.web.MessageView;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * 支付成功回执通知单元测试。
+ */
+class NotificationEventTest {
+
+    private NotificationService notificationService;
+    private CustomerClient customerClient;
+    private PaymentReceiptService paymentReceiptService;
+
+    @BeforeEach
+    void setUp() {
+        notificationService = mock(NotificationService.class);
+        customerClient = mock(CustomerClient.class);
+        paymentReceiptService = new PaymentReceiptService(notificationService, customerClient);
+    }
+
+    @Test
+    void sendsReceiptToCustomerOfMatchingTenant() {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        UUID messageId = UUID.randomUUID();
+        when(notificationService.hasTemplate(PaymentReceiptService.TEMPLATE_CODE)).thenReturn(true);
+        when(customerClient.findCustomer(customerId)).thenReturn(Optional.of(
+                new CustomerContact(customerId, tenantId, "buyer@example.com", "买家", "ACTIVE")));
+        when(notificationService.createMessage(any(CreateMessageRequest.class)))
+                .thenReturn(new MessageView(messageId, tenantId, "buyer@example.com",
+                        PaymentReceiptService.TEMPLATE_CODE, "{}", "PENDING", null,
+                        Instant.now(), null));
+
+        boolean handled = paymentReceiptService.handle(envelope(tenantId, customerId));
+
+        assertTrue(handled);
+        verify(notificationService).createMessage(any(CreateMessageRequest.class));
+        verify(notificationService).sendMessage(messageId);
+    }
+
+    @Test
+    void skipsWhenTemplateMissing() {
+        when(notificationService.hasTemplate(PaymentReceiptService.TEMPLATE_CODE))
+                .thenReturn(false);
+
+        boolean handled = paymentReceiptService.handle(
+                envelope(UUID.randomUUID(), UUID.randomUUID()));
+
+        assertFalse(handled);
+        verifyNoInteractions(customerClient);
+    }
+
+    @Test
+    void skipsWhenCustomerBelongsToAnotherTenant() {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        when(notificationService.hasTemplate(PaymentReceiptService.TEMPLATE_CODE)).thenReturn(true);
+        when(customerClient.findCustomer(customerId)).thenReturn(Optional.of(
+                new CustomerContact(customerId, UUID.randomUUID(), "other@example.com",
+                        "他人", "ACTIVE")));
+
+        boolean handled = paymentReceiptService.handle(envelope(tenantId, customerId));
+
+        assertFalse(handled);
+        verify(notificationService, org.mockito.Mockito.never())
+                .createMessage(any(CreateMessageRequest.class));
+    }
+
+    private static EventEnvelope envelope(UUID tenantId, UUID customerId) {
+        return new EventEnvelope(UUID.randomUUID(), PaymentReceiptService.EVENT_TYPE, 1,
+                Instant.now(), "test-service", tenantId.toString(), "payment_intent",
+                UUID.randomUUID().toString(), null, null,
+                Map.<String, Object>of("customerId", customerId.toString(),
+                        "paymentIntentId", UUID.randomUUID().toString(),
+                        "amount", 9900, "currency", "CNY"));
+    }
+}

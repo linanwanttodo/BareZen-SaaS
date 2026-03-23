@@ -1,20 +1,29 @@
 package com.barezen.saas.notification.messaging;
 
 import com.barezen.saas.common.messaging.TopologyDeclarer;
+import com.barezen.saas.common.messaging.TopologyNames;
+import org.springframework.amqp.core.Binding;
+import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * 通知服务消息配置。
+ * 通知事件消费拓扑。
  *
- * <p>声明统一业务交换机与死信交换机，供拓扑验证使用。
- * 当前只声明拓扑，尚未注册常驻消费者；
- * 消费者与 Inbox 幂等在业务阶段实现。</p>
+ * <p>支付成功事件进入本服务独立队列，失败进入死信队列。
+ * 未启用事件消费时不声明任何队列，便于测试与离线运行。</p>
  */
 @Configuration
+@ConditionalOnProperty(name = "barezen.notification.events-enabled",
+        havingValue = "true", matchIfMissing = true)
 public class NotificationMessagingConfiguration {
+
+    public static final String CONSUMER_SERVICE = "notification-service";
+    public static final String PAYMENT_PURPOSE = "payment-succeeded";
 
     @Bean
     public RabbitAdmin notificationRabbitAdmin(ConnectionFactory connectionFactory) {
@@ -22,12 +31,40 @@ public class NotificationMessagingConfiguration {
     }
 
     @Bean
-    public org.springframework.amqp.core.TopicExchange barezenEventsExchange() {
+    public TopicExchange barezenEventsExchange() {
         return TopologyDeclarer.eventsExchange();
     }
 
     @Bean
-    public org.springframework.amqp.core.TopicExchange barezenDlxExchange() {
+    public TopicExchange barezenDlxExchange() {
         return TopologyDeclarer.dlxExchange();
+    }
+
+    @Bean
+    public Queue paymentSucceededQueue() {
+        return TopologyDeclarer.consumerQueue(CONSUMER_SERVICE, PAYMENT_PURPOSE);
+    }
+
+    @Bean
+    public Queue paymentSucceededDeadLetterQueue() {
+        return TopologyDeclarer.deadLetterQueue(CONSUMER_SERVICE, PAYMENT_PURPOSE);
+    }
+
+    @Bean
+    public Binding paymentSucceededBinding() {
+        return TopologyDeclarer.bindConsumerQueue(CONSUMER_SERVICE, PAYMENT_PURPOSE,
+                PaymentSucceededNotificationListener.EVENT_TYPE);
+    }
+
+    @Bean
+    public Binding paymentSucceededDeadLetterBinding() {
+        return TopologyDeclarer.bindDeadLetterQueue(CONSUMER_SERVICE, PAYMENT_PURPOSE);
+    }
+
+    /**
+     * 队列名与监听器共用同一来源。
+     */
+    public static String queueName() {
+        return TopologyNames.consumerQueue(CONSUMER_SERVICE, PAYMENT_PURPOSE);
     }
 }

@@ -43,3 +43,4 @@
 | 35 | 35-refresh-token-and-roles.md | feat: 实现刷新令牌与角色分配 | 已提交 |
 | 36 | 36-concurrency-hardening.md | fix: 加固并发控制与边界处理 | 已提交 |
 | 37 | 37-webhook-event-consumption.md | feat: 消费支付事件并自动投递 Webhook | 已提交 |
+| 38 | 38-payment-receipt-notification.md | feat: 消费支付事件并发送回执通知 | 已提交 |

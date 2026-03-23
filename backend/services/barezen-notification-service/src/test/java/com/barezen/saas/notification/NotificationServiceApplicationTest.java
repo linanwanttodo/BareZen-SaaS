@@ -32,6 +32,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
                 "spring.datasource.username=sa",
                 "spring.datasource.password=",
                 "spring.rabbitmq.listener.simple.auto-startup=false",
+                "barezen.notification.events-enabled=false",
                 "management.health.rabbit.enabled=false",
                 "management.endpoint.health.group.readiness.include=readinessState,db",
                 "management.server.port=0",
