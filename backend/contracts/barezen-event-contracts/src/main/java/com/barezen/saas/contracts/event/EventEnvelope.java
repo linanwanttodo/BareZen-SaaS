@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
  *   <li>{@code data} 不包含密码、Token、支付卡号、CVV 和完整个人敏感信息。</li>
  * </ul>
  *
- * <p>骨架阶段只做结构校验与序列化验证，不发布业务事件。</p>
+ * <p>生产端在事务提交后发布事件，消费端按事件标识做幂等处理。</p>
  */
 public record EventEnvelope(
         UUID eventId,

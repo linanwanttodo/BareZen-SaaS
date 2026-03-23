@@ -7,15 +7,18 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.barezen.saas.contracts.event.EventEnvelope;
 import com.barezen.saas.webhook.delivery.DeliveryResult;
 import com.barezen.saas.webhook.delivery.EndpointTarget;
 import com.barezen.saas.webhook.delivery.WebhookSender;
+import com.barezen.saas.webhook.service.WebhookService;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +59,8 @@ import tools.jackson.databind.json.JsonMapper;
                 "spring.datasource.password=",
                 "management.server.port=0",
                 "barezen.security.trust-incoming-trace-parent=false",
+                "barezen.webhook.events-enabled=false",
+                "spring.rabbitmq.listener.simple.auto-startup=false",
                 "barezen.webhook.allow-private-targets=false"
         })
 class WebhookApiTest {
@@ -70,6 +75,9 @@ class WebhookApiTest {
 
     @LocalServerPort
     private int serverPort;
+
+    @Autowired
+    private WebhookService webhookService;
 
     @Autowired
     private FakeWebhookSender fakeSender;
@@ -265,11 +273,42 @@ class WebhookApiTest {
     }
 
     private UUID createEndpoint() throws Exception {
+        return createEndpoint(UUID.randomUUID(), List.of("order.created"));
+    }
+
+    private UUID createEndpoint(UUID tenantId, List<String> events) throws Exception {
         HttpResponse<String> response = post(BASE + "/endpoints",
-                endpointBody(UUID.randomUUID(), "https://example.com/hooks/" + UUID.randomUUID(),
-                        SECRET, List.of("order.created")));
+                endpointBody(tenantId, "https://example.com/hooks/" + UUID.randomUUID(),
+                        SECRET, events));
         assertEquals(200, response.statusCode(), response.body());
         return UUID.fromString(String.valueOf(dataOf(response.body()).get("id")));
+    }
+
+    @Test
+    void deliversDomainEventToSubscribedEndpointsOnlyOnce() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID subscribed = createEndpoint(tenantId, List.of("payment.intent.succeeded"));
+        createEndpoint(tenantId, List.of("order.created"));
+        EventEnvelope envelope = new EventEnvelope(UUID.randomUUID(),
+                "payment.intent.succeeded", 1, Instant.now(), "test-service",
+                tenantId.toString(), "payment_intent", UUID.randomUUID().toString(),
+                null, null, Map.<String, Object>of("amount", 9900));
+
+        int first = webhookService.deliverEvent(envelope);
+        int second = webhookService.deliverEvent(envelope);
+
+        assertEquals(1, first);
+        assertEquals(0, second);
+        HttpResponse<String> deliveries = get(BASE + "/deliveries?endpointId=" + subscribed);
+        assertEquals(200, deliveries.statusCode(), deliveries.body());
+        Map<String, Object> root = MAPPER.readValue(deliveries.body(),
+                new TypeReference<Map<String, Object>>() {
+                });
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> data = (List<Map<String, Object>>) root.get("data");
+        assertEquals(1, data.size());
+        assertEquals(envelope.eventId().toString(), data.get(0).get("eventId"));
+        assertEquals("DELIVERED", data.get(0).get("status"));
     }
 
     private String createDelivery(UUID endpointId) throws Exception {

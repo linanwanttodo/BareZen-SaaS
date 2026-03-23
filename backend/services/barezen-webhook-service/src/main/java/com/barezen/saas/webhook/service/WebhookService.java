@@ -2,6 +2,8 @@ package com.barezen.saas.webhook.service;
 
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
+import com.barezen.saas.common.messaging.EnvelopeCodec;
+import com.barezen.saas.contracts.event.EventEnvelope;
 import com.barezen.saas.webhook.delivery.DeliveryResult;
 import com.barezen.saas.webhook.delivery.EndpointTarget;
 import com.barezen.saas.webhook.delivery.WebhookDeliveryEntity;
@@ -13,10 +15,13 @@ import com.barezen.saas.webhook.web.CreateDeliveryRequest;
 import com.barezen.saas.webhook.web.CreateEndpointRequest;
 import com.barezen.saas.webhook.web.DeliveryView;
 import com.barezen.saas.webhook.web.EndpointView;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class WebhookService {
 
+    private static final Logger log = LoggerFactory.getLogger(WebhookService.class);
     private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
 
     private final WebhookEndpointRepository endpointRepository;
@@ -141,6 +147,48 @@ public class WebhookService {
             throw deliveryConflict();
         }
         return new DeliveryRegistration(toView(delivery), true);
+    }
+
+    /**
+     * 把领域事件投递给租户下订阅了该事件的活跃端点。
+     *
+     * <p>同一端点与事件 ID 只登记一次，重复消费不会重复投递。</p>
+     */
+    public int deliverEvent(EventEnvelope envelope) {
+        if (envelope.tenantId() == null || envelope.tenantId().isBlank()) {
+            return 0;
+        }
+        UUID tenantId;
+        try {
+            tenantId = UUID.fromString(envelope.tenantId());
+        } catch (IllegalArgumentException exception) {
+            log.warn("事件租户 ID 不合法，跳过投递: eventId={}", envelope.eventId());
+            return 0;
+        }
+
+        String payload = new String(EnvelopeCodec.encode(envelope), StandardCharsets.UTF_8);
+        int delivered = 0;
+        for (WebhookEndpointEntity endpoint : endpointRepository
+                .findByTenantIdOrderByCreatedAtDesc(tenantId)) {
+            if (!WebhookRules.ENDPOINT_ACTIVE.equals(endpoint.getStatus())
+                    || !WebhookRules.supportsEvent(endpoint.getEvents(), envelope.eventType())) {
+                continue;
+            }
+            try {
+                DeliveryRegistration registration = registerDelivery(new CreateDeliveryRequest(
+                        endpoint.getId(), envelope.eventId().toString(), envelope.eventType(),
+                        payload));
+                if (registration.created()) {
+                    attemptDelivery(registration.delivery().id());
+                    delivered++;
+                }
+            } catch (RuntimeException exception) {
+                // 单个端点失败不影响其他端点，失败记录可由重试或人工处理
+                log.error("事件投递失败: eventId={}, endpointId={}", envelope.eventId(),
+                        endpoint.getId(), exception);
+            }
+        }
+        return delivered;
     }
 
     /**

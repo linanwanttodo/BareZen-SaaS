@@ -73,6 +73,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 34 | [34-hosted-checkout.md](34-hosted-checkout.md) | 托管结账公开流程 | 已提交 |
 | 35 | [35-refresh-token-and-roles.md](35-refresh-token-and-roles.md) | 刷新令牌与角色分配 | 已提交 |
 | 36 | [36-concurrency-hardening.md](36-concurrency-hardening.md) | 并发控制与边界加固 | 已提交 |
+| 37 | [37-webhook-event-consumption.md](37-webhook-event-consumption.md) | 事件驱动的 Webhook 投递 | 已提交 |
 
 ## 4. 提交记录
 

@@ -22,6 +22,17 @@ spring:
     enabled: true
     locations: classpath:db/migration
     validate-on-migrate: true
+  rabbitmq:
+    host: ${BAREZEN_RABBITMQ_HOST:127.0.0.1}
+    port: ${BAREZEN_RABBITMQ_PORT:5672}
+    username: ${BAREZEN_RABBITMQ_USERNAME:barezen}
+    password: ${BAREZEN_RABBITMQ_PASSWORD:barezen_local_dev_2026}
+    listener:
+      simple:
+        # 失败消息进入死信队列，不在本地无限重投
+        default-requeue-rejected: false
+        auto-startup: ${BAREZEN_WEBHOOK_EVENTS_ENABLED:true}
+        prefetch: 10
 
 server:
   port: ${SERVER_PORT:8080}
@@ -42,7 +53,7 @@ management:
         liveness:
           include: livenessState
         readiness:
-          include: readinessState,db
+          include: readinessState,db,rabbit
 
 info:
   app:
@@ -55,3 +66,5 @@ barezen:
     trust-incoming-trace-parent: ${BAREZEN_SECURITY_TRUST_INCOMING_TRACE:false}
   webhook:
     allow-private-targets: ${BAREZEN_WEBHOOK_ALLOW_PRIVATE_TARGETS:false}
+    # 关闭后不声明事件队列、不注册消费者，用于离线测试
+    events-enabled: ${BAREZEN_WEBHOOK_EVENTS_ENABLED:true}
