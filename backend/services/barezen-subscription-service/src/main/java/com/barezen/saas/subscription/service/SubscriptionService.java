@@ -3,6 +3,7 @@ package com.barezen.saas.subscription.service;
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.subscription.billing.BillingInterval;
+import com.barezen.saas.subscription.messaging.SubscriptionEventPublisher;
 import com.barezen.saas.subscription.checkout.CheckoutSessionEntity;
 import com.barezen.saas.subscription.checkout.CheckoutSessionRepository;
 import com.barezen.saas.subscription.checkout.CheckoutSessionStatus;
@@ -45,15 +46,18 @@ public class SubscriptionService {
     private final CheckoutSessionRepository checkoutSessionRepository;
     private final SubscriptionRepository subscriptionRepository;
     private final SubscriptionEventRepository subscriptionEventRepository;
+    private final SubscriptionEventPublisher subscriptionEventPublisher;
 
     public SubscriptionService(CustomerRepository customerRepository,
                                CheckoutSessionRepository checkoutSessionRepository,
                                SubscriptionRepository subscriptionRepository,
-                               SubscriptionEventRepository subscriptionEventRepository) {
+                               SubscriptionEventRepository subscriptionEventRepository,
+                               SubscriptionEventPublisher subscriptionEventPublisher) {
         this.customerRepository = customerRepository;
         this.checkoutSessionRepository = checkoutSessionRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.subscriptionEventRepository = subscriptionEventRepository;
+        this.subscriptionEventPublisher = subscriptionEventPublisher;
     }
 
     /**
@@ -199,6 +203,8 @@ public class SubscriptionService {
 
         appendEvent(subscription.getId(), SubscriptionEventType.CREATED,
                 checkoutSessionDetail(session.getId()));
+        subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_CREATED,
+                subscription, checkoutSessionDetail(session.getId()));
         return toView(subscription);
     }
 
@@ -256,6 +262,9 @@ public class SubscriptionService {
                 subscriptionRepository.save(subscription);
                 appendEvent(subscription.getId(), SubscriptionEventType.CANCEL_SCHEDULED,
                         "cancelAtPeriodEnd=true");
+                subscriptionEventPublisher.publish(
+                        SubscriptionEventPublisher.EVENT_CANCEL_SCHEDULED, subscription,
+                        "cancelAtPeriodEnd=true");
             }
             return toView(subscription);
         }
@@ -272,6 +281,8 @@ public class SubscriptionService {
         subscription.setUpdatedAt(now);
         subscriptionRepository.save(subscription);
         appendEvent(subscription.getId(), SubscriptionEventType.CANCELED, "immediate");
+        subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_CANCELED,
+                subscription, "immediate");
         return toView(subscription);
     }
 
@@ -294,6 +305,8 @@ public class SubscriptionService {
         subscriptionRepository.save(subscription);
         appendEvent(subscription.getId(), SubscriptionEventType.RESUMED,
                 "cancelAtPeriodEnd=false");
+        subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_RESUMED,
+                subscription, "cancelAtPeriodEnd=false");
         return toView(subscription);
     }
 
@@ -331,12 +344,16 @@ public class SubscriptionService {
             subscription.setUpdatedAt(now);
             subscriptionRepository.save(subscription);
             appendEvent(subscription.getId(), SubscriptionEventType.CANCELED, "periodEnded");
+            subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_CANCELED,
+                    subscription, "periodEnded");
         } else {
             subscription.setStatus(SubscriptionStatus.PAST_DUE);
             subscription.setUpdatedAt(now);
             subscriptionRepository.save(subscription);
             appendEvent(subscription.getId(), SubscriptionEventType.PAST_DUE,
                     "periodEnd=" + subscription.getCurrentPeriodEnd());
+            subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_PAST_DUE,
+                    subscription, "periodEnd=" + subscription.getCurrentPeriodEnd());
         }
         return toView(subscription);
     }

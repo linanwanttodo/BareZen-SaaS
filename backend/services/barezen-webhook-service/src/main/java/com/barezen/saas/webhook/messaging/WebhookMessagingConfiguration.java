@@ -24,6 +24,8 @@ public class WebhookMessagingConfiguration {
 
     public static final String CONSUMER_SERVICE = "webhook-service";
     public static final String PAYMENT_PURPOSE = "payment-succeeded";
+    public static final String SUBSCRIPTION_PURPOSE = "subscription-events";
+    public static final String SUBSCRIPTION_PATTERN = "subscription.subscription.*";
 
     @Bean
     public RabbitAdmin webhookRabbitAdmin(ConnectionFactory connectionFactory) {
@@ -59,6 +61,27 @@ public class WebhookMessagingConfiguration {
     @Bean
     public Binding paymentSucceededDeadLetterBinding() {
         return TopologyDeclarer.bindDeadLetterQueue(CONSUMER_SERVICE, PAYMENT_PURPOSE);
+    }
+
+    @Bean
+    public Queue subscriptionEventsQueue() {
+        return TopologyDeclarer.consumerQueue(CONSUMER_SERVICE, SUBSCRIPTION_PURPOSE);
+    }
+
+    @Bean
+    public Queue subscriptionEventsDeadLetterQueue() {
+        return TopologyDeclarer.deadLetterQueue(CONSUMER_SERVICE, SUBSCRIPTION_PURPOSE);
+    }
+
+    @Bean
+    public Binding subscriptionEventsBinding() {
+        return TopologyDeclarer.bindConsumerQueue(CONSUMER_SERVICE, SUBSCRIPTION_PURPOSE,
+                SUBSCRIPTION_PATTERN);
+    }
+
+    @Bean
+    public Binding subscriptionEventsDeadLetterBinding() {
+        return TopologyDeclarer.bindDeadLetterQueue(CONSUMER_SERVICE, SUBSCRIPTION_PURPOSE);
     }
 
     /**

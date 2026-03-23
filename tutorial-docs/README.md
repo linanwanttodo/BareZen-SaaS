@@ -75,6 +75,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 36 | [36-concurrency-hardening.md](36-concurrency-hardening.md) | 并发控制与边界加固 | 已提交 |
 | 37 | [37-webhook-event-consumption.md](37-webhook-event-consumption.md) | 事件驱动的 Webhook 投递 | 已提交 |
 | 38 | [38-payment-receipt-notification.md](38-payment-receipt-notification.md) | 支付回执通知 | 已提交 |
+| 39 | [39-subscription-events.md](39-subscription-events.md) | 订阅生命周期事件 | 已提交 |
 
 ## 4. 提交记录
 

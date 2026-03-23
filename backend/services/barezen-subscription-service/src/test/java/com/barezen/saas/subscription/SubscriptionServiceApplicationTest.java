@@ -32,7 +32,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
                 "spring.datasource.username=sa",
                 "spring.datasource.password=",
                 "management.server.port=0",
-                "barezen.security.trust-incoming-trace-parent=false"
+                "barezen.security.trust-incoming-trace-parent=false",
+                "barezen.subscription.events-enabled=false"
         })
 class SubscriptionServiceApplicationTest {
 

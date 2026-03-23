@@ -44,3 +44,4 @@
 | 36 | 36-concurrency-hardening.md | fix: 加固并发控制与边界处理 | 已提交 |
 | 37 | 37-webhook-event-consumption.md | feat: 消费支付事件并自动投递 Webhook | 已提交 |
 | 38 | 38-payment-receipt-notification.md | feat: 消费支付事件并发送回执通知 | 已提交 |
+| 39 | 39-subscription-events.md | feat: 发布订阅生命周期事件 | 已提交 |
