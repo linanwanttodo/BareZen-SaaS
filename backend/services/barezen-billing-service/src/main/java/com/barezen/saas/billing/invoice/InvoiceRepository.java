@@ -1,6 +1,7 @@
 package com.barezen.saas.billing.invoice;
 
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,6 +18,12 @@ public interface InvoiceRepository extends JpaRepository<InvoiceEntity, UUID> {
     Optional<InvoiceEntity> findByNumber(String number);
 
     List<InvoiceEntity> findByCustomerIdOrderByCreatedAtDesc(UUID customerId);
+
+    /**
+     * 按订阅与周期查找账单，保证同一周期只生成一张。
+     */
+    Optional<InvoiceEntity> findFirstBySubscriptionIdAndPeriodStart(
+            UUID subscriptionId, Instant periodStart);
 
     /**
      * 悲观写锁读取账单，明细修改、定稿与付款登记都在锁内串行执行。

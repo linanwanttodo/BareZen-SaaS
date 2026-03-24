@@ -13,7 +13,7 @@ BareZen-SaaS 由 Spring Boot 微服务、Vue 前端与本地基础设施组成�
 | barezen-catalog-service | catalog_db | 产品、套餐、价格 |
 | barezen-subscription-service | subscription_db | 客户、结账会话、订阅生命周期与托管结账 |
 | barezen-payment-service | payment_db | 支付意图、确认、退款 |
-| barezen-billing-service | billing_db | 草稿、明细、finalize、付款登记与作废 |
+| barezen-billing-service | billing_db | 草稿、明细、finalize、付款登记、作废与订阅自动出账 |
 | barezen-usage-service | usage_db | 计量、事件幂等写入与区间聚合 |
 | barezen-entitlement-service | entitlement_db | 功能、套餐绑定、授权、检查与消费 |
 | barezen-webhook-service | webhook_db | 端点、签名投递、重试与自动补偿 |
@@ -47,7 +47,7 @@ BareZen-SaaS 由 Spring Boot 微服务、Vue 前端与本地基础设施组成�
 4. 金额统一使用最小货币单位（分）的整数。
 5. 支付成功与订阅生命周期事件在事务提交后发布到 `barezen.events`；
    Webhook 服务按租户端点投递，通知服务按客户邮箱发送回执，
-   各消费者拥有独立队列与死信队列。
+   账单服务按订阅周期生成账单，各消费者拥有独立队列与死信队列。
 
 ## 5. 可观测性
 

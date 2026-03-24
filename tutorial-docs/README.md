@@ -77,6 +77,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 38 | [38-payment-receipt-notification.md](38-payment-receipt-notification.md) | 支付回执通知 | 已提交 |
 | 39 | [39-subscription-events.md](39-subscription-events.md) | 订阅生命周期事件 | 已提交 |
 | 40 | [40-smtp-provider.md](40-smtp-provider.md) | SMTP 邮件渠道 | 已提交 |
+| 41 | [41-subscription-invoice.md](41-subscription-invoice.md) | 订阅创建自动生成账单 | 已提交 |
 
 ## 4. 提交记录
 

@@ -44,7 +44,9 @@ import tools.jackson.databind.json.JsonMapper;
                 "spring.datasource.username=sa",
                 "spring.datasource.password=",
                 "management.server.port=0",
-                "barezen.security.trust-incoming-trace-parent=false"
+                "barezen.security.trust-incoming-trace-parent=false",
+                "barezen.billing.events-enabled=false",
+                "spring.rabbitmq.listener.simple.auto-startup=false"
         })
 class BillingApiTest {
 
