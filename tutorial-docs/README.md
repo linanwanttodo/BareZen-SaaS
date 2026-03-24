@@ -76,6 +76,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 37 | [37-webhook-event-consumption.md](37-webhook-event-consumption.md) | 事件驱动的 Webhook 投递 | 已提交 |
 | 38 | [38-payment-receipt-notification.md](38-payment-receipt-notification.md) | 支付回执通知 | 已提交 |
 | 39 | [39-subscription-events.md](39-subscription-events.md) | 订阅生命周期事件 | 已提交 |
+| 40 | [40-smtp-provider.md](40-smtp-provider.md) | SMTP 邮件渠道 | 已提交 |
 
 ## 4. 提交记录
 

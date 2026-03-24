@@ -27,6 +27,14 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: none
+  mail:
+    host: ${BAREZEN_SMTP_HOST:127.0.0.1}
+    port: ${BAREZEN_SMTP_PORT:25}
+    username: ${BAREZEN_SMTP_USERNAME:}
+    password: ${BAREZEN_SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${BAREZEN_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${BAREZEN_SMTP_STARTTLS:false}
   rabbitmq:
     host: ${BAREZEN_RABBITMQ_HOST:127.0.0.1}
     port: ${BAREZEN_RABBITMQ_PORT:5672}
@@ -76,3 +84,6 @@ barezen:
   notification:
     # 关闭后不声明事件队列、不注册消费者，用于离线测试
     events-enabled: ${BAREZEN_NOTIFICATION_EVENTS_ENABLED:true}
+    # logging 只记录日志；smtp 使用 spring.mail.* 配置真实发送
+    provider: ${BAREZEN_NOTIFICATION_PROVIDER:logging}
+    from: ${BAREZEN_NOTIFICATION_FROM:no-reply@barezen.local}

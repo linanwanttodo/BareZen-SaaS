@@ -17,7 +17,7 @@ BareZen-SaaS 由 Spring Boot 微服务、Vue 前端与本地基础设施组成�
 | barezen-usage-service | usage_db | 计量、事件幂等写入与区间聚合 |
 | barezen-entitlement-service | entitlement_db | 功能、套餐绑定、授权、检查与消费 |
 | barezen-webhook-service | webhook_db | 端点、签名投递、重试与自动补偿 |
-| barezen-notification-service | notification_db | 通知模板、消息、发送与失败重发 |
+| barezen-notification-service | notification_db | 通知模板、消息、日志与 SMTP 渠道发送 |
 
 服务之间不共享表、实体或 Repository；跨服务只引用 ID。
 
