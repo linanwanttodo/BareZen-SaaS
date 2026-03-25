@@ -27,6 +27,7 @@ import type {
   WebhookEndpointView,
   ServiceStatusResponse,
   TenantView,
+  ApplicationView,
 } from "@barezen/shared-types";
 
 /**
@@ -117,6 +118,35 @@ export async function logoutSession(
     method: "POST",
     body: JSON.stringify(body),
   });
+}
+
+export async function getTenantApplications(
+  apiBase: string,
+  tenantId: string,
+  accessToken?: string,
+): Promise<ApplicationView[]> {
+  return requestPlatformApi<ApplicationView[]>(
+    apiBase,
+    `/admin-api/v1/tenants/${encodeURIComponent(tenantId)}/applications`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function createTenantApplication(
+  apiBase: string,
+  tenantId: string,
+  request: { name: string },
+  accessToken?: string,
+): Promise<ApplicationView> {
+  return requestPlatformApi<ApplicationView>(
+    apiBase,
+    `/admin-api/v1/tenants/${encodeURIComponent(tenantId)}/applications`,
+    {
+      method: "POST",
+      body: JSON.stringify(request),
+      headers: authHeaders(accessToken),
+    },
+  );
 }
 
 export async function getTenants(

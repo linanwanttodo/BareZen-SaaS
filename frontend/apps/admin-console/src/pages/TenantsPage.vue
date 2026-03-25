@@ -5,8 +5,13 @@
  * 数据来自网关管理端接口，不做本地假数据；创建成功后重新拉取列表。
  */
 import { onMounted, ref } from "vue";
-import { createTenant, getTenants } from "@barezen/api-client";
-import type { TenantView } from "@barezen/shared-types";
+import {
+  createTenant,
+  createTenantApplication,
+  getTenantApplications,
+  getTenants,
+} from "@barezen/api-client";
+import type { ApplicationView, TenantView } from "@barezen/shared-types";
 import { StateBlock } from "@barezen/ui";
 import { PlatformApiError } from "@barezen/shared-utils";
 import { readSession } from "@/auth";
@@ -18,6 +23,12 @@ const name = ref("");
 const slug = ref("");
 const submitting = ref(false);
 const formError = ref("");
+const selectedTenant = ref<TenantView | null>(null);
+const applications = ref<ApplicationView[]>([]);
+const appState = ref<"idle" | "loading" | "ready" | "error">("idle");
+const appName = ref("");
+const appSubmitting = ref(false);
+const appError = ref("");
 
 function token(): string | undefined {
   return readSession()?.accessToken;
@@ -50,6 +61,43 @@ async function submit(): Promise<void> {
       : "创建失败，请稍后重试";
   } finally {
     submitting.value = false;
+  }
+}
+
+async function openApplications(tenant: TenantView): Promise<void> {
+  selectedTenant.value = tenant;
+  appState.value = "loading";
+  appError.value = "";
+  try {
+    applications.value = await getTenantApplications(apiBase, tenant.id, token());
+    appState.value = "ready";
+  } catch {
+    appState.value = "error";
+  }
+}
+
+async function submitApplication(): Promise<void> {
+  const tenant = selectedTenant.value;
+  if (!tenant || appSubmitting.value) {
+    return;
+  }
+  appError.value = "";
+  appSubmitting.value = true;
+  try {
+    await createTenantApplication(
+      apiBase,
+      tenant.id,
+      { name: appName.value.trim() },
+      token(),
+    );
+    appName.value = "";
+    await openApplications(tenant);
+  } catch (error) {
+    appError.value = error instanceof PlatformApiError
+      ? error.message
+      : "创建应用失败，请稍后重试";
+  } finally {
+    appSubmitting.value = false;
   }
 }
 
@@ -98,6 +146,7 @@ onMounted(load);
           <th scope="col">标识</th>
           <th scope="col">状态</th>
           <th scope="col">创建时间</th>
+          <th scope="col">操作</th>
         </tr>
       </thead>
       <tbody>
@@ -106,9 +155,52 @@ onMounted(load);
           <td data-label="标识">{{ tenant.slug }}</td>
           <td data-label="状态">{{ tenant.status }}</td>
           <td data-label="创建时间">{{ formatTime(tenant.createdAt) }}</td>
+          <td data-label="操作">
+            <button class="link-button" type="button" @click="openApplications(tenant)">
+              开发者应用
+            </button>
+          </td>
         </tr>
       </tbody>
     </table>
+
+    <section v-if="selectedTenant" class="apps-panel">
+      <header class="apps-panel__header">
+        <h2 class="apps-panel__title">开发者应用 · {{ selectedTenant.name }}</h2>
+        <button class="link-button" type="button" @click="selectedTenant = null">关闭</button>
+      </header>
+      <form class="tenant-form" @submit.prevent="submitApplication">
+        <label class="tenant-form__field">
+          <span>应用名称</span>
+          <input v-model="appName" name="appName" required maxlength="100" placeholder="移动端应用" />
+        </label>
+        <button class="tenant-form__submit" type="submit" :disabled="appSubmitting">
+          {{ appSubmitting ? "创建中" : "创建应用" }}
+        </button>
+      </form>
+      <p v-if="appError" class="form-error" role="alert">{{ appError }}</p>
+      <StateBlock v-if="appState === 'loading'" kind="loading" />
+      <StateBlock v-else-if="appState === 'error'" kind="error" title="应用加载失败" />
+      <StateBlock v-else-if="applications.length === 0" kind="empty" title="暂无开发者应用" />
+      <table v-else class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">名称</th>
+            <th scope="col">客户端 ID</th>
+            <th scope="col">状态</th>
+            <th scope="col">创建时间</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="application in applications" :key="application.id">
+            <td data-label="名称">{{ application.name }}</td>
+            <td data-label="客户端 ID" class="mono">{{ application.clientId }}</td>
+            <td data-label="状态">{{ application.status }}</td>
+            <td data-label="创建时间">{{ formatTime(application.createdAt) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
   </section>
 </template>
 
@@ -178,6 +270,40 @@ onMounted(load);
   margin: 0 0 var(--bz-space-3);
   color: var(--bz-color-down);
   font-size: var(--bz-text-sm);
+}
+
+.apps-panel {
+  margin-top: var(--bz-space-5);
+}
+
+.apps-panel__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--bz-space-3);
+}
+
+.apps-panel__title {
+  margin: 0;
+  font-size: var(--bz-text-lg);
+}
+
+.link-button {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--bz-color-accent);
+  font-size: var(--bz-text-sm);
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.mono {
+  font-family: var(--bz-font-mono);
+  word-break: break-all;
 }
 
 .data-table {

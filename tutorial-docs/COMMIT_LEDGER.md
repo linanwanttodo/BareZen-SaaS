@@ -47,3 +47,4 @@
 | 39 | 39-subscription-events.md | feat: 发布订阅生命周期事件 | 已提交 |
 | 40 | 40-smtp-provider.md | feat: 增加 SMTP 邮件渠道 | 已提交 |
 | 41 | 41-subscription-invoice.md | feat: 订阅创建自动生成账单 | 已提交 |
+| 42 | 42-tenant-applications.md | feat: 添加开发者应用管理界面 | 已提交 |

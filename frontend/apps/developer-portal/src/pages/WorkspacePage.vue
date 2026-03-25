@@ -3,7 +3,7 @@
  * 工作区首页。
  *
  * 展示真实环境配置：环境、API Base 与文档地址。
- * API Key、密钥、租户业务数据尚未实现，本页不展示，也不伪造。
+ * 开发者应用在管理后台的租户页面维护，门户不重复展示租户数据。
  */
 import { onMounted, ref } from "vue";
 import { getPlatformEnvironment } from "@barezen/api-client";
@@ -47,7 +47,7 @@ onMounted(load);
           <span class="config-item__value config-item__value--mono">{{ environment?.docsUrl }}</span>
         </div>
       </div>
-      <p class="page-note">应用管理、API Key、产品与套餐等功能将在业务阶段开放。</p>
+      <p class="page-note">开发者应用由管理后台的租户页面创建与查看；门户提供环境入口与文档导航。</p>
     </template>
   </section>
 </template>
