@@ -1,0 +1,100 @@
+# 部署
+
+## 1. 前置条件
+
+1. Docker 与 Docker Compose。
+2. JDK 21 与 Maven Wrapper（本地构建）。
+3. Node.js 24 与 pnpm 12（前端构建）。
+4. 至少 8 GB 可用内存与 10 GB 磁盘。
+
+## 2. 本地启动
+
+    cd infrastructure
+    docker compose --profile infra --profile backend up -d --build
+
+只启动基础设施：
+
+    docker compose --profile infra up -d
+
+停止：
+
+    docker compose --profile infra --profile backend down
+
+查看日志：
+
+    docker compose logs -f gateway subscription-service
+
+## 3. 端口
+
+| 端口 | 用途 |
+|---|---|
+| 8080 | 网关 |
+| 5432 | PostgreSQL |
+| 5672 / 15672 | RabbitMQ |
+| 6379 | Redis |
+| 8848 / 9848 | Nacos |
+| 9090 | Prometheus |
+| 3000 | Grafana |
+| 4317 / 4318 | OTel Collector |
+| 5130 / 5131 / 5132 / 5176 | 管理后台、开发者门户、托管结账、文档站 |
+
+所有端口只绑定 `127.0.0.1`。业务服务的 8080 与 19090 只在容器网络内可达。
+
+## 4. 镜像构建
+
+后端镜像使用各服务的 `Dockerfile`，复制 `target/*.jar`。
+构建镜像前必须先生成可执行 Jar：
+
+    export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+    ./mvnw -DskipTests package
+    cd infrastructure
+    docker compose --profile infra --profile backend build
+
+直接运行 `mvn test` 不会重新打包 Jar，容器会使用旧产物。
+
+前端：
+
+    cd frontend
+    pnpm install --frozen-lockfile
+    pnpm build
+
+## 5. 环境变量
+
+| 变量 | 说明 |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | dev 或 prod |
+| `BAREZEN_DB_URL` / `BAREZEN_DB_USERNAME` / `BAREZEN_DB_PASSWORD` | 数据库连接 |
+| `BAREZEN_RABBITMQ_*` | 消息连接 |
+| `BAREZEN_IDENTITY_JWT_SECRET` | 身份服务签名密钥，至少 32 字节 |
+| `BAREZEN_GATEWAY_JWT_SECRET` | 网关验签密钥，与身份服务一致 |
+| `BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS` | 允许的浏览器来源，逗号分隔 |
+| `BAREZEN_PLATFORM_API_BASE` / `BAREZEN_PLATFORM_DOCS_URL` | 对外地址 |
+| `BAREZEN_NOTIFICATION_PROVIDER` | `logging` 或 `smtp` |
+| `BAREZEN_SMTP_*` | 邮件服务器配置 |
+| `BAREZEN_WEBHOOK_ALLOW_PRIVATE_TARGETS` | 是否允许投递到私网，默认 false |
+
+生产必须通过密钥管理注入，不得提交到仓库。
+
+## 6. 健康检查
+
+1. 所有服务准备就绪探针：`/actuator/health/liveness`、`/actuator/health/readiness`。
+2. 就绪组包含数据库；支付、通知、Webhook、账单与订阅还包含 Rabbit。
+3. 网关聚合 `/platform-api/v1/system/services`，Prometheus 抓取 11 个目标。
+4. 容器健康检查失败时 `docker compose up --wait` 会返回非零。
+
+## 7. 生产清单
+
+1. 使用独立的数据库密码与 JWT 密钥，启用 TLS。
+2. 设置 `SPRING_PROFILES_ACTIVE=prod`，确认种子数据未加载。
+3. 配置 CORS 白名单，禁止通配符。
+4. 通过反向代理暴露网关，管理端口与业务端口不对外。
+5. 配置日志收集与告警，保留死信队列。
+6. 关闭或替换日志通知渠道与手工支付渠道。
+7. 运行 `./mvnw verify`、前端构建与端到端冒烟。
+
+## 8. 已知限制
+
+1. 未提供 Kubernetes 清单与 Helm Chart。
+2. 未实现蓝绿发布、灰度与自动回滚。
+3. 未实现数据库自动备份与灾难恢复演练。
+4. Nacos 在本地关闭认证，生产需要开启并配置访问控制。

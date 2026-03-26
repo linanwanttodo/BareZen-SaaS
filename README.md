@@ -77,5 +77,11 @@ scripts/          本地启动、停止、构建脚本
 
 ## 文档
 
+- [架构说明](docs/ARCHITECTURE.md)
+- [接口约定](docs/API.md)
+- [领域事件](docs/EVENTS.md)
+- [数据库](docs/DATABASE.md)
+- [安全说明](docs/SECURITY.md)
+- [部署](docs/DEPLOYMENT.md)
 - [技术栈与兼容性基线](docs/TECH_STACK.md)
 - [构建记录](tutorial-docs/README.md)

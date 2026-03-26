@@ -20,7 +20,7 @@
 | `/platform-api/v1/auth/refresh` | 公开 | 刷新令牌轮换，旧令牌立即失效 |
 | `/platform-api/v1/auth/logout` | 公开 | 撤销刷新令牌 |
 | `/platform-api/v1/system/environment` | 公开 | 环境信息 |
-| `/platform-api/v1/system/services` | 公开 | 服务状态聚合，不返回实例地址 |
+| `/platform-api/v1/system/services` | 管理员令牌 | 服务状态聚合，不返回实例地址 |
 | `/platform-api/v1/checkout/**` | 公开 | 托管结账，凭不可猜测的会话 ID 访问 |
 | `/admin-api/**` | Bearer 令牌 | 管理后台接口 |
 | `/console-api/**` | Bearer 令牌 | 控制台接口前缀，预留给租户侧 |

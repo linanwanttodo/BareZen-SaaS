@@ -1,0 +1,73 @@
+# 数据库
+
+平台为每个服务使用独立的 PostgreSQL 数据库与独立角色，服务之间不共享表。
+本地由 `infrastructure/postgres/init/01-databases.sql` 初始化。
+
+## 1. 数据库与所有者
+
+| 数据库 | 角色 | 服务 |
+|---|---|---|
+| identity_db | identity_user | barezen-identity-service |
+| tenant_db | tenant_user | barezen-tenant-service |
+| catalog_db | catalog_user | barezen-catalog-service |
+| subscription_db | subscription_user | barezen-subscription-service |
+| payment_db | payment_user | barezen-payment-service |
+| billing_db | billing_user | barezen-billing-service |
+| usage_db | usage_user | barezen-usage-service |
+| entitlement_db | entitlement_user | barezen-entitlement-service |
+| webhook_db | webhook_user | barezen-webhook-service |
+| notification_db | notification_user | barezen-notification-service |
+
+初始化脚本把数据库所有权交给对应角色，保证 Flyway 可以在 public schema 建表。
+网关没有数据库。
+
+## 2. 迁移
+
+1. 每个服务使用 Flyway，迁移文件位于 `src/main/resources/db/migration`。
+2. 开发演示数据位于 `src/main/resources/db/seed`，只在 dev profile 加载。
+3. 迁移文件一旦提交不再修改，变更通过新增版本完成。
+4. 生产启动只执行 `db/migration`，不会加载演示账号与模板。
+
+## 3. 关键约束
+
+| 表 | 约束 | 目的 |
+|---|---|---|
+| users | email 唯一 | 登录唯一 |
+| refresh_tokens | token_hash 唯一 | 刷新令牌幂等 |
+| tenants | slug 唯一 | 租户地址唯一 |
+| products / plans / prices | 编码或组合唯一 | 目录不重复 |
+| payment_intents | idempotency_key 唯一 | 支付幂等 |
+| refunds | idempotency_key 唯一 | 退款幂等 |
+| invoices | number 唯一 | 账单编号唯一 |
+| invoices | (subscription_id, period_start) 唯一（部分索引） | 订阅周期只出账一次 |
+| usage_events | (meter_id, idempotency_key) 唯一 | 同一计量项幂等 |
+| webhook_deliveries | (endpoint_id, event_id) 唯一 | 投递幂等 |
+
+## 4. 金额与时间
+
+1. 金额统一使用最小货币单位的 `bigint`，不使用浮点数。
+2. 时间统一使用 `timestamptz`，应用层使用 UTC。
+3. 计费用量区间为左闭右开，避免相邻周期重复计量。
+
+## 5. 本地操作
+
+    docker exec -it barezen-postgres psql -U postgres -d identity_db
+    docker exec -it barezen-postgres psql -U postgres -c "\l"
+
+查看迁移历史：
+
+    docker exec -it barezen-postgres psql -U postgres -d billing_db \
+      -c "select version, description, success from flyway_schema_history order by installed_rank;"
+
+## 6. 备份与恢复
+
+1. 生产使用 `pg_dump --format=custom` 按库备份，并保留 WAL 归档。
+2. 恢复前先停止写入，恢复后执行 Flyway validate 与健康检查。
+3. 演示种子不得用于生产恢复。
+4. 不在仓库内保存任何生产备份或连接串。
+
+## 7. 已知限制
+
+1. 本地所有库共用同一开发密码，只允许在隔离环境使用。
+2. 未实现读写分离与分库分表。
+3. 未实现自动归档与冷热分层。

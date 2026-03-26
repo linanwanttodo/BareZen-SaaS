@@ -1,0 +1,106 @@
+# 领域事件
+
+平台使用 RabbitMQ Topic Exchange 发布领域事件。事件在业务事务提交后发送，
+消费端按事件标识幂等处理，失败进入各自的死信队列。
+
+## 1. 拓扑
+
+    barezen.events (topic, durable)
+      ├── payment.intent.succeeded
+      │     ├── barezen.webhook-service.payment-succeeded
+      │     └── barezen.notification-service.payment-succeeded
+      └── subscription.subscription.*
+            ├── barezen.webhook-service.subscription-events
+            └── barezen.billing-service.subscription-created
+
+    barezen.events.dlx (topic, durable)
+      └── <consumer>.dlq
+
+每个消费者拥有独立队列，队列名格式 `barezen.<service>.<purpose>`，
+死信队列追加 `.dlq`，保留 14 天。
+
+## 2. 事件信封
+
+所有事件共享统一结构，字段使用蛇形命名：
+
+```json
+{
+  "event_id": "0f0c9f4e-7a9c-4c1e-9a2b-1c3d4e5f6071",
+  "event_type": "payment.intent.succeeded",
+  "event_version": 1,
+  "occurred_at": "2026-11-28T00:00:00Z",
+  "producer": "barezen-payment-service",
+  "tenant_id": "11111111-1111-1111-1111-111111111111",
+  "aggregate_type": "payment_intent",
+  "aggregate_id": "22222222-2222-2222-2222-222222222222",
+  "trace_id": null,
+  "trace_parent": null,
+  "data": {}
+}
+```
+
+`data` 不包含密码、令牌、支付卡号或完整个人敏感信息。
+
+## 3. 支付成功
+
+| 字段 | 说明 |
+|---|---|
+| `event_type` | `payment.intent.succeeded` |
+| `producer` | barezen-payment-service |
+| `data.paymentIntentId` | 支付意图 ID |
+| `data.tenantId` | 租户 ID |
+| `data.customerId` | 客户 ID |
+| `data.subscriptionId` | 订阅 ID，可为空 |
+| `data.amount` | 金额，最小货币单位 |
+| `data.currency` | 币种 |
+
+消费者：
+
+1. Webhook 服务按租户活跃端点投递，签名覆盖时间戳、事件 ID、事件类型与 payload。
+2. 通知服务按客户 ID 查询邮箱，使用 `payment-receipt` 模板发送回执。
+
+## 4. 订阅生命周期
+
+| 事件 | 说明 |
+|---|---|
+| `subscription.subscription.created` | 结账完成，创建订阅 |
+| `subscription.subscription.cancel_scheduled` | 计划周期末取消 |
+| `subscription.subscription.canceled` | 立即取消或周期末执行取消 |
+| `subscription.subscription.resumed` | 撤销周期末取消 |
+| `subscription.subscription.past_due` | 周期结束未续费 |
+
+`data` 字段：
+
+| 字段 | 说明 |
+|---|---|
+| `subscriptionId` | 订阅 ID |
+| `tenantId` | 租户 ID |
+| `customerId` | 客户 ID |
+| `planId` | 套餐 ID |
+| `priceId` | 价格 ID |
+| `status` | 订阅状态 |
+| `currentPeriodStart` | 周期开始 |
+| `currentPeriodEnd` | 周期结束 |
+| `detail` | 可选补充说明 |
+
+消费者：
+
+1. Webhook 服务按端点订阅过滤后投递。
+2. 账单服务按目录价格生成首期账单并定稿。
+
+## 5. 消费约定
+
+1. 事件格式错误直接拒绝并进入死信队列，不在本地无限重投。
+2. 业务跳过（模板缺失、商品停用、客户不存在）记录日志后确认。
+3. 依赖服务不可用时按可恢复失败处理，由死信队列保留现场。
+4. 消费端必须按 `event_id` 去重，不能假设消息只投递一次。
+5. 发布端不保证 exactly-once，当前没有 Outbox，进程崩溃可能丢失提交后未发送的事件。
+
+## 6. 未发布的事件
+
+以下能力尚未发布领域事件，接入时需要新增事件类型与消费者：
+
+1. 退款成功与账单作废。
+2. 用量阈值与配额耗尽。
+3. 账单逾期与催收。
+4. 通知发送失败与退信。

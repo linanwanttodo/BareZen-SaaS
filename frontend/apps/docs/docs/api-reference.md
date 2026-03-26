@@ -28,7 +28,8 @@ OpenAPI 描述文件位于 `frontend/apps/docs/openapi/platform-api.yaml`，
 响应只包含服务名、`UP` / `DOWN` / `UNKNOWN` 状态和检查时间；
 不包含注册中心实例 IP、端口、实例 ID 或元数据。
 
-访问控制：dev 环境开放；其他环境需要访问令牌中的 `ADMIN` 角色。
+访问控制：dev 环境开放；其他环境需要访问令牌中的 `ADMIN` 角色，
+未携带令牌时由网关返回 401。
 
 ### GET /platform-api/v1/system/environment
 

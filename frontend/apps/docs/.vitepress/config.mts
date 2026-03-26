@@ -4,7 +4,7 @@ import { fileURLToPath, URL } from "node:url";
 /**
  * 文档站配置。
  *
- * 只描述已存在的平台端点与架构，不编写未实现业务的虚假文档。
+ * 只描述已存在的平台端点与架构，不编写未实现业务的文档。
  */
 export default defineConfig({
   lang: "zh-CN",
