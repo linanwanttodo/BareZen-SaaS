@@ -79,6 +79,22 @@ class GatewayAuthFilterTest {
     }
 
     @Test
+    void systemServicesRequiresTokenWhenAuthenticationEnabled() {
+        AtomicBoolean called = new AtomicBoolean();
+        GatewayFilterChain chain = exchange -> {
+            called.set(true);
+            return Mono.empty();
+        };
+        ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/platform-api/v1/system/services").build());
+
+        filter(true).filter(exchange, chain).block();
+
+        assertFalse(called.get());
+        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+    }
+
+    @Test
     void publicCheckoutPathDoesNotRequireToken() {
         AtomicBoolean called = new AtomicBoolean();
         GatewayFilterChain chain = exchange -> {

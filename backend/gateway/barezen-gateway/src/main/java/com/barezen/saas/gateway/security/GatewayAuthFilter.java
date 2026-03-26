@@ -30,7 +30,8 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     static final String ROLES_HEADER = "X-BareZen-Roles";
 
     private static final List<String> PROTECTED_PREFIXES = List.of(
-            "/admin-api/", "/console-api/", "/open-api/");
+            "/admin-api/", "/console-api/", "/open-api/",
+            "/platform-api/v1/system/services");
     private static final List<String> PUBLIC_PATHS = List.of(
             "/platform-api/v1/auth/login",
             "/platform-api/v1/system/environment");

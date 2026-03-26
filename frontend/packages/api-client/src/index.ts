@@ -44,10 +44,14 @@ export async function getPlatformEnvironment(
   );
 }
 
-export async function getServiceStatus(apiBase: string): Promise<ServiceStatusResponse> {
-  return fetchPlatformApi<ServiceStatusResponse>(
+export async function getServiceStatus(
+  apiBase: string,
+  accessToken?: string,
+): Promise<ServiceStatusResponse> {
+  return requestPlatformApi<ServiceStatusResponse>(
     apiBase,
     "/platform-api/v1/system/services",
+    { headers: authHeaders(accessToken) },
   );
 }
 

@@ -9,6 +9,7 @@ import { onMounted, ref } from "vue";
 import { getPlatformEnvironment, getServiceStatus } from "@barezen/api-client";
 import type { PlatformEnvironmentResponse, ServiceStatusResponse } from "@barezen/shared-types";
 import { StateBlock } from "@barezen/ui";
+import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const state = ref<"loading" | "ready" | "error">("loading");
@@ -20,7 +21,7 @@ async function load() {
   try {
     const [env, serviceStatus] = await Promise.all([
       getPlatformEnvironment(apiBase),
-      getServiceStatus(apiBase),
+      getServiceStatus(apiBase, readSession()?.accessToken),
     ]);
     environment.value = env;
     statuses.value = serviceStatus;

@@ -9,6 +9,7 @@ import { onMounted, ref } from "vue";
 import { getServiceStatus } from "@barezen/api-client";
 import type { ServiceStatusResponse } from "@barezen/shared-types";
 import { StateBlock, StatusBadge } from "@barezen/ui";
+import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const state = ref<"loading" | "ready" | "error">("loading");
@@ -17,7 +18,7 @@ const statuses = ref<ServiceStatusResponse | null>(null);
 async function load() {
   state.value = "loading";
   try {
-    statuses.value = await getServiceStatus(apiBase);
+    statuses.value = await getServiceStatus(apiBase, readSession()?.accessToken);
     state.value = "ready";
   } catch {
     state.value = "error";
