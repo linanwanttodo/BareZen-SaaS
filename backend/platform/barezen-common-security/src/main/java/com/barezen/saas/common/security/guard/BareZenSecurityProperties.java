@@ -14,7 +14,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class BareZenSecurityProperties {
 
     /**
-     * 是否启用认证。骨架阶段未实现 JWT 与 API Key 签发，false 仅允许出现在 dev。
+     * 是否启用认证。令牌校验在网关完成，false 仅允许出现在 dev。
      */
     private boolean authenticationEnabled = false;
 

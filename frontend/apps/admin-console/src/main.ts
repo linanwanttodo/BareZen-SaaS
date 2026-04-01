@@ -20,7 +20,7 @@ import "./styles/app.css";
  * 管理后台路由。
  *
  * 只包含真实页面：仪表盘、租户、系统服务状态与登录。
- * 不创建尚未实现的业务菜单。
+ * 导航只包含真实存在的页面。
  */
 const router = createRouter({
   history: createWebHistory(),

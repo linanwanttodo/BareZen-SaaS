@@ -9,7 +9,7 @@ import org.springframework.amqp.core.TopicExchange;
 /**
  * 一次性测试队列。
  *
- * <p>骨架阶段用一次性队列验证持久化、手动 ACK、DLX 路由和序列化。
+ * <p>测试用一次性队列验证持久化、手动 ACK、DLX 路由和序列化。
  * 该队列不是业务常驻队列，验证完成后必须删除，不允许长期保留。</p>
  */
 public final class EphemeralTopology {

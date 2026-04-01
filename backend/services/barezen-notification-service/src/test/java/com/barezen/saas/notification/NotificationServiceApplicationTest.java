@@ -14,7 +14,7 @@ import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
 /**
- * 服务骨架测试。
+ * 服务启动与信息接口测试。
  *
  * <p>使用内存数据库与关闭的 RabbitMQ 监听验证上下文、服务信息接口与 liveness。
  * 真实的 RabbitMQ 连接与拓扑验证在第 23 步全量集成时执行。</p>

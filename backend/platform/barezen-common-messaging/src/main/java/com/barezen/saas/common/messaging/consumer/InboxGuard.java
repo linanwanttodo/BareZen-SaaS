@@ -6,7 +6,7 @@ import com.barezen.saas.contracts.event.EventEnvelope;
  * 消费幂等预留接口。
  *
  * <p>业务阶段由各消费服务在自己的数据库实现：重复 event_id 直接放行并 ACK，
- * 不重复执行业务副作用。骨架阶段只有接口契约，不建 inbox_events 表。</p>
+ * 不重复执行业务副作用。当前未建 inbox_events 表，消费端以业务唯一键幂等。</p>
  */
 public interface InboxGuard {
 

@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * 事件类型常量。
  *
- * <p>取值与 RabbitMQ Routing Key 一致。骨架阶段只定义契约，不发布这些事件。</p>
+ * <p>取值与 RabbitMQ Routing Key 一致，消费端按类型路由。</p>
  */
 public final class EventTypes {
 
