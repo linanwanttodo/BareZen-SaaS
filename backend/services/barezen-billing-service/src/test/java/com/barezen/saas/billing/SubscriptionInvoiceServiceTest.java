@@ -1,6 +1,7 @@
 package com.barezen.saas.billing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -19,6 +20,7 @@ import com.barezen.saas.billing.service.SubscriptionInvoiceService;
 import com.barezen.saas.billing.web.AddInvoiceLineRequest;
 import com.barezen.saas.billing.web.CreateInvoiceRequest;
 import com.barezen.saas.billing.web.InvoiceView;
+import com.barezen.saas.common.core.error.BareZenException;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -97,14 +99,14 @@ class SubscriptionInvoiceServiceTest {
     }
 
     @Test
-    void skipsWhenCatalogUnavailable() {
+    void failsWhenCatalogUnavailable() {
         SubscriptionInvoiceCommand command = command();
         when(invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(any(), any()))
                 .thenReturn(Optional.empty());
         when(catalogClient.findCheckoutDetail(command.planId(), command.priceId()))
                 .thenReturn(Optional.empty());
 
-        assertTrue(service.createForSubscription(command).isEmpty());
+        assertThrows(BareZenException.class, () -> service.createForSubscription(command));
         verify(billingService, never()).createInvoice(any());
     }
 

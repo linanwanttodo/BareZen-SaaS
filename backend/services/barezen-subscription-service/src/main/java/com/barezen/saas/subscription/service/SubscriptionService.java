@@ -163,16 +163,33 @@ public class SubscriptionService {
     @Transactional
     public SubscriptionView completeCheckoutSession(UUID checkoutSessionId,
                                                     CompleteCheckoutSessionRequest request) {
+        return completeCheckoutSession(checkoutSessionId, request, false);
+    }
+
+    /**
+     * 支付已成功时完成结账，允许会话在支付过程中过期。
+     */
+    @Transactional
+    public SubscriptionView completePaidCheckoutSession(UUID checkoutSessionId,
+                                                        CompleteCheckoutSessionRequest request) {
+        return completeCheckoutSession(checkoutSessionId, request, true);
+    }
+
+    private SubscriptionView completeCheckoutSession(UUID checkoutSessionId,
+                                                     CompleteCheckoutSessionRequest request,
+                                                     boolean allowExpired) {
         CheckoutSessionEntity session = requireCheckoutSessionForUpdate(checkoutSessionId);
         if (session.getStatus() == CheckoutSessionStatus.COMPLETED) {
             return findSubscriptionOfCompletedSession(session.getId());
         }
         Instant now = Instant.now();
-        if (!SubscriptionRules.canComplete(session.getStatus(), session.getExpiresAt(), now)) {
-            if (session.getStatus() == CheckoutSessionStatus.OPEN) {
-                throw invalid("expiresAt", "结账会话已过期");
-            }
+        if (session.getStatus() != CheckoutSessionStatus.OPEN) {
             throw invalid("status", "只有 OPEN 状态的结账会话可以完成");
+        }
+        if (!allowExpired
+                && !SubscriptionRules.canComplete(session.getStatus(), session.getExpiresAt(),
+                        now)) {
+            throw invalid("expiresAt", "结账会话已过期");
         }
 
         String paymentReference = SubscriptionRules.requirePaymentReference(

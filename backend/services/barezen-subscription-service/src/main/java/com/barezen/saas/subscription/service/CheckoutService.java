@@ -16,6 +16,7 @@ import com.barezen.saas.subscription.web.PayCheckoutResponse;
 import com.barezen.saas.subscription.web.SubscriptionView;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -51,19 +52,34 @@ public class CheckoutService {
     public CheckoutSessionPublicView findSession(UUID sessionId) {
         CheckoutSessionView session = subscriptionService.findCheckoutSessionById(sessionId);
         ensureDisplayable(session);
-        CatalogCheckoutDetail detail = catalogClient.findCheckoutDetail(
-                session.planId(), session.priceId());
+        boolean completed = CheckoutSessionStatus.COMPLETED.name().equals(session.status());
+        CatalogCheckoutDetail detail = null;
+        if (completed) {
+            // 已完成会话只需要展示完成状态，目录不可用时降级为最小视图
+            try {
+                detail = catalogClient.findCheckoutDetail(session.planId(), session.priceId());
+            } catch (BareZenException exception) {
+                detail = null;
+            }
+        } else {
+            detail = catalogClient.findCheckoutDetail(session.planId(), session.priceId());
+        }
         String customerEmail = subscriptionService.findCustomerById(session.customerId()).email();
         String subscriptionId = null;
-        if (CheckoutSessionStatus.COMPLETED.name().equals(session.status())) {
+        if (completed) {
             subscriptionId = subscriptionService.findSubscriptionByCheckoutSessionId(session.id())
                     .map(SubscriptionView::id)
                     .map(UUID::toString)
                     .orElse(null);
         }
         return new CheckoutSessionPublicView(session.id(), session.status(), session.expiresAt(),
-                customerEmail, detail.productName(), detail.planName(), detail.unitAmount(),
-                detail.currency(), detail.billingInterval(), detail.intervalCount(),
+                customerEmail,
+                detail == null ? "" : detail.productName(),
+                detail == null ? "" : detail.planName(),
+                detail == null ? 0L : detail.unitAmount(),
+                detail == null ? "" : detail.currency(),
+                detail == null ? "" : detail.billingInterval(),
+                detail == null ? 0 : detail.intervalCount(),
                 session.successUrl(), session.cancelUrl(), subscriptionId, session.completedAt());
     }
 
@@ -83,27 +99,41 @@ public class CheckoutService {
         if (status != CheckoutSessionStatus.OPEN) {
             throw sessionConflict("结账会话已失效");
         }
-        if (session.expiresAt() == null || !session.expiresAt().isAfter(Instant.now())) {
+
+        String idempotencyKey = PAYMENT_IDEMPOTENCY_PREFIX + sessionId;
+        Optional<PaymentIntent> existing = paymentClient.findByIdempotencyKey(idempotencyKey);
+        boolean alreadySucceeded = existing
+                .map(intent -> PAYMENT_SUCCEEDED.equals(intent.status()))
+                .orElse(false);
+        boolean expired = session.expiresAt() == null
+                || !session.expiresAt().isAfter(Instant.now());
+        if (expired && !alreadySucceeded) {
             throw sessionConflict("结账会话已过期");
         }
 
         CatalogCheckoutDetail detail = catalogClient.findCheckoutDetail(
                 session.planId(), session.priceId());
-        if (!detail.active()) {
+        if (!detail.active() && !alreadySucceeded) {
             throw new BareZenException(CommonErrorCode.CONFLICT,
                     "商品当前不可购买", Map.of("active", "产品或套餐或价格非 ACTIVE"));
         }
 
-        String idempotencyKey = PAYMENT_IDEMPOTENCY_PREFIX + sessionId;
-        PaymentIntent intent = paymentClient.findByIdempotencyKey(idempotencyKey)
-                .orElseGet(() -> paymentClient.createIntent(new CreatePaymentIntentCommand(
-                        session.tenantId(), session.customerId(), null, detail.unitAmount(),
-                        detail.currency(), DEFAULT_PAYMENT_DESCRIPTION, idempotencyKey)));
-        requireCompatible(intent, detail);
-
+        PaymentIntent intent = existing.orElseGet(() -> paymentClient.createIntent(
+                new CreatePaymentIntentCommand(session.tenantId(), session.customerId(), null,
+                        detail.unitAmount(), detail.currency(), DEFAULT_PAYMENT_DESCRIPTION,
+                        idempotencyKey)));
         if (PAYMENT_REQUIRES_CONFIRMATION.equals(intent.status())) {
-            intent = paymentClient.confirmIntent(intent.id(),
-                    request == null ? null : request.providerReference());
+            try {
+                intent = paymentClient.confirmIntent(intent.id(),
+                        request == null ? null : request.providerReference());
+            } catch (BareZenException exception) {
+                // 并发确认可能已成功，重新读取后按最终状态继续
+                if (exception.errorCode() != CommonErrorCode.INVALID_ARGUMENT) {
+                    throw exception;
+                }
+                intent = paymentClient.findByIdempotencyKey(idempotencyKey)
+                        .orElseThrow(() -> exception);
+            }
         } else if (!PAYMENT_SUCCEEDED.equals(intent.status())) {
             throw new BareZenException(CommonErrorCode.CONFLICT,
                     "支付意图当前状态不可支付",
@@ -114,9 +144,12 @@ public class CheckoutService {
                     "支付服务未返回成功状态", Map.of("service", "支付服务"));
         }
 
-        SubscriptionView subscription = subscriptionService.completeCheckoutSession(sessionId,
-                new CompleteCheckoutSessionRequest(paymentReferenceOf(request, intent),
-                        detail.billingInterval(), detail.intervalCount()));
+        CompleteCheckoutSessionRequest completeRequest = new CompleteCheckoutSessionRequest(
+                paymentReferenceOf(request, intent), detail.billingInterval(),
+                detail.intervalCount());
+        SubscriptionView subscription = expired
+                ? subscriptionService.completePaidCheckoutSession(sessionId, completeRequest)
+                : subscriptionService.completeCheckoutSession(sessionId, completeRequest);
         return new PayCheckoutResponse(subscription.id().toString(), subscription.status(),
                 session.successUrl());
     }
@@ -134,16 +167,6 @@ public class CheckoutService {
             throw sessionConflict("结账会话已过期");
         }
         throw sessionConflict("结账会话已失效");
-    }
-
-    private static void requireCompatible(PaymentIntent intent, CatalogCheckoutDetail detail) {
-        if (intent.amount() != detail.unitAmount()
-                || intent.currency() == null
-                || !intent.currency().equals(detail.currency())) {
-            throw new BareZenException(CommonErrorCode.CONFLICT,
-                    "支付意图与当前价格不一致",
-                    Map.of("amount", "支付意图金额或币种与目录价格不一致"));
-        }
     }
 
     private static String paymentReferenceOf(PayCheckoutRequest request, PaymentIntent intent) {

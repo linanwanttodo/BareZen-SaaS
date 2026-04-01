@@ -45,7 +45,8 @@ public class RestPaymentClient implements PaymentClient {
             if (exception.getStatusCode().value() == 404) {
                 return Optional.empty();
             }
-            throw unavailable(exception);
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "支付请求不合法", Map.of("request", "支付服务拒绝了请求"));
         } catch (RestClientException exception) {
             throw unavailable(exception);
         }
@@ -63,6 +64,12 @@ public class RestPaymentClient implements PaymentClient {
                 throw unavailable(null);
             }
             return envelope.data();
+        } catch (HttpClientErrorException.NotFound exception) {
+            throw new BareZenException(CommonErrorCode.NOT_FOUND,
+                    "支付意图不存在", Map.of("paymentIntentId", "支付意图不存在"));
+        } catch (HttpClientErrorException exception) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "支付请求不合法", Map.of("request", "支付服务拒绝了请求"));
         } catch (RestClientException exception) {
             throw unavailable(exception);
         }
@@ -80,6 +87,12 @@ public class RestPaymentClient implements PaymentClient {
                 throw unavailable(null);
             }
             return envelope.data();
+        } catch (HttpClientErrorException.NotFound exception) {
+            throw new BareZenException(CommonErrorCode.NOT_FOUND,
+                    "支付意图不存在", Map.of("paymentIntentId", "支付意图不存在"));
+        } catch (HttpClientErrorException exception) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "支付请求不合法", Map.of("request", "支付服务拒绝了请求"));
         } catch (RestClientException exception) {
             throw unavailable(exception);
         }

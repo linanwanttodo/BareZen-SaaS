@@ -66,8 +66,13 @@ public class SubscriptionInvoiceService {
         }
 
         Optional<CatalogCheckoutDetail> detail = catalogClient.findCheckoutDetail(planId, priceId);
-        if (detail.isEmpty() || !detail.get().active()) {
-            log.warn("目录数据不可用或商品停用，跳过账单生成: subscriptionId={}", subscriptionId);
+        if (detail.isEmpty()) {
+            // 目录不可用属于可恢复失败，交给消息重试或死信队列保留现场
+            throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
+                    "目录服务暂时不可用", Map.of("service", "目录服务"));
+        }
+        if (!detail.get().active()) {
+            log.warn("商品停用，跳过账单生成: subscriptionId={}", subscriptionId);
             return Optional.empty();
         }
 

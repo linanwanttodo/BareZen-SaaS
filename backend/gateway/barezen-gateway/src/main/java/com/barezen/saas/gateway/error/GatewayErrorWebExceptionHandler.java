@@ -49,7 +49,29 @@ public class GatewayErrorWebExceptionHandler implements ErrorWebExceptionHandler
                 return resolved;
             }
         }
+        if (isConnectivityFailure(throwable)) {
+            return HttpStatus.SERVICE_UNAVAILABLE;
+        }
         return HttpStatus.INTERNAL_SERVER_ERROR;
+    }
+
+    /**
+     * 连接被拒、连接超时与读写超时都表示下游不可用，而不是服务器内部错误。
+     */
+    private static boolean isConnectivityFailure(Throwable throwable) {
+        Throwable current = throwable;
+        for (int depth = 0; current != null && depth < 8; depth++) {
+            if (current instanceof java.net.ConnectException
+                    || current instanceof java.net.SocketTimeoutException
+                    || current instanceof java.util.concurrent.TimeoutException
+                    || current instanceof java.nio.channels.ClosedChannelException
+                    || current.getClass().getName().contains("ConnectTimeoutException")
+                    || current.getClass().getName().contains("PrematureCloseException")) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     private static String codeOf(HttpStatus status) {

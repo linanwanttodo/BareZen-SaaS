@@ -13,6 +13,7 @@ import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -58,6 +59,9 @@ public class SubscriptionCreatedListener {
             subscriptionInvoiceService.createForSubscription(command)
                     .ifPresent(invoice -> log.info("已生成订阅账单: subscriptionId={}, number={}",
                             command.subscriptionId(), invoice.number()));
+        } catch (DataIntegrityViolationException exception) {
+            // 并发重复事件由唯一索引兜底，说明账单已由另一条消息生成
+            log.info("订阅账单已存在，按幂等成功处理: eventId={}", envelope.eventId());
         } catch (RuntimeException exception) {
             log.error("订阅账单生成失败: eventId={}", envelope.eventId(), exception);
             throw exception;

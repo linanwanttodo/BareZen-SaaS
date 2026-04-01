@@ -40,6 +40,18 @@ class GatewayErrorWebExceptionHandlerTest {
     }
 
     @Test
+    void connectionFailureMapsToServiceUnavailable() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/admin-api/v1/tenants").build());
+
+        handler.handle(exchange, new java.net.ConnectException("connection refused")).block();
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
+        String body = exchange.getResponse().getBodyAsString().block();
+        assertTrue(body != null && body.contains("COMMON_SERVICE_UNAVAILABLE"));
+    }
+
+    @Test
     void unknownErrorDoesNotLeakDetails() {
         MockServerWebExchange exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.get("/admin-api/v1/tenants").build());

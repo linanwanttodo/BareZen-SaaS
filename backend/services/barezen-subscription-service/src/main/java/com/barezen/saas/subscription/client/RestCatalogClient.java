@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -40,6 +41,12 @@ public class RestCatalogClient implements CatalogClient {
                 throw unavailable(null);
             }
             return envelope.data();
+        } catch (HttpClientErrorException.NotFound exception) {
+            throw new BareZenException(CommonErrorCode.NOT_FOUND,
+                    "套餐或价格不存在", Map.of("planId", "套餐或价格不存在"));
+        } catch (HttpClientErrorException exception) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "目录请求不合法", Map.of("request", "目录服务拒绝了请求"));
         } catch (RestClientException exception) {
             throw unavailable(exception);
         }
