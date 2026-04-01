@@ -69,7 +69,7 @@
 | `BAREZEN_GATEWAY_JWT_SECRET` | 网关验签密钥，与身份服务一致 |
 | `BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS` | 允许的浏览器来源，逗号分隔 |
 | `BAREZEN_PLATFORM_API_BASE` / `BAREZEN_PLATFORM_DOCS_URL` | 对外地址 |
-| `BAREZEN_NOTIFICATION_PROVIDER` | `logging` 或 `smtp` |
+| `BAREZEN_NOTIFICATION_PROVIDER` | `logging`（仅 dev）或 `smtp`（生产必须） |
 | `BAREZEN_SMTP_*` | 邮件服务器配置 |
 | `BAREZEN_WEBHOOK_ALLOW_PRIVATE_TARGETS` | 是否允许投递到私网，默认 false |
 
