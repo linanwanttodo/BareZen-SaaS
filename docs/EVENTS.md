@@ -11,7 +11,8 @@
       │     └── barezen.notification-service.payment-succeeded
       └── subscription.subscription.*
             ├── barezen.webhook-service.subscription-events
-            └── barezen.billing-service.subscription-created
+            ├── barezen.billing-service.subscription-created
+            └── barezen.notification-service.subscription-created
 
     barezen.events.dlx (topic, durable)
       └── <consumer>.dlq
@@ -87,6 +88,7 @@
 
 1. Webhook 服务按端点订阅过滤后投递。
 2. 账单服务按目录价格生成首期账单并定稿。
+3. 通知服务按客户邮箱发送欢迎邮件。
 
 ## 5. 消费约定
 

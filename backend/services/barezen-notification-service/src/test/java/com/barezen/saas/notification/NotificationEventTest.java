@@ -13,6 +13,7 @@ import com.barezen.saas.notification.client.CustomerClient;
 import com.barezen.saas.notification.client.CustomerContact;
 import com.barezen.saas.notification.service.NotificationService;
 import com.barezen.saas.notification.service.PaymentReceiptService;
+import com.barezen.saas.notification.service.SubscriptionWelcomeService;
 import com.barezen.saas.notification.web.CreateMessageRequest;
 import com.barezen.saas.notification.web.MessageView;
 import java.time.Instant;
@@ -30,12 +31,14 @@ class NotificationEventTest {
     private NotificationService notificationService;
     private CustomerClient customerClient;
     private PaymentReceiptService paymentReceiptService;
+    private SubscriptionWelcomeService welcomeService;
 
     @BeforeEach
     void setUp() {
         notificationService = mock(NotificationService.class);
         customerClient = mock(CustomerClient.class);
         paymentReceiptService = new PaymentReceiptService(notificationService, customerClient);
+        welcomeService = new SubscriptionWelcomeService(notificationService, customerClient);
     }
 
     @Test
@@ -84,6 +87,49 @@ class NotificationEventTest {
         assertFalse(handled);
         verify(notificationService, org.mockito.Mockito.never())
                 .createMessage(any(CreateMessageRequest.class));
+    }
+
+    @Test
+    void sendsWelcomeMessageForSubscriptionCreated() {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        UUID messageId = UUID.randomUUID();
+        when(notificationService.hasTemplate(SubscriptionWelcomeService.TEMPLATE_CODE))
+                .thenReturn(true);
+        when(customerClient.findCustomer(customerId)).thenReturn(Optional.of(
+                new CustomerContact(customerId, tenantId, "buyer@example.com", "买家", "ACTIVE")));
+        when(notificationService.createMessage(any(CreateMessageRequest.class)))
+                .thenReturn(new MessageView(messageId, tenantId, "buyer@example.com",
+                        SubscriptionWelcomeService.TEMPLATE_CODE, "{}", "PENDING", null,
+                        Instant.now(), null));
+
+        boolean handled = welcomeService.handle(subscriptionEnvelope(tenantId, customerId));
+
+        assertTrue(handled);
+        verify(notificationService).sendMessage(messageId);
+    }
+
+    @Test
+    void skipsWelcomeWhenCustomerMissing() {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        when(notificationService.hasTemplate(SubscriptionWelcomeService.TEMPLATE_CODE))
+                .thenReturn(true);
+        when(customerClient.findCustomer(customerId)).thenReturn(Optional.empty());
+
+        assertFalse(welcomeService.handle(subscriptionEnvelope(tenantId, customerId)));
+        verify(notificationService, org.mockito.Mockito.never())
+                .createMessage(any(CreateMessageRequest.class));
+    }
+
+    private static EventEnvelope subscriptionEnvelope(UUID tenantId, UUID customerId) {
+        return new EventEnvelope(UUID.randomUUID(), SubscriptionWelcomeService.EVENT_TYPE, 1,
+                Instant.now(), "test-service", tenantId.toString(), "subscription",
+                UUID.randomUUID().toString(), null, null,
+                Map.<String, Object>of("customerId", customerId.toString(),
+                        "subscriptionId", UUID.randomUUID().toString(),
+                        "planId", UUID.randomUUID().toString(),
+                        "status", "ACTIVE"));
     }
 
     private static EventEnvelope envelope(UUID tenantId, UUID customerId) {
