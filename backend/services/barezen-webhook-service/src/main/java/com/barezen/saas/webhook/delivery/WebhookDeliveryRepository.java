@@ -54,4 +54,20 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
             """)
     int recoverStaleSending(@Param("now") Instant now,
                             @Param("threshold") Instant threshold);
+
+    /**
+     * 将长时间未投递的 PENDING 记录提升为待重试，避免创建后崩溃造成孤儿记录。
+     */
+    @Modifying
+    @Transactional
+    @Query("""
+            update WebhookDeliveryEntity d
+            set d.status = 'RETRYING',
+                d.nextAttemptAt = :now,
+                d.updatedAt = :now
+            where d.status = 'PENDING'
+              and d.createdAt < :threshold
+            """)
+    int recoverStalePending(@Param("now") Instant now,
+                            @Param("threshold") Instant threshold);
 }

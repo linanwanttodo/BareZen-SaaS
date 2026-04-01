@@ -187,9 +187,14 @@ public class WebhookService {
                 }
             } catch (BareZenException exception) {
                 if (exception.errorCode() == CommonErrorCode.CONFLICT) {
-                    // 端点停用或状态冲突属于确定性跳过
-                    log.warn("事件投递跳过: eventId={}, endpointId={}", envelope.eventId(),
-                            endpoint.getId());
+                    // 并发消费可能已登记记录，补投未完成的记录
+                    deliveryRepository.findByEndpointIdAndEventId(endpoint.getId(),
+                                    envelope.eventId().toString())
+                            .filter(existing -> WebhookRules.DELIVERY_PENDING.equals(
+                                            existing.getStatus())
+                                    || WebhookRules.DELIVERY_RETRYING.equals(
+                                            existing.getStatus()))
+                            .ifPresent(existing -> attemptDelivery(existing.getId()));
                     continue;
                 }
                 throw exception;
@@ -264,7 +269,9 @@ public class WebhookService {
      */
     public int recoverStaleDeliveries() {
         Instant now = Instant.now();
-        return deliveryRepository.recoverStaleSending(now, now.minusSeconds(300));
+        Instant threshold = now.minusSeconds(300);
+        return deliveryRepository.recoverStaleSending(now, threshold)
+                + deliveryRepository.recoverStalePending(now, threshold);
     }
 
     public int retryDueDeliveries() {
