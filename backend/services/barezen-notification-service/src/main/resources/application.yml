@@ -35,6 +35,9 @@ spring:
     properties:
       mail.smtp.auth: ${BAREZEN_SMTP_AUTH:false}
       mail.smtp.starttls.enable: ${BAREZEN_SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: ${BAREZEN_SMTP_CONNECT_TIMEOUT_MS:5000}
+      mail.smtp.timeout: ${BAREZEN_SMTP_READ_TIMEOUT_MS:10000}
+      mail.smtp.writetimeout: ${BAREZEN_SMTP_WRITE_TIMEOUT_MS:10000}
   rabbitmq:
     host: ${BAREZEN_RABBITMQ_HOST:127.0.0.1}
     port: ${BAREZEN_RABBITMQ_PORT:5672}

@@ -57,18 +57,32 @@ public class SubscriptionWelcomeService {
             return false;
         }
 
+        if (notificationService.findMessageByEvent(tenantId, envelope.eventId().toString())
+                .isPresent()) {
+            log.info("事件已处理，跳过去重通知: eventId={}", envelope.eventId());
+            return false;
+        }
+
         Optional<CustomerContact> contact = customerClient.findCustomer(customerId)
-                .filter(candidate -> tenantId.equals(candidate.tenantId()));
+                .filter(candidate -> tenantId.equals(candidate.tenantId()))
+                .filter(candidate -> "ACTIVE".equals(candidate.status()));
         if (contact.isEmpty()) {
             log.warn("客户不存在或不属于该租户，跳过欢迎通知: customerId={}", customerId);
             return false;
         }
 
         String payload = buildPayload(envelope);
-        MessageView message = notificationService.createMessage(new CreateMessageRequest(
-                tenantId, contact.get().email(), TEMPLATE_CODE, payload));
-        notificationService.sendMessage(message.id());
-        return true;
+        try {
+            MessageView message = notificationService.createMessage(new CreateMessageRequest(
+                    tenantId, contact.get().email(), TEMPLATE_CODE, payload,
+                    envelope.eventId().toString()));
+            notificationService.sendMessage(message.id());
+            return true;
+        } catch (org.springframework.dao.DataIntegrityViolationException exception) {
+            // 并发重复事件由唯一索引兜底，按已处理返回
+            log.info("事件消息已由其他消费者创建: eventId={}", envelope.eventId());
+            return false;
+        }
     }
 
     private static String buildPayload(EventEnvelope envelope) {

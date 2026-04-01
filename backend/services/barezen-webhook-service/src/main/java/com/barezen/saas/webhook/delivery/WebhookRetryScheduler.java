@@ -27,6 +27,10 @@ public class WebhookRetryScheduler {
             initialDelayString = "${barezen.webhook.retry-initial-delay-ms:10000}")
     public void retryDueDeliveries() {
         try {
+            int recovered = webhookService.recoverStaleDeliveries();
+            if (recovered > 0) {
+                log.warn("回收超时的发送中投递 {} 条", recovered);
+            }
             int attempted = webhookService.retryDueDeliveries();
             if (attempted > 0) {
                 log.info("本轮重试投递 {} 条", attempted);

@@ -178,14 +178,21 @@ public class WebhookService {
                 DeliveryRegistration registration = registerDelivery(new CreateDeliveryRequest(
                         endpoint.getId(), envelope.eventId().toString(), envelope.eventType(),
                         payload));
-                if (registration.created()) {
+                String status = registration.delivery().status();
+                boolean retryable = WebhookRules.DELIVERY_PENDING.equals(status)
+                        || WebhookRules.DELIVERY_RETRYING.equals(status);
+                if (registration.created() || retryable) {
                     attemptDelivery(registration.delivery().id());
                     delivered++;
                 }
-            } catch (RuntimeException exception) {
-                // 单个端点失败不影响其他端点，失败记录可由重试或人工处理
-                log.error("事件投递失败: eventId={}, endpointId={}", envelope.eventId(),
-                        endpoint.getId(), exception);
+            } catch (BareZenException exception) {
+                if (exception.errorCode() == CommonErrorCode.CONFLICT) {
+                    // 端点停用或状态冲突属于确定性跳过
+                    log.warn("事件投递跳过: eventId={}, endpointId={}", envelope.eventId(),
+                            endpoint.getId());
+                    continue;
+                }
+                throw exception;
             }
         }
         return delivered;
@@ -252,6 +259,14 @@ public class WebhookService {
     /**
      * 扫描到达重试时间的投递并逐条尝试，供定时任务调用。
      */
+    /**
+     * 回收超时的发送中记录，防止进程崩溃后永久卡住。
+     */
+    public int recoverStaleDeliveries() {
+        Instant now = Instant.now();
+        return deliveryRepository.recoverStaleSending(now, now.minusSeconds(300));
+    }
+
     public int retryDueDeliveries() {
         List<WebhookDeliveryEntity> due = deliveryRepository
                 .findTop20ByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(

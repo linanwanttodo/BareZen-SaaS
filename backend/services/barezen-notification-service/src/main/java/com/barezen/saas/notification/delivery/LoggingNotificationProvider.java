@@ -4,6 +4,7 @@ import com.barezen.saas.notification.service.NotificationRules;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Component;
  * 生产环境必须替换为真实的邮件或短信实现，不能使用本实现作为实际发送通道。</p>
  */
 @Component("logging")
+@Profile("!prod")
 @ConditionalOnProperty(prefix = "barezen.notification", name = "provider",
         havingValue = "logging", matchIfMissing = true)
 public class LoggingNotificationProvider implements NotificationProvider {

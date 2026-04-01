@@ -9,5 +9,14 @@ public record CreateMessageRequest(
         UUID tenantId,
         String recipient,
         String templateCode,
-        String payload) {
+        String payload,
+        String eventId) {
+
+    /**
+     * 管理端手动创建消息时没有事件来源。
+     */
+    public CreateMessageRequest(UUID tenantId, String recipient, String templateCode,
+                                String payload) {
+        this(tenantId, recipient, templateCode, payload, null);
+    }
 }

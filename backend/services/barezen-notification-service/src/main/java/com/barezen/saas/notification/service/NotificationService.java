@@ -16,6 +16,7 @@ import com.barezen.saas.notification.web.TemplateView;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -76,6 +77,28 @@ public class NotificationService {
     }
 
     /**
+     * 回收长时间停留在 SENDING 的消息，交给人工或后续重试。
+     */
+    @Transactional
+    public int recoverStaleSending() {
+        return messageRepository.recoverStaleSending(Instant.now().minusSeconds(600));
+    }
+
+    /**
+     * 按租户与事件 ID 查询消息，供事件消费幂等判断。
+     */
+    @Transactional(readOnly = true)
+    public Optional<MessageView> findMessageByEvent(UUID tenantId, String eventId) {
+        if (eventId == null || eventId.isBlank()) {
+            return Optional.empty();
+        }
+        return messageRepository.findByTenantIdAndEventId(
+                        NotificationRules.requireId(tenantId, "tenantId", "租户 ID"),
+                        eventId.trim())
+                .map(NotificationService::toView);
+    }
+
+    /**
      * 按编码升序列出模板。
      */
     @Transactional(readOnly = true)
@@ -116,9 +139,21 @@ public class NotificationService {
         String payload = NotificationRules.optionalPayload(request.payload());
         requireTemplate(templateCode);
 
+        String eventId = request.eventId() == null || request.eventId().isBlank()
+                ? null : request.eventId().trim();
+        if (eventId != null && eventId.length() > 100) {
+            throw invalid("eventId", "事件 ID 长度不能超过100");
+        }
+        if (eventId != null
+                && messageRepository.findByTenantIdAndEventId(tenantId, eventId).isPresent()) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "事件已处理", Map.of("eventId", "该事件已生成消息"));
+        }
+
         NotificationMessageEntity message = new NotificationMessageEntity();
         message.setId(UUID.randomUUID());
         message.setTenantId(tenantId);
+        message.setEventId(eventId);
         message.setRecipient(recipient);
         message.setTemplateCode(templateCode);
         message.setPayload(payload);

@@ -38,4 +38,20 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
             """)
     int claimForAttempt(@Param("id") UUID id, @Param("now") Instant now,
                         @Param("maxAttempts") int maxAttempts);
+
+    /**
+     * 回收超时的 SENDING 记录，避免进程崩溃后投递永久卡住。
+     */
+    @Modifying
+    @Transactional
+    @Query("""
+            update WebhookDeliveryEntity d
+            set d.status = 'RETRYING',
+                d.nextAttemptAt = :now,
+                d.updatedAt = :now
+            where d.status = 'SENDING'
+              and d.updatedAt < :threshold
+            """)
+    int recoverStaleSending(@Param("now") Instant now,
+                            @Param("threshold") Instant threshold);
 }

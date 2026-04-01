@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -13,6 +14,9 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "notification_messages",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_notification_messages_tenant_event",
+                columnNames = {"tenant_id", "event_id"}),
         indexes = {
                 @Index(name = "idx_notification_messages_tenant_created",
                         columnList = "tenant_id, created_at"),
@@ -33,6 +37,9 @@ public class NotificationMessageEntity {
 
     @Column(name = "template_code", nullable = false, length = 50)
     private String templateCode;
+
+    @Column(name = "event_id", length = 100)
+    private String eventId;
 
     @Column(name = "payload", length = 2000)
     private String payload;
@@ -63,6 +70,14 @@ public class NotificationMessageEntity {
 
     public void setTenantId(UUID tenantId) {
         this.tenantId = tenantId;
+    }
+
+    public String getEventId() {
+        return eventId;
+    }
+
+    public void setEventId(String eventId) {
+        this.eventId = eventId;
     }
 
     public String getRecipient() {

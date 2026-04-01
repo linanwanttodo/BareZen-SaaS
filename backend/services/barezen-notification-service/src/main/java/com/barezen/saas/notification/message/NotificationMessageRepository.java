@@ -2,6 +2,7 @@ package com.barezen.saas.notification.message;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -16,6 +17,26 @@ public interface NotificationMessageRepository
         extends JpaRepository<NotificationMessageEntity, UUID> {
 
     List<NotificationMessageEntity> findTop200ByTenantIdOrderByCreatedAtDesc(UUID tenantId);
+
+    /**
+     * 按租户与事件 ID 查询消息，用于事件消费幂等。
+     */
+    Optional<NotificationMessageEntity> findByTenantIdAndEventId(
+            UUID tenantId, String eventId);
+
+    /**
+     * 回收长时间停留在 SENDING 的消息，避免进程崩溃后永久卡住。
+     */
+    @Modifying
+    @Transactional
+    @Query("""
+            update NotificationMessageEntity m
+            set m.status = 'FAILED',
+                m.lastError = '发送超时'
+            where m.status = 'SENDING'
+              and m.createdAt < :threshold
+            """)
+    int recoverStaleSending(@Param("threshold") Instant threshold);
 
     /**
      * 原子抢占发送权：只有 PENDING 或 FAILED 的消息能改为 SENDING。
