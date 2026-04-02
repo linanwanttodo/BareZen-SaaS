@@ -22,6 +22,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ServiceStatusApiResponse"
+        "401":
+          description: 缺少或无效的访问令牌
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: 缺少管理员角色
           content:
@@ -124,8 +130,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CheckoutSessionApiResponse"
+        "400":
+          description: 会话 ID 格式不正确
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: 会话不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: 目录服务暂时不可用
           content:
             application/json:
               schema:
