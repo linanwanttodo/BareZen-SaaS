@@ -37,6 +37,7 @@ export async function requestPlatformApi<T>(
   baseURL: string,
   path: string,
   init: RequestInit = {},
+  options: { allowNullData?: boolean } = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
@@ -65,6 +66,9 @@ export async function requestPlatformApi<T>(
     throw new Error(`请求失败: HTTP ${response.status}`);
   }
   if (payload === null || payload.data === null) {
+    if (options.allowNullData) {
+      return null as T;
+    }
     throw new Error("响应缺少数据");
   }
   return payload.data;

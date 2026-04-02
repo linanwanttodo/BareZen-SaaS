@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getPlatformEnvironment, login } from "../src/index";
+import { getPlatformEnvironment, login, logoutSession } from "../src/index";
 
 /**
  * 验证统一响应解包与错误处理：端点失败必须抛出错误，而不是返回假数据。
@@ -130,5 +130,28 @@ describe("login", () => {
         password: "Passw0rd!wrong",
       }),
     ).rejects.toMatchObject({ code: "COMMON_UNAUTHORIZED" });
+  });
+});
+
+describe("logoutSession", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("accepts a null data body", async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: null, error: null }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      logoutSession("http://127.0.0.1:8080", "refresh-token"),
+    ).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:8080/platform-api/v1/auth/logout",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 });

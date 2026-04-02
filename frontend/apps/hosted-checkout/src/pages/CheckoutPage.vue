@@ -111,6 +111,11 @@ async function pay() {
     completion.value = result;
     pageState.value = "completed";
   } catch (error) {
+    if (error instanceof PlatformApiError && error.code === "COMMON_CONFLICT") {
+      loadError.value = error.message;
+      pageState.value = "expired";
+      return;
+    }
     payError.value = payErrorMessage(error);
   } finally {
     paying.value = false;
@@ -127,11 +132,25 @@ function payErrorMessage(error: unknown): string {
   return "支付未完成，请重试。";
 }
 
+const ZERO_DECIMAL_CURRENCIES = new Set(["JPY", "KRW", "VND", "CLP", "ISK"]);
+const THREE_DECIMAL_CURRENCIES = new Set(["BHD", "KWD", "JOD", "TND"]);
+
+function minorUnitDivisor(currency: string): number {
+  if (ZERO_DECIMAL_CURRENCIES.has(currency)) {
+    return 1;
+  }
+  if (THREE_DECIMAL_CURRENCIES.has(currency)) {
+    return 1000;
+  }
+  return 100;
+}
+
 function formatAmount(amount: number, currency: string): string {
+  const value = amount / minorUnitDivisor(currency);
   try {
-    return new Intl.NumberFormat("zh-CN", { style: "currency", currency }).format(amount / 100);
+    return new Intl.NumberFormat("zh-CN", { style: "currency", currency }).format(value);
   } catch {
-    return `${(amount / 100).toFixed(2)} ${currency}`;
+    return `${value.toFixed(ZERO_DECIMAL_CURRENCIES.has(currency) ? 0 : 2)} ${currency}`;
   }
 }
 

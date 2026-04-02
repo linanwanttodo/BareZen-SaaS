@@ -2,7 +2,7 @@
 /**
  * 应用外壳：侧边栏、顶栏与内容区。
  *
- * 导航只包含真实存在的两个页面；dev 环境显示认证关闭的明确提示。
+ * 导航包含 11 个真实页面；dev 环境显示认证关闭的明确提示。
  */
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
@@ -50,6 +50,7 @@ async function refreshIfNeeded(): Promise<void> {
   if (current.refreshExpiresAt <= Date.now()) {
     clearSession();
     session.value = null;
+    void router.replace("/login");
     return;
   }
   refreshing = true;
@@ -59,6 +60,7 @@ async function refreshIfNeeded(): Promise<void> {
   } catch {
     clearSession();
     session.value = null;
+    void router.replace("/login");
   } finally {
     refreshing = false;
   }

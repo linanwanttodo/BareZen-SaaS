@@ -121,7 +121,7 @@ export async function logoutSession(
   await requestPlatformApi<null>(apiBase, "/platform-api/v1/auth/logout", {
     method: "POST",
     body: JSON.stringify(body),
-  });
+  }, { allowNullData: true });
 }
 
 export async function getTenantApplications(

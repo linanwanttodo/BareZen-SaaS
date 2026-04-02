@@ -2,7 +2,7 @@
 /**
  * 通知模板与消息。
  *
- * 发送使用 logging 渠道，生产必须替换为真实邮件实现。
+ * 默认使用 logging 渠道；配置 barezen.notification.provider=smtp 后使用 SMTP。
  */
 import { ref } from "vue";
 import {

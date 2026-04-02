@@ -23,7 +23,7 @@ test("不存在的合法格式 Session 显示无效状态", async ({ page }) => 
   await page.goto("/checkout/00000000-0000-4000-8000-000000000000");
   // 网关未启动时显示环境错误状态；网关可用时按 404 显示 Session 无效
   await expect(
-    page.getByText("Session 无效或已过期").or(page.getByText("结账环境加载失败")),
+    page.getByText("Session 无效或已过期").or(page.getByText("结账会话加载失败")),
   ).toBeVisible();
   await expect(page.locator("input[type=tel], input[autocomplete=cc-number]")).toHaveCount(0);
   await expect(page.getByText(/价格|金额|¥|\$/)).toHaveCount(0);

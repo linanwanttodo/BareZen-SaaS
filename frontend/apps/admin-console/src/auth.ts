@@ -35,7 +35,9 @@ export function readSession(): AdminSession | null {
   }
   try {
     const session = JSON.parse(raw) as AdminSession;
-    if (!session.accessToken || session.expiresAt <= Date.now()) {
+    // 刷新令牌仍有效时保留会话，由外壳在访问令牌过期后自动续期
+    if (!session.accessToken || !session.refreshToken
+        || session.refreshExpiresAt <= Date.now()) {
       sessionStorage.removeItem(STORAGE_KEY);
       return null;
     }
