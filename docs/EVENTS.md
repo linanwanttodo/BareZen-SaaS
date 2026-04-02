@@ -97,7 +97,8 @@
 3. 依赖服务不可用时按可恢复失败处理，由死信队列保留现场。
 4. 消费端必须按 `event_id` 去重；通知消息以 `(tenant_id, event_id)` 唯一，
    Webhook 以 `(endpoint_id, event_id)` 唯一。
-5. 发布端不保证 exactly-once，当前没有 Outbox，进程崩溃可能丢失提交后未发送的事件。
+5. 支付与订阅事件先写 Outbox 再投递，broker 故障不会丢失事件；
+   投递语义为至少一次，消费端按事件 ID 去重。
 
 ## 6. 未发布的事件
 

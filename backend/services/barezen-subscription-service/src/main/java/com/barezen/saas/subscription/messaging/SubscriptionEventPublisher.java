@@ -1,25 +1,22 @@
 package com.barezen.saas.subscription.messaging;
 
-import com.barezen.saas.common.messaging.EventMessages;
-import com.barezen.saas.common.messaging.TopologyNames;
+import com.barezen.saas.common.messaging.EnvelopeCodec;
 import com.barezen.saas.contracts.event.EventEnvelope;
+import com.barezen.saas.subscription.outbox.OutboxEventEntity;
+import com.barezen.saas.subscription.outbox.OutboxEventRepository;
 import com.barezen.saas.subscription.subscription.SubscriptionEntity;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 订阅事件发布。
  *
- * <p>事件在事务提交后发送，发布失败只记录日志，不回滚订阅状态。</p>
+ * <p>事件与订阅状态在同一事务内写入 Outbox，由调度器可靠投递。</p>
  */
 @Component
 public class SubscriptionEventPublisher {
@@ -30,17 +27,16 @@ public class SubscriptionEventPublisher {
     public static final String EVENT_RESUMED = "subscription.subscription.resumed";
     public static final String EVENT_PAST_DUE = "subscription.subscription.past_due";
 
-    private static final Logger log = LoggerFactory.getLogger(SubscriptionEventPublisher.class);
     private static final String PRODUCER = "barezen-subscription-service";
     private static final String AGGREGATE_TYPE = "subscription";
 
-    private final RabbitTemplate rabbitTemplate;
+    private final OutboxEventRepository outboxEventRepository;
     private final boolean eventsEnabled;
 
-    public SubscriptionEventPublisher(
-            RabbitTemplate rabbitTemplate,
-            @Value("${barezen.subscription.events-enabled:true}") boolean eventsEnabled) {
-        this.rabbitTemplate = rabbitTemplate;
+    public SubscriptionEventPublisher(OutboxEventRepository outboxEventRepository,
+                                      @Value("${barezen.subscription.events-enabled:true}")
+                                      boolean eventsEnabled) {
+        this.outboxEventRepository = outboxEventRepository;
         this.eventsEnabled = eventsEnabled;
     }
 
@@ -52,17 +48,15 @@ public class SubscriptionEventPublisher {
             return;
         }
         EventEnvelope envelope = buildEnvelope(eventType, subscription, detail);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(
-                    new TransactionSynchronization() {
-                        @Override
-                        public void afterCommit() {
-                            send(envelope);
-                        }
-                    });
-        } else {
-            send(envelope);
-        }
+        OutboxEventEntity event = new OutboxEventEntity();
+        event.setId(UUID.randomUUID());
+        event.setEventId(envelope.eventId());
+        event.setEventType(envelope.eventType());
+        event.setPayload(new String(EnvelopeCodec.encode(envelope), StandardCharsets.UTF_8));
+        event.setAttempts(0);
+        event.setNextAttemptAt(Instant.now());
+        event.setCreatedAt(Instant.now());
+        outboxEventRepository.save(event);
     }
 
     private static EventEnvelope buildEnvelope(String eventType, SubscriptionEntity subscription,
@@ -83,15 +77,5 @@ public class SubscriptionEventPublisher {
         return new EventEnvelope(UUID.randomUUID(), eventType, 1, Instant.now(), PRODUCER,
                 subscription.getTenantId().toString(), AGGREGATE_TYPE,
                 subscription.getId().toString(), null, null, data);
-    }
-
-    private void send(EventEnvelope envelope) {
-        try {
-            rabbitTemplate.convertAndSend(TopologyNames.EVENTS_EXCHANGE, envelope.eventType(),
-                    EventMessages.toMessage(envelope));
-        } catch (RuntimeException exception) {
-            log.error("订阅事件发布失败: eventId={}, eventType={}", envelope.eventId(),
-                    envelope.eventType(), exception);
-        }
     }
 }

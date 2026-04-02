@@ -49,3 +49,4 @@
 | 41 | 41-subscription-invoice.md | feat: 订阅创建自动生成账单 | 已提交 |
 | 42 | 42-tenant-applications.md | feat: 添加开发者应用管理界面 | 已提交 |
 | 43 | 43-subscription-welcome.md | feat: 发送订阅欢迎通知 | 已提交 |
+| 44 | 44-outbox-events.md | feat: 使用 Outbox 可靠发布事件 | 已提交 |

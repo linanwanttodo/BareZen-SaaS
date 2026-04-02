@@ -3,6 +3,7 @@ package com.barezen.saas.payment;
 import com.barezen.saas.common.security.guard.BareZenSecurityProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 /**
@@ -12,6 +13,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
  * 服务拥有独立数据库与独立迁移目录，对外只暴露内部接口与健康检查。</p>
  */
 @SpringBootApplication
+@EnableScheduling
 @EnableConfigurationProperties(BareZenSecurityProperties.class)
 public class PaymentServiceApplication {
 
