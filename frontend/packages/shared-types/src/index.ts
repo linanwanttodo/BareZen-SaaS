@@ -213,6 +213,7 @@ export interface PaymentIntentView {
   status: string;
   provider: string;
   providerReference: string | null;
+  clientPayload: string | null;
   description: string | null;
   createdAt: string;
   updatedAt: string;
