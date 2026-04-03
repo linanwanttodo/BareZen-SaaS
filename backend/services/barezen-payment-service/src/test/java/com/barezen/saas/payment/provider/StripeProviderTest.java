@@ -1,0 +1,93 @@
+package com.barezen.saas.payment.provider;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.payment.intent.PaymentIntentEntity;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Stripe 渠道协议测试，使用本地 HTTP 桩，不访问真实 Stripe。
+ */
+class StripeProviderTest {
+
+    private HttpServer server;
+    private StripeProvider provider;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/checkout/sessions", exchange -> {
+            byte[] body;
+            if ("POST".equals(exchange.getRequestMethod())) {
+                String requestBody = new String(exchange.getRequestBody().readAllBytes(),
+                        StandardCharsets.UTF_8);
+                assertTrue(requestBody.contains("mode=payment"));
+                assertTrue(requestBody.contains("1000"));
+                body = "{\"id\":\"cs_test_1\",\"url\":\"https://checkout.stripe.com/c/pay/cs_test_1\"}"
+                        .getBytes(StandardCharsets.UTF_8);
+            } else {
+                body = "{\"id\":\"cs_test_1\",\"payment_status\":\"paid\"}"
+                        .getBytes(StandardCharsets.UTF_8);
+            }
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        provider = new StripeProvider("sk_test_local",
+                "http://127.0.0.1:" + server.getAddress().getPort());
+    }
+
+    @AfterEach
+    void tearDown() {
+        server.stop(0);
+    }
+
+    @Test
+    void createsCheckoutSessionAndReturnsRedirectUrl() {
+        Optional<ProviderCheckout> checkout = provider.createCheckout(intent(),
+                new PaymentInitiation("https://example.com/success",
+                        "https://example.com/cancel"));
+
+        assertTrue(checkout.isPresent());
+        assertEquals("cs_test_1", checkout.get().providerReference());
+        assertEquals("https://checkout.stripe.com/c/pay/cs_test_1",
+                checkout.get().clientPayload());
+    }
+
+    @Test
+    void queriesPaidStatus() {
+        PaymentIntentEntity intent = intent();
+        intent.setProviderReference("cs_test_1");
+
+        assertEquals(Optional.of(true), provider.queryPaid(intent));
+    }
+
+    @Test
+    void unconfiguredProviderFailsFast() {
+        StripeProvider unconfigured = new StripeProvider("", "http://127.0.0.1:1");
+
+        assertThrows(BareZenException.class, () -> unconfigured.createCheckout(intent(),
+                new PaymentInitiation("https://example.com/s", "https://example.com/c")));
+    }
+
+    private static PaymentIntentEntity intent() {
+        PaymentIntentEntity intent = new PaymentIntentEntity();
+        intent.setId(UUID.randomUUID());
+        intent.setAmount(1000);
+        intent.setCurrency("CNY");
+        intent.setDescription("BareZen 订阅");
+        return intent;
+    }
+}

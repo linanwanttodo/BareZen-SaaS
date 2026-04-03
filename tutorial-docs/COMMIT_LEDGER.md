@@ -53,3 +53,4 @@
 | 45 | 45-subscription-renewal.md | feat: 实现订阅续费与续费账单 | 已提交 |
 | 46 | 46-developer-portal-auth.md | feat: 添加开发者门户登录与应用视图 | 已提交 |
 | 47 | 47-auto-entitlements.md | feat: 订阅自动授予权益 | 已提交 |
+| 48 | 48-stripe-channel.md | feat: 增加 Stripe 支付渠道 | 已提交 |

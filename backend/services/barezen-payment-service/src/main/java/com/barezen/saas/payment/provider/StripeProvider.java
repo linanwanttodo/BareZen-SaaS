@@ -1,0 +1,149 @@
+package com.barezen.saas.payment.provider;
+
+import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.core.error.CommonErrorCode;
+import com.barezen.saas.payment.intent.PaymentIntentEntity;
+import com.barezen.saas.payment.refund.RefundEntity;
+import java.time.Duration;
+import java.util.Map;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Stripe Checkout 渠道。
+ *
+ * <p>创建 Checkout Session 后返回托管支付页地址；查询 Session 的
+ * payment_status 判断是否完成。密钥与 API 地址来自环境配置，
+ * 未配置时发起支付返回 503。</p>
+ */
+@Component("stripe")
+public class StripeProvider implements PaymentProvider {
+
+    public static final String NAME = "stripe";
+
+    private static final Logger log = LoggerFactory.getLogger(StripeProvider.class);
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
+
+    private final String secretKey;
+    private final RestClient restClient;
+
+    public StripeProvider(
+            @Value("${barezen.payments.stripe.secret-key:}") String secretKey,
+            @Value("${barezen.payments.stripe.api-base:https://api.stripe.com}") String apiBase) {
+        this.secretKey = secretKey == null ? "" : secretKey.trim();
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(CONNECT_TIMEOUT);
+        requestFactory.setReadTimeout(READ_TIMEOUT);
+        this.restClient = RestClient.builder()
+                .baseUrl(apiBase)
+                .requestFactory(requestFactory)
+                .build();
+    }
+
+    @Override
+    public String name() {
+        return NAME;
+    }
+
+    @Override
+    public String confirm(PaymentIntentEntity intent, String providerReference) {
+        throw new BareZenException(CommonErrorCode.CONFLICT,
+                "Stripe 支付请使用渠道支付页完成");
+    }
+
+    @Override
+    public void refund(PaymentIntentEntity intent, RefundEntity refund) {
+        throw new BareZenException(CommonErrorCode.CONFLICT,
+                "Stripe 退款需要支付意图标识，当前版本请人工处理");
+    }
+
+    @Override
+    public Optional<ProviderCheckout> createCheckout(PaymentIntentEntity intent,
+                                                     PaymentInitiation initiation) {
+        requireConfigured();
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("mode", "payment");
+        form.add("success_url", initiation.successUrl());
+        form.add("cancel_url", initiation.cancelUrl());
+        form.add("client_reference_id", intent.getId().toString());
+        form.add("line_items[0][quantity]", "1");
+        form.add("line_items[0][price_data][currency]", intent.getCurrency().toLowerCase());
+        form.add("line_items[0][price_data][unit_amount]", String.valueOf(intent.getAmount()));
+        form.add("line_items[0][price_data][product_data][name]",
+                intent.getDescription() == null ? "BareZen 订阅" : intent.getDescription());
+        form.add("metadata[payment_intent_id]", intent.getId().toString());
+        try {
+            byte[] response = restClient.post()
+                    .uri("/v1/checkout/sessions")
+                    .header("Authorization", "Bearer " + secretKey)
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(form)
+                    .retrieve()
+                    .body(byte[].class);
+            JsonNode node = MAPPER.readTree(response == null ? "{}"
+                    : new String(response, java.nio.charset.StandardCharsets.UTF_8));
+            String id = node.path("id").asString("");
+            String url = node.path("url").asString("");
+            if (id.isBlank() || url.isBlank()) {
+                throw unavailable(null);
+            }
+            return Optional.of(new ProviderCheckout(id, url));
+        } catch (HttpClientErrorException exception) {
+            log.warn("Stripe 创建 Checkout Session 失败: status={}",
+                    exception.getStatusCode().value());
+            throw unavailable(exception);
+        } catch (RestClientException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    @Override
+    public Optional<Boolean> queryPaid(PaymentIntentEntity intent) {
+        requireConfigured();
+        if (intent.getProviderReference() == null || intent.getProviderReference().isBlank()) {
+            return Optional.of(false);
+        }
+        try {
+            byte[] response = restClient.get()
+                    .uri("/v1/checkout/sessions/{id}", intent.getProviderReference())
+                    .header("Authorization", "Bearer " + secretKey)
+                    .retrieve()
+                    .body(byte[].class);
+            JsonNode node = MAPPER.readTree(response == null ? "{}"
+                    : new String(response, java.nio.charset.StandardCharsets.UTF_8));
+            return Optional.of("paid".equals(node.path("payment_status").asString("")));
+        } catch (HttpClientErrorException exception) {
+            log.warn("Stripe 查询 Checkout Session 失败: status={}",
+                    exception.getStatusCode().value());
+            throw unavailable(exception);
+        } catch (RestClientException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    private void requireConfigured() {
+        if (secretKey.isBlank()) {
+            throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
+                    "Stripe 渠道未配置", Map.of("provider", NAME));
+        }
+    }
+
+    private static BareZenException unavailable(Throwable cause) {
+        return new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
+                "Stripe 渠道暂时不可用", Map.of("provider", NAME), cause);
+    }
+}

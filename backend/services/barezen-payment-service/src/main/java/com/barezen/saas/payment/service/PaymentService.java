@@ -6,13 +6,16 @@ import com.barezen.saas.payment.intent.PaymentIntentEntity;
 import com.barezen.saas.payment.intent.PaymentIntentRepository;
 import com.barezen.saas.payment.intent.PaymentIntentStatus;
 import com.barezen.saas.payment.messaging.PaymentEventPublisher;
+import com.barezen.saas.payment.provider.PaymentInitiation;
 import com.barezen.saas.payment.provider.PaymentProvider;
+import com.barezen.saas.payment.provider.ProviderCheckout;
 import com.barezen.saas.payment.refund.RefundEntity;
 import com.barezen.saas.payment.refund.RefundRepository;
 import com.barezen.saas.payment.refund.RefundStatus;
 import com.barezen.saas.payment.web.ConfirmPaymentIntentRequest;
 import com.barezen.saas.payment.web.CreatePaymentIntentRequest;
 import com.barezen.saas.payment.web.CreateRefundRequest;
+import com.barezen.saas.payment.web.InitiatePaymentRequest;
 import com.barezen.saas.payment.web.PaymentIntentView;
 import com.barezen.saas.payment.web.RefundView;
 import java.time.Instant;
@@ -30,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class PaymentService {
 
     private static final String DEFAULT_PROVIDER = "manual";
+    private static final java.util.Set<String> SUPPORTED_PROVIDERS =
+            java.util.Set.of("manual", "stripe");
     private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
 
     private final PaymentIntentRepository paymentIntentRepository;
@@ -58,11 +63,22 @@ public class PaymentService {
         String currency = PaymentRules.requireCurrency(request.currency());
         String description = PaymentRules.normalizeDescription(request.description());
         String idempotencyKey = PaymentRules.requireIdempotencyKey(request.idempotencyKey());
+        String provider = request.provider() == null || request.provider().isBlank()
+                ? DEFAULT_PROVIDER : request.provider().trim().toLowerCase(java.util.Locale.ROOT);
+        if (!SUPPORTED_PROVIDERS.contains(provider)) {
+            throw invalid("provider", "不支持的支付渠道");
+        }
 
         PaymentIntentEntity existing = paymentIntentRepository
                 .findByIdempotencyKey(idempotencyKey).orElse(null);
         if (existing != null) {
-            return toView(requireCompatible(existing, amount, currency));
+            PaymentIntentEntity compatible = requireCompatible(existing, amount, currency);
+            if (!compatible.getProvider().equals(provider)) {
+                throw new BareZenException(CommonErrorCode.CONFLICT,
+                        "幂等键已用于其他支付渠道",
+                        Map.of("provider", "同一幂等键不能切换支付渠道"));
+            }
+            return toView(compatible);
         }
 
         Instant now = Instant.now();
@@ -74,7 +90,7 @@ public class PaymentService {
         intent.setAmount(amount);
         intent.setCurrency(currency);
         intent.setStatus(PaymentIntentStatus.REQUIRES_CONFIRMATION);
-        intent.setProvider(DEFAULT_PROVIDER);
+        intent.setProvider(provider);
         intent.setDescription(description);
         intent.setIdempotencyKey(idempotencyKey);
         intent.setCreatedAt(now);
@@ -124,6 +140,55 @@ public class PaymentService {
                 .stream()
                 .map(PaymentService::toView)
                 .toList();
+    }
+
+    /**
+     * 发起渠道支付，保存渠道引用与客户端跳转数据。
+     */
+    @Transactional
+    public PaymentIntentView initiateIntent(UUID paymentIntentId, InitiatePaymentRequest request) {
+        PaymentIntentEntity intent = requireIntentForUpdate(paymentIntentId);
+        PaymentProvider provider = requireProvider(intent.getProvider());
+        if (!PaymentRules.canConfirm(intent.getStatus())) {
+            throw invalid("status", "只有待确认的支付可以发起");
+        }
+        String successUrl = request == null || request.successUrl() == null
+                ? "" : request.successUrl().trim();
+        String cancelUrl = request == null || request.cancelUrl() == null
+                ? "" : request.cancelUrl().trim();
+        if (successUrl.isBlank() || cancelUrl.isBlank()) {
+            throw invalid("successUrl", "跳转地址不能为空");
+        }
+        ProviderCheckout checkout = provider
+                .createCheckout(intent, new PaymentInitiation(successUrl, cancelUrl))
+                .orElseThrow(() -> invalid("provider", "该渠道不支持托管支付页"));
+        intent.setProviderReference(PaymentRules.normalizeProviderReference(
+                checkout.providerReference()));
+        intent.setClientPayload(checkout.clientPayload());
+        intent.setUpdatedAt(Instant.now());
+        paymentIntentRepository.save(intent);
+        return toView(intent);
+    }
+
+    /**
+     * 查询渠道支付结果，已支付时完成确认并发布事件。
+     */
+    @Transactional
+    public PaymentIntentView syncIntent(UUID paymentIntentId) {
+        PaymentIntentEntity intent = requireIntentForUpdate(paymentIntentId);
+        if (intent.getStatus() == PaymentIntentStatus.SUCCEEDED) {
+            return toView(intent);
+        }
+        PaymentProvider provider = requireProvider(intent.getProvider());
+        boolean paid = provider.queryPaid(intent).orElse(false);
+        if (!paid) {
+            return toView(intent);
+        }
+        intent.setStatus(PaymentIntentStatus.SUCCEEDED);
+        intent.setUpdatedAt(Instant.now());
+        paymentIntentRepository.save(intent);
+        paymentEventPublisher.publishIntentSucceeded(intent);
+        return toView(intent);
     }
 
     /**
@@ -280,7 +345,8 @@ public class PaymentService {
         return new PaymentIntentView(intent.getId(), intent.getTenantId(),
                 intent.getCustomerId(), intent.getSubscriptionId(), intent.getAmount(),
                 intent.getCurrency(), intent.getStatus().name(), intent.getProvider(),
-                intent.getDescription(), intent.getCreatedAt(), intent.getUpdatedAt());
+                intent.getClientPayload(), intent.getDescription(), intent.getCreatedAt(),
+                intent.getUpdatedAt());
     }
 
     private static RefundView toView(RefundEntity refund) {

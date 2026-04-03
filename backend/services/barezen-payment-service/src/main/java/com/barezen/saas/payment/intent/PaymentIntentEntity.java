@@ -47,6 +47,9 @@ public class PaymentIntentEntity {
     @Column(name = "provider_reference", length = 100)
     private String providerReference;
 
+    @Column(name = "client_payload", columnDefinition = "text")
+    private String clientPayload;
+
     @Column(name = "description", length = 200)
     private String description;
 
@@ -121,6 +124,14 @@ public class PaymentIntentEntity {
 
     public void setProvider(String provider) {
         this.provider = provider;
+    }
+
+    public String getClientPayload() {
+        return clientPayload;
+    }
+
+    public void setClientPayload(String clientPayload) {
+        this.clientPayload = clientPayload;
     }
 
     public String getProviderReference() {

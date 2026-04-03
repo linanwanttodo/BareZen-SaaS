@@ -56,6 +56,19 @@ public class InternalPaymentController {
                 parseUuid(customerId, "客户 ID")));
     }
 
+    @PostMapping("/intents/{id}/initiate")
+    public ApiResponse<PaymentIntentView> initiateIntent(
+            @PathVariable String id,
+            @RequestBody(required = false) InitiatePaymentRequest request) {
+        return ApiResponse.ok(paymentService.initiateIntent(
+                parseUuid(id, "paymentIntentId"), request));
+    }
+
+    @PostMapping("/intents/{id}/sync")
+    public ApiResponse<PaymentIntentView> syncIntent(@PathVariable String id) {
+        return ApiResponse.ok(paymentService.syncIntent(parseUuid(id, "paymentIntentId")));
+    }
+
     @PostMapping("/intents/{id}/confirm")
     public ApiResponse<PaymentIntentView> confirmIntent(
             @PathVariable String id,

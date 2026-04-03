@@ -2,6 +2,7 @@ package com.barezen.saas.payment.provider;
 
 import com.barezen.saas.payment.intent.PaymentIntentEntity;
 import com.barezen.saas.payment.refund.RefundEntity;
+import java.util.Optional;
 
 /**
  * 支付渠道抽象。
@@ -25,4 +26,19 @@ public interface PaymentProvider {
      * 发起退款。
      */
     void refund(PaymentIntentEntity intent, RefundEntity refund);
+
+    /**
+     * 创建渠道支付。手工渠道不支持，默认返回空。
+     */
+    default Optional<ProviderCheckout> createCheckout(PaymentIntentEntity intent,
+                                                      PaymentInitiation initiation) {
+        return Optional.empty();
+    }
+
+    /**
+     * 查询渠道支付是否已完成。手工渠道不支持，默认返回空。
+     */
+    default Optional<Boolean> queryPaid(PaymentIntentEntity intent) {
+        return Optional.empty();
+    }
 }

@@ -22,5 +22,13 @@ public record CreatePaymentIntentRequest(
 
         String description,
 
-        String idempotencyKey) {
+        String idempotencyKey,
+        String provider) {
+
+    public CreatePaymentIntentRequest(UUID tenantId, UUID customerId, UUID subscriptionId,
+                                      Long amount, String currency, String description,
+                                      String idempotencyKey) {
+        this(tenantId, customerId, subscriptionId, amount, currency, description,
+                idempotencyKey, null);
+    }
 }

@@ -72,6 +72,8 @@
 | `BAREZEN_NOTIFICATION_PROVIDER` | `logging`（仅 dev）或 `smtp`（生产必须） |
 | `BAREZEN_SMTP_*` | 邮件服务器配置 |
 | `BAREZEN_WEBHOOK_ALLOW_PRIVATE_TARGETS` | 是否允许投递到私网，默认 false |
+| `BAREZEN_STRIPE_SECRET_KEY` | Stripe 密钥，未配置时 Stripe 渠道不可用 |
+| `BAREZEN_STRIPE_API_BASE` | Stripe API 地址，默认官方地址 |
 
 生产必须通过密钥管理注入，不得提交到仓库。
 

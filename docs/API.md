@@ -156,6 +156,8 @@
 | GET | `/admin-api/v1/payments/intents/{id}` | 支付详情 |
 | GET | `/admin-api/v1/payments/intents?idempotencyKey=` | 按幂等键查询 |
 | GET | `/admin-api/v1/payments/intents?customerId=` | 客户支付列表 |
+| POST | `/admin-api/v1/payments/intents/{id}/initiate` | 发起渠道支付，返回跳转地址 |
+| POST | `/admin-api/v1/payments/intents/{id}/sync` | 查询渠道支付结果 |
 | POST | `/admin-api/v1/payments/intents/{id}/confirm` | 确认支付 |
 | POST | `/admin-api/v1/payments/intents/{id}/refunds` | 创建退款 |
 | GET | `/admin-api/v1/payments/refunds/{id}` | 退款详情 |

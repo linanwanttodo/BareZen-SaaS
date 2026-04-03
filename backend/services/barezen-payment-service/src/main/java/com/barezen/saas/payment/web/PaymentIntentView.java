@@ -17,6 +17,7 @@ public record PaymentIntentView(
         String currency,
         String status,
         String provider,
+        String clientPayload,
         String description,
         Instant createdAt,
         Instant updatedAt) {
