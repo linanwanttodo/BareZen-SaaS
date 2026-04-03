@@ -176,3 +176,8 @@ Actuator 管理端口只暴露 `health,info,prometheus`，未暴露端点返回 
 提交说明：chore: 完成全量集成与验收
 查看提交：git log -1 --format='%H %s'
 ```
+
+## 对应提交
+
+    chore: 完成全量集成与验收
+    3267d54

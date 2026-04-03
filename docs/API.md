@@ -230,7 +230,7 @@
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/platform-api/v1/checkout/sessions/{id}` | 结账会话公开视图 |
-| POST | `/platform-api/v1/checkout/sessions/{id}/pay` | 完成支付并创建订阅 |
+| POST | `/platform-api/v1/checkout/sessions/{id}/pay` | 发起或完成支付；渠道支付返回 PENDING 与跳转地址 |
 
 ## 7. 错误处理约定
 

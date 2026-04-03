@@ -160,3 +160,8 @@ RabbitAdmin 与连接工厂是懒连接，broker 不可用时启动不失败，r
 提交说明：feat: 添加支付服务骨架
 查看提交：git log -1 --format='%H %s'
 ```
+
+## 对应提交
+
+    feat: 添加支付服务骨架
+    e233567

@@ -101,3 +101,8 @@ subscription_db 出现 flyway_schema_history 与四张业务表；demo 客户可
 
     提交说明：feat: 实现订阅与结账会话业务
     查看提交：git log -1 --format='%H %s'
+
+## 对应提交
+
+    feat: 实现订阅与结账会话业务
+    dbe667c

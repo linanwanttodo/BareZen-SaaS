@@ -189,3 +189,8 @@ git status --short
 提交说明：chore: 提交仓库初始基线
 查看提交：git log -1 --format='%H %s'
 ```
+
+## 对应提交
+
+    chore: 提交仓库初始基线
+    44debf7

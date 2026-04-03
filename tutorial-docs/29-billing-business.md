@@ -94,3 +94,8 @@ finalize 后编号为 INV-YYYYMM-000001 形式，部分付款累计到 total 后
 
     提交说明：feat: 实现账单与明细业务
     查看提交：git log -1 --format='%H %s'
+
+## 对应提交
+
+    feat: 实现账单与明细业务
+    c56020a

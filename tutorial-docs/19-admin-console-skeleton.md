@@ -141,3 +141,8 @@ Vite 配置使用 Node API，需要 `@types/node` 开发依赖。
 提交说明：feat: 添加管理后台骨架
 查看提交：git log -1 --format='%H %s'
 ```
+
+## 对应提交
+
+    feat: 添加管理后台骨架
+    1152084

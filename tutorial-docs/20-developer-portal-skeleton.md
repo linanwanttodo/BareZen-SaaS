@@ -124,3 +124,8 @@ Playwright 默认每个 project 运行所有 testDir 下的用例。
 提交说明：feat: 添加开发者门户骨架
 查看提交：git log -1 --format='%H %s'
 ```
+
+## 对应提交
+
+    feat: 添加开发者门户骨架
+    47beb41

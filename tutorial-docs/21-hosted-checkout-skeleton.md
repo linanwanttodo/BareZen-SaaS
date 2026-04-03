@@ -126,3 +126,8 @@ pnpm --dir frontend exec playwright test
 提交说明：feat: 添加托管结账骨架
 查看提交：git log -1 --format='%H %s'
 ```
+
+## 对应提交
+
+    feat: 添加托管结账骨架
+    1de3786

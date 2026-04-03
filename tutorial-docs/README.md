@@ -85,8 +85,23 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 46 | [46-developer-portal-auth.md](46-developer-portal-auth.md) | 开发者门户登录与应用 | 已提交 |
 | 47 | [47-auto-entitlements.md](47-auto-entitlements.md) | 订阅自动授予权益 | 已提交 |
 | 48 | [48-stripe-channel.md](48-stripe-channel.md) | Stripe 支付渠道 | 已提交 |
+| 49 | [49-payment-channels-checkout.md](49-payment-channels-checkout.md) | 支付宝微信支付与结账渠道 | 已提交 |
 
-## 4. 提交记录
+## 4. 教程结构
+
+每篇教程按同一顺序组织，便于逐步复现：
+
+1. 本步目标与非目标。
+2. 前置条件与新增或修改的文件。
+3. 接口、数据库或消息拓扑说明。
+4. 执行命令与预期输出。
+5. 设计取舍与已知限制。
+6. 对应提交：提交说明与短哈希。
+
+教程末尾的「对应提交」与 [COMMIT_LEDGER.md](COMMIT_LEDGER.md) 的提交列一致。
+业务步骤可能还有网关、前端等配套提交，台账开头已说明。
+
+## 5. 提交记录
 
 骨架步骤一个提交，业务步骤通常拆成「服务实现、网关开放、前端页面」三次提交，
 因此提交总数多于步骤数。提交说明使用简体中文。查询提交历史：
@@ -98,7 +113,7 @@ git log -1 --format='%H %s'
 
 [COMMIT_LEDGER.md](COMMIT_LEDGER.md) 列出每一步的教程文件、提交说明和状态。
 
-## 5. 业务实现
+## 6. 业务实现
 
 业务步骤从第 24 步开始，与骨架步骤放在同一目录：Identity、Tenant、Catalog、Subscription、
 Payment、Billing、Usage、Entitlement、Webhook、Notification，以及托管结账公开流程。

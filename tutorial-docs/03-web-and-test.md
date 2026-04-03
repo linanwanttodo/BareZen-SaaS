@@ -231,3 +231,8 @@ cat backend/platform/barezen-common-web/src/main/resources/META-INF/spring/org.s
 提交说明：feat: 添加统一 Web 基础设施
 查看提交：git log -1 --format='%H %s'
 ```
+
+## 对应提交
+
+    feat: 添加统一 Web 基础设施
+    ae729ed

@@ -93,3 +93,8 @@ webhook_db 出现 flyway_schema_history、webhook_endpoints、webhook_deliveries
 
     提交说明：feat: 实现 Webhook 端点与投递
     查看提交：git log -1 --format='%H %s'
+
+## 对应提交
+
+    feat: 实现 Webhook 端点与投递
+    5613fd4

@@ -119,3 +119,8 @@ cat backend/services/barezen-notification-service/target/surefire-reports/*.txt
 提交说明：feat: 添加通知服务骨架
 查看提交：git log -1 --format='%H %s'
 ```
+
+## 对应提交
+
+    feat: 添加通知服务骨架
+    5f2e01f

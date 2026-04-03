@@ -105,3 +105,8 @@ cat backend/services/barezen-tenant-service/target/surefire-reports/*.txt
 提交说明：feat: 添加租户服务骨架
 查看提交：git log -1 --format='%H %s'
 ```
+
+## 对应提交
+
+    feat: 添加租户服务骨架
+    b590b9f

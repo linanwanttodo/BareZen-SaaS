@@ -220,3 +220,8 @@ cat backend/platform/barezen-common-observability/target/surefire-reports/*.txt
 提交说明：feat: 添加安全与可观测性基础
 查看提交：git log -1 --format='%H %s'
 ```
+
+## 对应提交
+
+    feat: 添加安全与可观测性基础
+    03860e4

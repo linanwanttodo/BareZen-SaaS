@@ -109,3 +109,8 @@ payment_db 出现 flyway_schema_history、payment_intents、refunds；
 
     提交说明：feat: 实现支付意图与退款业务
     查看提交：git log -1 --format='%H %s'
+
+## 对应提交
+
+    feat: 实现支付意图与退款业务
+    53c78c0

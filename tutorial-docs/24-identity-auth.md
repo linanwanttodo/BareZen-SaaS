@@ -159,3 +159,8 @@ profile 配置中的 routes 是整体覆盖，生产配置要重复声明登录�
 
     提交说明：feat: 实现身份注册登录与 JWT
     查看提交：git log -1 --format='%H %s'
+
+## 对应提交
+
+    feat: 实现身份注册登录与 JWT
+    f5181eb

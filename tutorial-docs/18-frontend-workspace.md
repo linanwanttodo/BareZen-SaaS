@@ -154,3 +154,8 @@ pnpm --dir frontend test
 提交说明：build: 添加前端工作区与共享包
 查看提交：git log -1 --format='%H %s'
 ```
+
+## 对应提交
+
+    build: 添加前端工作区与共享包
+    df2784e

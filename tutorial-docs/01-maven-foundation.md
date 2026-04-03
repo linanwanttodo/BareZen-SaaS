@@ -243,3 +243,8 @@ git status --short
 提交说明：build: 建立 Maven 聚合与版本基线
 查看提交：git log -1 --format='%H %s'
 ```
+
+## 对应提交
+
+    build: 建立 Maven 聚合与版本基线
+    12d1414
