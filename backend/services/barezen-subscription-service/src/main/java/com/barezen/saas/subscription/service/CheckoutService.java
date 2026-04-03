@@ -100,20 +100,32 @@ public class CheckoutService {
             throw sessionConflict("结账会话已失效");
         }
 
+        String provider = request == null || request.provider() == null
+                || request.provider().isBlank() ? "manual"
+                : request.provider().trim().toLowerCase(java.util.Locale.ROOT);
         String idempotencyKey = PAYMENT_IDEMPOTENCY_PREFIX + sessionId;
         Optional<PaymentIntent> existing = paymentClient.findByIdempotencyKey(idempotencyKey);
+        if (existing.isPresent() && !provider.equals(existing.get().provider())) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "结账会话已使用其他支付渠道",
+                    Map.of("provider", "同一结账会话不能切换支付渠道"));
+        }
         boolean alreadySucceeded = existing
                 .map(intent -> PAYMENT_SUCCEEDED.equals(intent.status()))
                 .orElse(false);
+        boolean initiated = !"manual".equals(provider) && existing
+                .map(intent -> intent.clientPayload() != null
+                        && !intent.clientPayload().isBlank())
+                .orElse(false);
         boolean expired = session.expiresAt() == null
                 || !session.expiresAt().isAfter(Instant.now());
-        if (expired && !alreadySucceeded) {
+        if (expired && !alreadySucceeded && !initiated) {
             throw sessionConflict("结账会话已过期");
         }
 
         CatalogCheckoutDetail detail = catalogClient.findCheckoutDetail(
                 session.planId(), session.priceId());
-        if (!detail.active() && !alreadySucceeded) {
+        if (!detail.active() && !alreadySucceeded && !initiated) {
             throw new BareZenException(CommonErrorCode.CONFLICT,
                     "商品当前不可购买", Map.of("active", "产品或套餐或价格非 ACTIVE"));
         }
@@ -121,8 +133,29 @@ public class CheckoutService {
         PaymentIntent intent = existing.orElseGet(() -> paymentClient.createIntent(
                 new CreatePaymentIntentCommand(session.tenantId(), session.customerId(), null,
                         detail.unitAmount(), detail.currency(), DEFAULT_PAYMENT_DESCRIPTION,
-                        idempotencyKey)));
-        if (PAYMENT_REQUIRES_CONFIRMATION.equals(intent.status())) {
+                        idempotencyKey, provider)));
+        if (!PAYMENT_SUCCEEDED.equals(intent.status()) && !"manual".equals(provider)) {
+            String returnUrl = request == null || request.returnUrl() == null
+                    || request.returnUrl().isBlank()
+                    ? session.successUrl() : request.returnUrl().trim();
+            if (returnUrl == null || returnUrl.isBlank()) {
+                throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                        "请求参数不合法", Map.of("returnUrl", "渠道支付需要返回地址"));
+            }
+            String successUrl = returnUrl + (returnUrl.contains("?") ? "&" : "?")
+                    + "paid=1&provider=" + provider;
+            String cancelUrl = returnUrl + (returnUrl.contains("?") ? "&" : "?")
+                    + "canceled=1&provider=" + provider;
+            if (intent.clientPayload() == null || intent.clientPayload().isBlank()) {
+                intent = paymentClient.initiateIntent(intent.id(), successUrl, cancelUrl);
+            } else {
+                intent = paymentClient.syncIntent(intent.id());
+            }
+            if (!PAYMENT_SUCCEEDED.equals(intent.status())) {
+                return new PayCheckoutResponse(null, "PENDING", session.successUrl(),
+                        provider, intent.clientPayload());
+            }
+        } else if (PAYMENT_REQUIRES_CONFIRMATION.equals(intent.status())) {
             try {
                 intent = paymentClient.confirmIntent(intent.id(),
                         request == null ? null : request.providerReference());
@@ -151,7 +184,7 @@ public class CheckoutService {
                 ? subscriptionService.completePaidCheckoutSession(sessionId, completeRequest)
                 : subscriptionService.completeCheckoutSession(sessionId, completeRequest);
         return new PayCheckoutResponse(subscription.id().toString(), subscription.status(),
-                session.successUrl());
+                session.successUrl(), provider, null);
     }
 
     private static void ensureDisplayable(CheckoutSessionView session) {

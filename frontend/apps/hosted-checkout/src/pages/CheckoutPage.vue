@@ -6,7 +6,7 @@
  * 确认支付后完成支付意图与订阅，返回成功跳转地址。
  * 不收集卡号，不展示租户、客户、套餐或价格等内部标识。
  */
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { getCheckoutSession, payCheckoutSession } from "@barezen/api-client";
 import type {
@@ -27,6 +27,9 @@ const completion = ref<CheckoutPayResponse | null>(null);
 const loadError = ref("");
 const payError = ref("");
 const paying = ref(false);
+const provider = ref("manual");
+const pendingPayload = ref("");
+let pollTimer: ReturnType<typeof setInterval> | undefined;
 
 const sessionId = computed(() => {
   const raw = route.params.sessionId;
@@ -69,6 +72,8 @@ async function loadSession() {
         subscriptionId: data.subscriptionId ?? "",
         status: "ACTIVE",
         successUrl: data.successUrl,
+        provider: "manual",
+        clientPayload: null,
       };
       pageState.value = "completed";
       return;
@@ -107,8 +112,29 @@ async function pay() {
   paying.value = true;
   payError.value = "";
   try {
-    const result = await payCheckoutSession(apiBase, sessionId.value);
+    const returnUrl = `${window.location.origin}/checkout/${sessionId.value}`;
+    const result = await payCheckoutSession(
+      apiBase,
+      sessionId.value,
+      undefined,
+      provider.value,
+      returnUrl,
+    );
     completion.value = result;
+    if (result.status === "PENDING") {
+      pendingPayload.value = result.clientPayload ?? "";
+      if (provider.value === "wechat") {
+        startPolling();
+        return;
+      }
+      if (result.clientPayload) {
+        window.location.assign(result.clientPayload);
+        return;
+      }
+      payError.value = "支付渠道未返回跳转地址，请稍后重试";
+      return;
+    }
+    stopPolling();
     pageState.value = "completed";
   } catch (error) {
     if (error instanceof PlatformApiError && error.code === "COMMON_CONFLICT") {
@@ -119,6 +145,20 @@ async function pay() {
     payError.value = payErrorMessage(error);
   } finally {
     paying.value = false;
+  }
+}
+
+function startPolling(): void {
+  stopPolling();
+  pollTimer = setInterval(() => {
+    void pay();
+  }, 3000);
+}
+
+function stopPolling(): void {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = undefined;
   }
 }
 
@@ -247,6 +287,19 @@ onMounted(loadSession);
         </div>
       </dl>
 
+      <label class="checkout__channel">
+        <span>支付渠道</span>
+        <select v-model="provider">
+          <option value="manual">本地测试渠道</option>
+          <option value="alipay">支付宝</option>
+          <option value="wechat">微信支付</option>
+          <option value="stripe">Stripe</option>
+        </select>
+      </label>
+
+      <p v-if="pendingPayload" class="checkout__hint">
+        微信支付二维码内容：<span class="checkout__payload">{{ pendingPayload }}</span>
+      </p>
       <p v-if="payError" class="checkout__error" role="alert">{{ payError }}</p>
 
       <button type="button" class="checkout__button" :disabled="paying" @click="pay">
@@ -359,6 +412,29 @@ onMounted(loadSession);
   color: var(--bz-color-text-muted);
   font-size: var(--bz-text-xs);
   text-align: center;
+}
+
+.checkout__channel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bz-space-1);
+  margin-bottom: var(--bz-space-3);
+  font-size: var(--bz-text-sm);
+  color: var(--bz-color-text-secondary);
+}
+
+.checkout__channel select {
+  height: 36px;
+  padding: 0 var(--bz-space-2);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-bg);
+  font-size: var(--bz-text-base);
+}
+
+.checkout__payload {
+  font-family: var(--bz-font-mono);
+  word-break: break-all;
 }
 
 .checkout__error {

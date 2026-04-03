@@ -183,9 +183,11 @@ export interface CheckoutPublicSessionView {
  * 公开结账支付结果。
  */
 export interface CheckoutPayResponse {
-  subscriptionId: string;
+  subscriptionId: string | null;
   status: string;
   successUrl: string | null;
+  provider: string;
+  clientPayload: string | null;
 }
 
 export interface SubscriptionView {

@@ -75,13 +75,19 @@ export async function payCheckoutSession(
   apiBase: string,
   sessionId: string,
   providerReference?: string,
+  provider?: string,
+  returnUrl?: string,
 ): Promise<CheckoutPayResponse> {
   return requestPlatformApi<CheckoutPayResponse>(
     apiBase,
     `/platform-api/v1/checkout/sessions/${encodeURIComponent(sessionId)}/pay`,
     {
       method: "POST",
-      body: JSON.stringify(providerReference ? { providerReference } : {}),
+      body: JSON.stringify({
+        ...(providerReference ? { providerReference } : {}),
+        ...(provider ? { provider } : {}),
+        ...(returnUrl ? { returnUrl } : {}),
+      }),
     },
   );
 }

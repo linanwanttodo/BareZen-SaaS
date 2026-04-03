@@ -16,6 +16,7 @@ public record PaymentIntent(
         String currency,
         String status,
         String provider,
+        String clientPayload,
         String description,
         String createdAt,
         String updatedAt) {

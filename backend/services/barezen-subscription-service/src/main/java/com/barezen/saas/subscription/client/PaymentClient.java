@@ -22,4 +22,14 @@ public interface PaymentClient {
      * 确认支付意图。
      */
     PaymentIntent confirmIntent(UUID paymentIntentId, String providerReference);
+
+    /**
+     * 发起渠道支付。
+     */
+    PaymentIntent initiateIntent(UUID paymentIntentId, String successUrl, String cancelUrl);
+
+    /**
+     * 查询渠道支付结果。
+     */
+    PaymentIntent syncIntent(UUID paymentIntentId);
 }

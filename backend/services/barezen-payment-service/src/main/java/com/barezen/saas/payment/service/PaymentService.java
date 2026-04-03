@@ -34,7 +34,7 @@ public class PaymentService {
 
     private static final String DEFAULT_PROVIDER = "manual";
     private static final java.util.Set<String> SUPPORTED_PROVIDERS =
-            java.util.Set.of("manual", "stripe");
+            java.util.Set.of("manual", "stripe", "alipay", "wechat");
     private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
 
     private final PaymentIntentRepository paymentIntentRepository;

@@ -98,6 +98,46 @@ public class RestPaymentClient implements PaymentClient {
         }
     }
 
+    @Override
+    public PaymentIntent initiateIntent(UUID paymentIntentId, String successUrl,
+                                        String cancelUrl) {
+        try {
+            ApiEnvelope<PaymentIntent> envelope = restClient.post()
+                    .uri("/internal-api/v1/payments/intents/{id}/initiate", paymentIntentId)
+                    .body(Map.of("successUrl", successUrl, "cancelUrl", cancelUrl))
+                    .retrieve()
+                    .body(INTENT_TYPE);
+            if (envelope == null || envelope.data() == null) {
+                throw unavailable(null);
+            }
+            return envelope.data();
+        } catch (HttpClientErrorException exception) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "支付渠道拒绝了请求", Map.of("provider", "支付渠道不可用"));
+        } catch (RestClientException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    @Override
+    public PaymentIntent syncIntent(UUID paymentIntentId) {
+        try {
+            ApiEnvelope<PaymentIntent> envelope = restClient.post()
+                    .uri("/internal-api/v1/payments/intents/{id}/sync", paymentIntentId)
+                    .retrieve()
+                    .body(INTENT_TYPE);
+            if (envelope == null || envelope.data() == null) {
+                throw unavailable(null);
+            }
+            return envelope.data();
+        } catch (HttpClientErrorException exception) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "支付查询失败", Map.of("provider", "支付渠道不可用"));
+        } catch (RestClientException exception) {
+            throw unavailable(exception);
+        }
+    }
+
     private static BareZenException unavailable(Throwable cause) {
         return new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
                 "支付服务暂时不可用", Map.of("service", "支付服务"), cause);
