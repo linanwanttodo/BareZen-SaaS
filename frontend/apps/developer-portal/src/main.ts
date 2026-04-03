@@ -1,6 +1,7 @@
 import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
+import LoginPage from "./pages/LoginPage.vue";
 import WorkspacePage from "./pages/WorkspacePage.vue";
 import DocsPage from "./pages/DocsPage.vue";
 import "@barezen/ui/src/styles/tokens.css";
@@ -9,12 +10,13 @@ import "./styles/app.css";
 /**
  * 开发者门户路由。
  *
- * 只有工作区与文档入口两个真实页面，不创建业务页面。
+ * 工作区、登录与文档入口；工作区在登录后展示真实租户与应用。
  */
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/", redirect: "/workspace" },
+    { path: "/login", name: "login", component: LoginPage },
     { path: "/workspace", name: "workspace", component: WorkspacePage },
     { path: "/docs", name: "docs", component: DocsPage },
   ],

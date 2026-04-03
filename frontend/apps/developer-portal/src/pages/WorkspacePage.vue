@@ -2,36 +2,101 @@
 /**
  * 工作区首页。
  *
- * 展示真实环境配置：环境、API Base 与文档地址。
- * 开发者应用在管理后台的租户页面维护，门户不重复展示租户数据。
+ * 展示真实环境配置；登录后加载租户列表与所选租户的开发者应用。
  */
 import { onMounted, ref } from "vue";
-import { getPlatformEnvironment } from "@barezen/api-client";
-import type { PlatformEnvironmentResponse } from "@barezen/shared-types";
+import { getPlatformEnvironment, getTenantApplications, getTenants } from "@barezen/api-client";
+import type {
+  ApplicationView,
+  PlatformEnvironmentResponse,
+  TenantView,
+} from "@barezen/shared-types";
 import { StateBlock } from "@barezen/ui";
+import { PlatformApiError } from "@barezen/shared-utils";
+import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
-const state = ref<"loading" | "ready" | "error">("loading");
+const session = ref(readSession());
+const envState = ref<"loading" | "ready" | "error">("loading");
 const environment = ref<PlatformEnvironmentResponse | null>(null);
+const tenantState = ref<"idle" | "loading" | "ready" | "error">("idle");
+const tenants = ref<TenantView[]>([]);
+const selectedTenantId = ref("");
+const applicationState = ref<"idle" | "loading" | "ready" | "error">("idle");
+const applications = ref<ApplicationView[]>([]);
+const errorMessage = ref("");
 
-async function load() {
-  state.value = "loading";
+async function loadEnvironment(): Promise<void> {
+  envState.value = "loading";
   try {
     environment.value = await getPlatformEnvironment(apiBase);
-    state.value = "ready";
+    envState.value = "ready";
   } catch {
-    state.value = "error";
+    envState.value = "error";
   }
 }
 
-onMounted(load);
+async function loadTenants(): Promise<void> {
+  if (!session.value) {
+    return;
+  }
+  tenantState.value = "loading";
+  errorMessage.value = "";
+  try {
+    tenants.value = await getTenants(apiBase, session.value.accessToken);
+    selectedTenantId.value = tenants.value[0]?.id ?? "";
+    tenantState.value = "ready";
+    if (selectedTenantId.value) {
+      await loadApplications(selectedTenantId.value);
+    }
+  } catch (error) {
+    errorMessage.value = error instanceof PlatformApiError ? error.message : "租户加载失败";
+    tenantState.value = "error";
+  }
+}
+
+async function loadApplications(tenantId: string): Promise<void> {
+  if (!session.value || !tenantId) {
+    return;
+  }
+  applicationState.value = "loading";
+  try {
+    applications.value = await getTenantApplications(
+      apiBase,
+      tenantId,
+      session.value.accessToken,
+    );
+    applicationState.value = "ready";
+  } catch {
+    applicationState.value = "error";
+  }
+}
+
+async function onTenantChange(): Promise<void> {
+  await loadApplications(selectedTenantId.value);
+}
+
+function formatTime(value: string): string {
+  return new Date(value).toLocaleString("zh-CN");
+}
+
+onMounted(async () => {
+  await loadEnvironment();
+  await loadTenants();
+});
 </script>
 
 <template>
   <section>
     <h1 class="page-title">工作区</h1>
-    <StateBlock v-if="state === 'loading'" kind="loading" />
-    <StateBlock v-else-if="state === 'error'" kind="error" title="环境配置加载失败" @retry="load" />
+
+    <StateBlock v-if="envState === 'loading'" kind="loading" />
+    <StateBlock
+      v-else-if="envState === 'error'"
+      kind="error"
+      title="环境配置加载失败"
+      @retry="loadEnvironment"
+    />
     <template v-else>
       <div class="config-list">
         <div class="config-item">
@@ -47,7 +112,57 @@ onMounted(load);
           <span class="config-item__value config-item__value--mono">{{ environment?.docsUrl }}</span>
         </div>
       </div>
-      <p class="page-note">开发者应用由管理后台的租户页面创建与查看；门户提供环境入口与文档导航。</p>
+
+      <div v-if="!session" class="auth-hint">
+        <p class="page-note">登录后可查看租户与开发者应用。</p>
+        <RouterLink to="/login" class="auth-link">登录开发者门户</RouterLink>
+      </div>
+      <template v-else>
+        <StateBlock v-if="tenantState === 'loading'" kind="loading" />
+        <StateBlock
+          v-else-if="tenantState === 'error'"
+          kind="error"
+          title="租户加载失败"
+          @retry="loadTenants"
+        />
+        <StateBlock v-else-if="tenants.length === 0" kind="empty" title="暂无租户" />
+        <template v-else>
+          <label class="tenant-select">
+            <span>租户</span>
+            <select v-model="selectedTenantId" @change="onTenantChange">
+              <option v-for="tenant in tenants" :key="tenant.id" :value="tenant.id">
+                {{ tenant.name }} · {{ tenant.slug }}
+              </option>
+            </select>
+          </label>
+
+          <StateBlock v-if="applicationState === 'loading'" kind="loading" />
+          <StateBlock v-else-if="applicationState === 'error'" kind="error" title="应用加载失败" />
+          <StateBlock
+            v-else-if="applications.length === 0"
+            kind="empty"
+            title="暂无开发者应用"
+          />
+          <table v-else class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">应用</th>
+                <th scope="col">客户端 ID</th>
+                <th scope="col">状态</th>
+                <th scope="col">创建时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="application in applications" :key="application.id">
+                <td data-label="应用">{{ application.name }}</td>
+                <td data-label="客户端 ID" class="mono">{{ application.clientId }}</td>
+                <td data-label="状态">{{ application.status }}</td>
+                <td data-label="创建时间">{{ formatTime(application.createdAt) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </template>
+      </template>
     </template>
   </section>
 </template>
@@ -59,10 +174,17 @@ onMounted(load);
   font-weight: 600;
 }
 
+.page-note {
+  margin: 0 0 var(--bz-space-4);
+  font-size: var(--bz-text-sm);
+  color: var(--bz-color-text-secondary);
+}
+
 .config-list {
   display: flex;
   flex-direction: column;
   gap: var(--bz-space-3);
+  margin-bottom: var(--bz-space-5);
 }
 
 .config-item {
@@ -91,9 +213,92 @@ onMounted(load);
   word-break: break-all;
 }
 
-.page-note {
-  margin-top: var(--bz-space-4);
+.auth-hint {
+  padding: var(--bz-space-5);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-md);
+  background: var(--bz-color-bg);
+}
+
+.auth-link {
+  color: var(--bz-color-accent);
+  font-size: var(--bz-text-base);
+  text-decoration: none;
+}
+
+.auth-link:hover {
+  text-decoration: underline;
+}
+
+.tenant-select {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-2);
+  margin-bottom: var(--bz-space-4);
   font-size: var(--bz-text-sm);
   color: var(--bz-color-text-secondary);
+}
+
+.tenant-select select {
+  height: 34px;
+  min-width: 260px;
+  padding: 0 var(--bz-space-2);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-bg);
+  font-size: var(--bz-text-base);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bz-color-bg);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+}
+
+.data-table th,
+.data-table td {
+  padding: var(--bz-space-2) var(--bz-space-3);
+  border-bottom: var(--bz-border-width) solid var(--bz-color-border);
+  text-align: left;
+  font-size: var(--bz-text-sm);
+}
+
+.mono {
+  font-family: var(--bz-font-mono);
+  word-break: break-all;
+}
+
+@media (max-width: 720px) {
+  .tenant-select {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .tenant-select select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .data-table thead {
+    display: none;
+  }
+
+  .data-table tr {
+    display: block;
+    border-bottom: var(--bz-border-width) solid var(--bz-color-border);
+    padding: var(--bz-space-2) 0;
+  }
+
+  .data-table td {
+    display: flex;
+    justify-content: space-between;
+    border: none;
+  }
+
+  .data-table td::before {
+    content: attr(data-label);
+    color: var(--bz-color-text-secondary);
+  }
 }
 </style>

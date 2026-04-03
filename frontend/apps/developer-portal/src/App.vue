@@ -5,15 +5,27 @@
  * 环境选项来自平台环境端点；只有开发环境时只显示一个真实选项。
  * 不展示或伪造 API Key、密钥和租户业务数据。
  */
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { RouterView, useRoute, useRouter } from "vue-router";
 import { getPlatformEnvironment } from "@barezen/api-client";
 import type { PlatformEnvironmentResponse } from "@barezen/shared-types";
 import { StateBlock } from "@barezen/ui";
+import { clearSession, readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const state = ref<"loading" | "ready" | "error">("loading");
 const environment = ref<PlatformEnvironmentResponse | null>(null);
 const selected = ref("");
+const route = useRoute();
+const router = useRouter();
+const session = ref(readSession());
+const isLoginPage = computed(() => route.name === "login");
+
+function logout(): void {
+  clearSession();
+  session.value = null;
+  void router.replace("/login");
+}
 
 async function load() {
   state.value = "loading";
@@ -30,7 +42,8 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="workspace">
+  <RouterView v-if="isLoginPage" />
+  <div v-else class="workspace">
     <aside class="workspace__sidebar">
       <div class="workspace__brand">BareZen 开发者</div>
       <nav class="workspace__nav" aria-label="开发者导航">
@@ -61,6 +74,11 @@ onMounted(load);
           rel="noopener noreferrer"
           class="workspace__docs-link"
         >打开文档站</a>
+        <RouterLink v-if="!session" to="/login" class="workspace__auth-link">登录</RouterLink>
+        <template v-else>
+          <span class="workspace__user">{{ session.displayName }}</span>
+          <button class="workspace__logout" type="button" @click="logout">退出</button>
+        </template>
       </header>
       <main class="workspace__content">
         <RouterView />
@@ -151,6 +169,21 @@ onMounted(load);
   background: var(--bz-color-bg);
   font-size: var(--bz-text-sm);
   color: var(--bz-color-text-secondary);
+}
+
+.workspace__auth-link,
+.workspace__logout {
+  color: var(--bz-color-accent);
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: var(--bz-text-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.workspace__user {
+  color: var(--bz-color-text);
 }
 
 .workspace__docs-link {

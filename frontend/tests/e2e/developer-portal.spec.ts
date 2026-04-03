@@ -30,3 +30,12 @@ test("移动端环境选择器不横向溢出", async ({ page }) => {
   }));
   expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
 });
+
+test("开发者门户登录页渲染表单", async ({ page }) => {
+  test.skip(test.info().project.name !== "developer-portal", "仅限 developer-portal 项目");
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "登录开发者门户" })).toBeVisible();
+  await expect(page.getByLabel("邮箱")).toBeVisible();
+  await expect(page.getByLabel("密码")).toBeVisible();
+  await expect(page.locator("main")).toHaveCount(0);
+});
