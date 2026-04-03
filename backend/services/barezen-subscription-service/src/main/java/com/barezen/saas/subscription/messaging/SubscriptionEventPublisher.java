@@ -25,6 +25,7 @@ public class SubscriptionEventPublisher {
     public static final String EVENT_CANCELED = "subscription.subscription.canceled";
     public static final String EVENT_CANCEL_SCHEDULED = "subscription.subscription.cancel_scheduled";
     public static final String EVENT_RESUMED = "subscription.subscription.resumed";
+    public static final String EVENT_RENEWED = "subscription.subscription.renewed";
     public static final String EVENT_PAST_DUE = "subscription.subscription.past_due";
 
     private static final String PRODUCER = "barezen-subscription-service";

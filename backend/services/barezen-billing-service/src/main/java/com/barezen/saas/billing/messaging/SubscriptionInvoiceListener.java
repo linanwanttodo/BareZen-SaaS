@@ -17,43 +17,44 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 /**
- * 订阅创建事件消费者。
+ * 订阅账单事件消费者。
  *
- * <p>从事件读取订阅周期与套餐价格标识，生成并定稿首期账单。
- * 事件格式错误进入死信队列；目录不可用时跳过并记录日志。</p>
+ * <p>处理订阅创建与续费事件，按事件周期生成并定稿账单。
+ * 其他订阅事件忽略；格式错误进入死信队列，目录不可用时向上抛出保留现场。</p>
  */
 @Component
 @ConditionalOnProperty(name = "barezen.billing.events-enabled",
         havingValue = "true", matchIfMissing = true)
-public class SubscriptionCreatedListener {
+public class SubscriptionInvoiceListener {
 
-    public static final String EVENT_TYPE = "subscription.subscription.created";
+    public static final String EVENT_CREATED = "subscription.subscription.created";
+    public static final String EVENT_RENEWED = "subscription.subscription.renewed";
 
-    private static final Logger log = LoggerFactory.getLogger(SubscriptionCreatedListener.class);
+    private static final Logger log = LoggerFactory.getLogger(SubscriptionInvoiceListener.class);
 
     private final SubscriptionInvoiceService subscriptionInvoiceService;
 
-    public SubscriptionCreatedListener(SubscriptionInvoiceService subscriptionInvoiceService) {
+    public SubscriptionInvoiceListener(SubscriptionInvoiceService subscriptionInvoiceService) {
         this.subscriptionInvoiceService = subscriptionInvoiceService;
     }
 
-    @RabbitListener(queues = "#{@subscriptionCreatedQueue.name}")
+    @RabbitListener(queues = "#{@subscriptionInvoiceQueue.name}")
     public void onMessage(Message message) {
         EventEnvelope envelope;
         try {
             envelope = EnvelopeCodec.decode(message.getBody());
         } catch (EventContractException exception) {
-            log.error("订阅创建事件无法解析，转入死信队列");
+            log.error("订阅账单事件无法解析，转入死信队列");
             throw new AmqpRejectAndDontRequeueException("事件格式不合法", exception);
         }
-        if (!EVENT_TYPE.equals(envelope.eventType())) {
-            log.warn("收到非订阅创建事件，忽略: eventType={}", envelope.eventType());
+        if (!EVENT_CREATED.equals(envelope.eventType())
+                && !EVENT_RENEWED.equals(envelope.eventType())) {
             return;
         }
         try {
             SubscriptionInvoiceCommand command = toCommand(envelope);
             if (command == null) {
-                log.warn("订阅创建事件字段不完整，跳过账单: eventId={}", envelope.eventId());
+                log.warn("订阅事件字段不完整，跳过账单: eventId={}", envelope.eventId());
                 return;
             }
             subscriptionInvoiceService.createForSubscription(command)

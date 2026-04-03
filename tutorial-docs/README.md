@@ -81,6 +81,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 42 | [42-tenant-applications.md](42-tenant-applications.md) | 开发者应用管理界面 | 已提交 |
 | 43 | [43-subscription-welcome.md](43-subscription-welcome.md) | 订阅欢迎通知 | 已提交 |
 | 44 | [44-outbox-events.md](44-outbox-events.md) | 事件 Outbox | 已提交 |
+| 45 | [45-subscription-renewal.md](45-subscription-renewal.md) | 订阅续费与续费账单 | 已提交 |
 
 ## 4. 提交记录
 

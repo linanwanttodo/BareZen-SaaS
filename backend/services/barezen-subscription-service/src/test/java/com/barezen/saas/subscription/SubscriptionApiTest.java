@@ -15,6 +15,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -287,6 +288,41 @@ class SubscriptionApiTest {
                 MAPPER.writeValueAsString(Map.of("atPeriodEnd", false)));
         assertEquals(200, repeat.statusCode(), repeat.body());
         assertEquals("CANCELED", dataOf(repeat.body()).get("status"));
+    }
+
+    @Test
+    void renewsActiveSubscriptionAndExtendsPeriod() throws Exception {
+        Fixture fixture = newSubscription();
+        Map<String, Object> before = fixture.subscription();
+        Instant oldEnd = Instant.parse((String) before.get("currentPeriodEnd"));
+
+        HttpResponse<String> response = post(BASE + "/subscriptions/"
+                + fixture.subscriptionId() + "/renew",
+                MAPPER.writeValueAsString(Map.of(
+                        "paymentReference", "renew_" + UUID.randomUUID())));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals("ACTIVE", data.get("status"));
+        Instant newStart = Instant.parse((String) data.get("currentPeriodStart"));
+        assertTrue(Math.abs(Duration.between(oldEnd, newStart).toNanos()) <= 1_000);
+        assertEquals(Duration.ofDays(30), Duration.between(
+                Instant.parse((String) data.get("currentPeriodStart")),
+                Instant.parse((String) data.get("currentPeriodEnd"))));
+    }
+
+    @Test
+    void canceledSubscriptionCannotBeRenewed() throws Exception {
+        Fixture fixture = newSubscription();
+        assertEquals(200, post(BASE + "/subscriptions/" + fixture.subscriptionId() + "/cancel",
+                MAPPER.writeValueAsString(Map.of("atPeriodEnd", false))).statusCode());
+
+        HttpResponse<String> response = post(BASE + "/subscriptions/"
+                + fixture.subscriptionId() + "/renew",
+                MAPPER.writeValueAsString(Map.of(
+                        "paymentReference", "renew_" + UUID.randomUUID())));
+
+        assertEquals(409, response.statusCode(), response.body());
     }
 
     @Test

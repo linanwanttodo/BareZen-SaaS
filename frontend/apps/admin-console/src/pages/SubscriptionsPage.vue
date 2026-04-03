@@ -2,13 +2,14 @@
 /**
  * 订阅查询与取消。
  *
- * 先按邮箱定位客户，再列出该客户的订阅；所有变化来自订阅服务。
+ * 先按邮箱定位客户，再列出该客户的订阅；支持到期取消、立即取消、恢复与续费。
  */
 import { ref } from "vue";
 import {
   cancelSubscription,
   getCustomerByEmail,
   getSubscriptions,
+  renewSubscription,
   resumeSubscription,
 } from "@barezen/api-client";
 import type { CustomerView, SubscriptionView } from "@barezen/shared-types";
@@ -23,6 +24,7 @@ const state = ref<"idle" | "loading" | "ready" | "error">("idle");
 const customer = ref<CustomerView | null>(null);
 const subscriptions = ref<SubscriptionView[]>([]);
 const actionError = ref("");
+const renewReference = ref("");
 
 function token(): string | undefined {
   return readSession()?.accessToken;
@@ -50,6 +52,26 @@ async function cancel(subscription: SubscriptionView, atPeriodEnd: boolean): Pro
     replace(updated);
   } catch (error) {
     actionError.value = error instanceof PlatformApiError ? error.message : "取消失败";
+  }
+}
+
+async function renew(subscription: SubscriptionView): Promise<void> {
+  actionError.value = "";
+  if (!renewReference.value.trim()) {
+    actionError.value = "续费需要填写支付凭据";
+    return;
+  }
+  try {
+    const updated = await renewSubscription(
+      apiBase,
+      subscription.id,
+      renewReference.value.trim(),
+      token(),
+    );
+    replace(updated);
+    renewReference.value = "";
+  } catch (error) {
+    actionError.value = error instanceof PlatformApiError ? error.message : "续费失败";
   }
 }
 
@@ -102,6 +124,10 @@ function formatStatus(status: string): string {
     <StateBlock v-else-if="state === 'error'" kind="error" title="订阅查询失败" @retry="search" />
     <template v-else-if="customer">
       <p class="customer-line">{{ customer.name }} · {{ customer.email }}</p>
+      <label class="renew-field">
+        <span>续费支付凭据</span>
+        <input v-model="renewReference" placeholder="支付渠道返回的凭据" />
+      </label>
       <StateBlock v-if="subscriptions.length === 0" kind="empty" title="该客户暂无订阅" />
       <table v-else class="data-table">
         <thead>
@@ -125,11 +151,18 @@ function formatStatus(status: string): string {
                 <button type="button" class="danger" @click="cancel(item, false)">立即取消</button>
               </template>
               <button
-                v-else-if="item.status === 'ACTIVE' && item.cancelAtPeriodEnd"
+                v-if="item.status === 'ACTIVE' && item.cancelAtPeriodEnd"
                 type="button"
                 @click="resume(item)"
               >
                 恢复订阅
+              </button>
+              <button
+                v-if="item.status === 'ACTIVE' || item.status === 'PAST_DUE'"
+                type="button"
+                @click="renew(item)"
+              >
+                续费
               </button>
             </td>
           </tr>
@@ -185,6 +218,24 @@ function formatStatus(status: string): string {
   background: var(--bz-color-accent);
   color: #ffffff;
   cursor: pointer;
+}
+
+.renew-field {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-2);
+  margin-bottom: var(--bz-space-3);
+  font-size: var(--bz-text-sm);
+  color: var(--bz-color-text-secondary);
+}
+
+.renew-field input {
+  height: 32px;
+  min-width: 240px;
+  padding: 0 var(--bz-space-2);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-sm);
+  font-size: var(--bz-text-base);
 }
 
 .actions {

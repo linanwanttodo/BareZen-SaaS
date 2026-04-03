@@ -7,6 +7,7 @@ import com.barezen.saas.billing.invoice.InvoiceRepository;
 import com.barezen.saas.billing.web.AddInvoiceLineRequest;
 import com.barezen.saas.billing.web.CreateInvoiceRequest;
 import com.barezen.saas.billing.web.InvoiceView;
+import com.barezen.saas.billing.web.MarkInvoicePaidRequest;
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import java.time.Duration;
@@ -86,7 +87,10 @@ public class SubscriptionInvoiceService {
         billingService.addLine(draft.id(), new AddInvoiceLineRequest(
                 describe(detail.get(), command.periodStart(), command.periodEnd()),
                 1, detail.get().unitAmount()));
-        return Optional.of(billingService.finalizeInvoice(draft.id()));
+        InvoiceView finalized = billingService.finalizeInvoice(draft.id());
+        // 订阅创建与续费都以支付成功为前提，首期账单直接登记为已付款
+        return Optional.of(billingService.markPaid(finalized.id(),
+                new MarkInvoicePaidRequest(detail.get().unitAmount())));
     }
 
     private static UUID requireId(UUID id, String field, String label) {

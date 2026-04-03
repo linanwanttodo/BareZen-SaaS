@@ -146,6 +146,7 @@
 | GET | `/admin-api/v1/subscriptions/subscriptions?customerId=` | 客户订阅列表 |
 | POST | `/admin-api/v1/subscriptions/subscriptions/{id}/cancel` | 取消订阅 |
 | POST | `/admin-api/v1/subscriptions/subscriptions/{id}/resume` | 撤销周期末取消 |
+| POST | `/admin-api/v1/subscriptions/subscriptions/{id}/renew` | 续费并顺延周期 |
 
 ### 支付
 

@@ -20,6 +20,7 @@ import com.barezen.saas.billing.service.SubscriptionInvoiceService;
 import com.barezen.saas.billing.web.AddInvoiceLineRequest;
 import com.barezen.saas.billing.web.CreateInvoiceRequest;
 import com.barezen.saas.billing.web.InvoiceView;
+import com.barezen.saas.billing.web.MarkInvoicePaidRequest;
 import com.barezen.saas.common.core.error.BareZenException;
 import java.time.Instant;
 import java.util.Optional;
@@ -55,15 +56,21 @@ class SubscriptionInvoiceServiceTest {
         InvoiceView draft = mock(InvoiceView.class);
         when(draft.id()).thenReturn(UUID.randomUUID());
         InvoiceView finalized = mock(InvoiceView.class);
+        UUID finalizedId = UUID.randomUUID();
+        when(finalized.id()).thenReturn(finalizedId);
+        InvoiceView paid = mock(InvoiceView.class);
         when(billingService.createInvoice(any(CreateInvoiceRequest.class))).thenReturn(draft);
         when(billingService.finalizeInvoice(draft.id())).thenReturn(finalized);
+        when(billingService.markPaid(any(), any(MarkInvoicePaidRequest.class)))
+                .thenReturn(paid);
 
         Optional<InvoiceView> result = service.createForSubscription(command);
 
         assertTrue(result.isPresent());
-        assertEquals(finalized, result.get());
+        assertEquals(paid, result.get());
         verify(billingService).addLine(any(), any(AddInvoiceLineRequest.class));
         verify(billingService).finalizeInvoice(draft.id());
+        verify(billingService).markPaid(any(), any(MarkInvoicePaidRequest.class));
     }
 
     @Test

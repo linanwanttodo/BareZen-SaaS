@@ -23,7 +23,8 @@ import org.springframework.context.annotation.Configuration;
 public class BillingMessagingConfiguration {
 
     public static final String CONSUMER_SERVICE = "billing-service";
-    public static final String SUBSCRIPTION_PURPOSE = "subscription-created";
+    public static final String SUBSCRIPTION_PURPOSE = "subscription-invoices";
+    public static final String SUBSCRIPTION_PATTERN = "subscription.subscription.*";
 
     @Bean
     public RabbitAdmin billingRabbitAdmin(ConnectionFactory connectionFactory) {
@@ -41,23 +42,23 @@ public class BillingMessagingConfiguration {
     }
 
     @Bean
-    public Queue subscriptionCreatedQueue() {
+    public Queue subscriptionInvoiceQueue() {
         return TopologyDeclarer.consumerQueue(CONSUMER_SERVICE, SUBSCRIPTION_PURPOSE);
     }
 
     @Bean
-    public Queue subscriptionCreatedDeadLetterQueue() {
+    public Queue subscriptionInvoiceDeadLetterQueue() {
         return TopologyDeclarer.deadLetterQueue(CONSUMER_SERVICE, SUBSCRIPTION_PURPOSE);
     }
 
     @Bean
-    public Binding subscriptionCreatedBinding() {
+    public Binding subscriptionInvoiceBinding() {
         return TopologyDeclarer.bindConsumerQueue(CONSUMER_SERVICE, SUBSCRIPTION_PURPOSE,
-                SubscriptionCreatedListener.EVENT_TYPE);
+                SUBSCRIPTION_PATTERN);
     }
 
     @Bean
-    public Binding subscriptionCreatedDeadLetterBinding() {
+    public Binding subscriptionInvoiceDeadLetterBinding() {
         return TopologyDeclarer.bindDeadLetterQueue(CONSUMER_SERVICE, SUBSCRIPTION_PURPOSE);
     }
 

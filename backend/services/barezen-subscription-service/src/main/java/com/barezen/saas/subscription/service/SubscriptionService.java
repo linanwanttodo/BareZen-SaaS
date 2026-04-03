@@ -22,6 +22,7 @@ import com.barezen.saas.subscription.web.CompleteCheckoutSessionRequest;
 import com.barezen.saas.subscription.web.CreateCheckoutSessionRequest;
 import com.barezen.saas.subscription.web.CreateCustomerRequest;
 import com.barezen.saas.subscription.web.CustomerView;
+import com.barezen.saas.subscription.web.RenewSubscriptionRequest;
 import com.barezen.saas.subscription.web.SubscriptionView;
 import java.time.Duration;
 import java.time.Instant;
@@ -324,6 +325,50 @@ public class SubscriptionService {
                 "cancelAtPeriodEnd=false");
         subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_RESUMED,
                 subscription, "cancelAtPeriodEnd=false");
+        return toView(subscription);
+    }
+
+    /**
+     * 续费订阅：以当前周期长度为新周期，状态恢复为 ACTIVE。
+     */
+    @Transactional
+    public SubscriptionView renewSubscription(UUID subscriptionId,
+                                             RenewSubscriptionRequest request) {
+        SubscriptionEntity subscription = subscriptionRepository
+                .findByIdForUpdate(requireId(subscriptionId, "subscriptionId"))
+                .orElseThrow(SubscriptionService::subscriptionNotFound);
+        if (subscription.getStatus() != SubscriptionStatus.ACTIVE
+                && subscription.getStatus() != SubscriptionStatus.PAST_DUE) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "当前订阅不能续费", Map.of("status", "只有 ACTIVE 或 PAST_DUE 订阅可以续费"));
+        }
+        if (request == null) {
+            throw invalid("request", "请求体不能为空");
+        }
+        String paymentReference = SubscriptionRules.requirePaymentReference(
+                request.paymentReference());
+        Instant now = Instant.now();
+        Instant periodStart = subscription.getCurrentPeriodStart();
+        Instant periodEnd = subscription.getCurrentPeriodEnd();
+        if (periodStart == null || periodEnd == null || !periodEnd.isAfter(periodStart)) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "订阅周期异常", Map.of("period", "订阅周期不合法"));
+        }
+        Duration period = Duration.between(periodStart, periodEnd);
+        Instant newStart = periodEnd.isAfter(now) ? periodEnd : now;
+        Instant newEnd = newStart.plus(period);
+
+        subscription.setStatus(SubscriptionStatus.ACTIVE);
+        subscription.setCancelAtPeriodEnd(false);
+        subscription.setCanceledAt(null);
+        subscription.setCurrentPeriodStart(newStart);
+        subscription.setCurrentPeriodEnd(newEnd);
+        subscription.setUpdatedAt(now);
+        subscriptionRepository.save(subscription);
+        appendEvent(subscription.getId(), SubscriptionEventType.RENEWED,
+                "paymentReference=" + paymentReference);
+        subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_RENEWED,
+                subscription, "paymentReference=" + paymentReference);
         return toView(subscription);
     }
 

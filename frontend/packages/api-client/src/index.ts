@@ -281,6 +281,23 @@ export async function cancelSubscription(
   );
 }
 
+export async function renewSubscription(
+  apiBase: string,
+  subscriptionId: string,
+  paymentReference: string,
+  accessToken?: string,
+): Promise<SubscriptionView> {
+  return requestPlatformApi<SubscriptionView>(
+    apiBase,
+    `/admin-api/v1/subscriptions/subscriptions/${encodeURIComponent(subscriptionId)}/renew`,
+    {
+      method: "POST",
+      body: JSON.stringify({ paymentReference }),
+      headers: authHeaders(accessToken),
+    },
+  );
+}
+
 export async function resumeSubscription(
   apiBase: string,
   subscriptionId: string,

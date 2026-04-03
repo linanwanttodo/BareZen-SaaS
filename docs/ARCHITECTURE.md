@@ -11,7 +11,7 @@ BareZen-SaaS 由 Spring Boot 微服务、Vue 前端与本地基础设施组成�
 | barezen-identity-service | identity_db | 用户、角色、登录、访问令牌与刷新令牌 |
 | barezen-tenant-service | tenant_db | 租户、成员、开发者应用 |
 | barezen-catalog-service | catalog_db | 产品、套餐、价格 |
-| barezen-subscription-service | subscription_db | 客户、结账会话、订阅生命周期与托管结账 |
+| barezen-subscription-service | subscription_db | 客户、结账会话、订阅生命周期、续费与托管结账 |
 | barezen-payment-service | payment_db | 支付意图、确认、退款 |
 | barezen-billing-service | billing_db | 草稿、明细、finalize、付款登记、作废与订阅自动出账 |
 | barezen-usage-service | usage_db | 计量、事件幂等写入与区间聚合 |

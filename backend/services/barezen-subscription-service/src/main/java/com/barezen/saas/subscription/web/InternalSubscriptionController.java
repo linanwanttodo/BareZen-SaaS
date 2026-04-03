@@ -91,6 +91,14 @@ public class InternalSubscriptionController {
                 parseUuid(id, "订阅 ID"), request));
     }
 
+    @PostMapping("/subscriptions/{id}/renew")
+    public ApiResponse<SubscriptionView> renewSubscription(
+            @PathVariable String id,
+            @RequestBody(required = false) RenewSubscriptionRequest request) {
+        return ApiResponse.ok(subscriptionService.renewSubscription(
+                parseUuid(id, "subscriptionId"), request));
+    }
+
     @PostMapping("/subscriptions/{id}/resume")
     public ApiResponse<SubscriptionView> resumeSubscription(@PathVariable String id) {
         return ApiResponse.ok(subscriptionService.resumeSubscription(

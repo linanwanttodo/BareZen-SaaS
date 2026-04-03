@@ -68,6 +68,7 @@
 | `subscription.subscription.cancel_scheduled` | 计划周期末取消 |
 | `subscription.subscription.canceled` | 立即取消或周期末执行取消 |
 | `subscription.subscription.resumed` | 撤销周期末取消 |
+| `subscription.subscription.renewed` | 支付后顺延周期 |
 | `subscription.subscription.past_due` | 周期结束未续费 |
 
 `data` 字段：
@@ -87,7 +88,7 @@
 消费者：
 
 1. Webhook 服务按端点订阅过滤后投递。
-2. 账单服务按目录价格生成首期账单并定稿。
+2. 账单服务按目录价格生成首期或续费账单，并登记为已付款。
 3. 通知服务按客户邮箱发送欢迎邮件。
 
 ## 5. 消费约定

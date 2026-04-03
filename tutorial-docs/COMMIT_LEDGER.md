@@ -50,3 +50,4 @@
 | 42 | 42-tenant-applications.md | feat: 添加开发者应用管理界面 | 已提交 |
 | 43 | 43-subscription-welcome.md | feat: 发送订阅欢迎通知 | 已提交 |
 | 44 | 44-outbox-events.md | feat: 使用 Outbox 可靠发布事件 | 已提交 |
+| 45 | 45-subscription-renewal.md | feat: 实现订阅续费与续费账单 | 已提交 |
