@@ -57,6 +57,12 @@ spring:
                 - Path=/admin-api/v1/catalog/**
               filters:
                 - RewritePath=/admin-api/v1/catalog(?<segment>.*), /internal-api/v1/catalog${segment}
+            - id: payment-callbacks
+              uri: ${BAREZEN_PAYMENT_URI:http://127.0.0.1:8085}
+              predicates:
+                - Path=/platform-api/v1/payments/callbacks/**
+              filters:
+                - RewritePath=/platform-api/v1/payments/callbacks(?<segment>.*), /internal-api/v1/payments/callbacks${segment}
             - id: subscription-admin
               uri: ${BAREZEN_SUBSCRIPTION_URI:http://127.0.0.1:8084}
               predicates:

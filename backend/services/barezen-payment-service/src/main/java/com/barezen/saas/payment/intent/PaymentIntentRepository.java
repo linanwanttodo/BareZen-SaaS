@@ -16,6 +16,8 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntentEnti
 
     Optional<PaymentIntentEntity> findByIdempotencyKey(String idempotencyKey);
 
+    Optional<PaymentIntentEntity> findByProviderReference(String providerReference);
+
     List<PaymentIntentEntity> findByCustomerIdOrderByCreatedAtDesc(UUID customerId);
 
     /**

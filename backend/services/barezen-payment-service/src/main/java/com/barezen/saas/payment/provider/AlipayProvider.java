@@ -13,6 +13,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -97,6 +98,39 @@ public class AlipayProvider implements PaymentProvider {
         String sign = sign(params);
         String url = gateway + "?" + encode(params) + "&sign=" + urlEncode(sign);
         return Optional.of(new ProviderCheckout(intent.getId().toString(), url));
+    }
+
+    /**
+     * 校验异步通知签名，返回 out_trade_no；签名或交易状态不合法时返回空。
+     */
+    public Optional<String> verifyNotify(Map<String, String> params) {
+        if (appId.isBlank() || privateKey.isBlank() || alipayPublicKey.isBlank()) {
+            return Optional.empty();
+        }
+        String signature = params.get("sign");
+        if (signature == null || signature.isBlank()) {
+            return Optional.empty();
+        }
+        Map<String, String> signed = new TreeMap<>();
+        params.forEach((key, value) -> {
+            if (!"sign".equals(key) && !"sign_type".equals(key) && value != null
+                    && !value.isBlank()) {
+                signed.put(key, value);
+            }
+        });
+        String content = signed.entrySet().stream()
+                .map(entry -> entry.getKey() + "=" + entry.getValue())
+                .collect(Collectors.joining("&"));
+        if (!RsaSignatures.verify(RsaSignatures.publicKey(alipayPublicKey), content, signature)) {
+            return Optional.empty();
+        }
+        String status = params.getOrDefault("trade_status", "");
+        if (!"TRADE_SUCCESS".equals(status) && !"TRADE_FINISHED".equals(status)) {
+            return Optional.empty();
+        }
+        String outTradeNo = params.get("out_trade_no");
+        return outTradeNo == null || outTradeNo.isBlank()
+                ? Optional.empty() : Optional.of(outTradeNo);
     }
 
     @Override

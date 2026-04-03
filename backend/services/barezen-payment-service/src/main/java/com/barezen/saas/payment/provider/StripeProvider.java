@@ -4,6 +4,7 @@ import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.payment.intent.PaymentIntentEntity;
 import com.barezen.saas.payment.refund.RefundEntity;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
@@ -39,12 +40,15 @@ public class StripeProvider implements PaymentProvider {
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
 
     private final String secretKey;
+    private final String webhookSecret;
     private final RestClient restClient;
 
     public StripeProvider(
             @Value("${barezen.payments.stripe.secret-key:}") String secretKey,
+            @Value("${barezen.payments.stripe.webhook-secret:}") String webhookSecret,
             @Value("${barezen.payments.stripe.api-base:https://api.stripe.com}") String apiBase) {
         this.secretKey = secretKey == null ? "" : secretKey.trim();
+        this.webhookSecret = webhookSecret == null ? "" : webhookSecret.trim();
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(CONNECT_TIMEOUT);
         requestFactory.setReadTimeout(READ_TIMEOUT);
@@ -132,6 +136,68 @@ public class StripeProvider implements PaymentProvider {
             throw unavailable(exception);
         } catch (RestClientException exception) {
             throw unavailable(exception);
+        }
+    }
+
+    /**
+     * 校验 Stripe Webhook 签名，返回已完成的 Checkout Session ID。
+     */
+    public Optional<String> parseWebhook(Map<String, String> headers, String body) {
+        if (webhookSecret.isBlank() || body == null) {
+            return Optional.empty();
+        }
+        String header = headers.entrySet().stream()
+                .filter(entry -> entry.getKey().equalsIgnoreCase("Stripe-Signature"))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElse(null);
+        if (header == null) {
+            return Optional.empty();
+        }
+        String timestamp = null;
+        String signature = null;
+        for (String part : header.split(",")) {
+            String[] pair = part.split("=", 2);
+            if (pair.length == 2 && "t".equals(pair[0])) {
+                timestamp = pair[1];
+            }
+            if (pair.length == 2 && "v1".equals(pair[0])) {
+                signature = pair[1];
+            }
+        }
+        if (timestamp == null || signature == null) {
+            return Optional.empty();
+        }
+        String expected = hmac(webhookSecret, timestamp + "." + body);
+        if (!expected.equalsIgnoreCase(signature)) {
+            return Optional.empty();
+        }
+        try {
+            JsonNode root = MAPPER.readTree(body);
+            String type = root.path("type").asString("");
+            if (!"checkout.session.completed".equals(type)) {
+                return Optional.empty();
+            }
+            JsonNode object = root.path("data").path("object");
+            if (!"paid".equals(object.path("payment_status").asString(""))) {
+                return Optional.empty();
+            }
+            String id = object.path("id").asString("");
+            return id.isBlank() ? Optional.empty() : Optional.of(id);
+        } catch (RuntimeException exception) {
+            return Optional.empty();
+        }
+    }
+
+    private static String hmac(String secret, String content) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(
+                    secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return java.util.HexFormat.of().formatHex(
+                    mac.doFinal(content.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Stripe Webhook 签名计算失败", exception);
         }
     }
 

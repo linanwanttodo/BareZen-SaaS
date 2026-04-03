@@ -70,7 +70,7 @@ class ChannelProviderTest {
     void wechatCreatesNativeOrderAndQueriesState() {
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
         WechatProvider provider = new WechatProvider("1900000001", "wx0000000000000001",
-                "SERIAL123", privateKey, "https://example.com/notify", base);
+                "SERIAL123", privateKey, "https://example.com/notify", "", "", base);
 
         Optional<ProviderCheckout> checkout = provider.createCheckout(intent(),
                 new PaymentInitiation("https://example.com/return", "https://example.com/cancel"));
@@ -78,6 +78,50 @@ class ChannelProviderTest {
         assertTrue(checkout.isPresent());
         assertEquals("weixin://wxpay/bizpayurl?pr=test", checkout.get().clientPayload());
         assertEquals(Optional.of(true), provider.queryPaid(intent()));
+    }
+
+    @Test
+    void alipayVerifiesSignedNotification() throws Exception {
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        AlipayProvider provider = new AlipayProvider("2021000000000000", privateKey, publicKey,
+                "https://example.com/notify", base + "/gateway.do");
+        java.util.Map<String, String> params = new java.util.TreeMap<>();
+        params.put("out_trade_no", "intent-1");
+        params.put("trade_status", "TRADE_SUCCESS");
+        String content = "out_trade_no=intent-1&trade_status=TRADE_SUCCESS";
+        params.put("sign", RsaSignatures.sign(RsaSignatures.privateKey(privateKey), content));
+
+        assertEquals(Optional.of("intent-1"), provider.verifyNotify(params));
+    }
+
+    @Test
+    void wechatVerifiesAndDecryptsNotification() throws Exception {
+        String apiV3Key = "0123456789abcdef0123456789abcdef";
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        WechatProvider provider = new WechatProvider("1900000001", "wx1", "SERIAL123",
+                privateKey, "https://example.com/notify", apiV3Key, publicKey, base);
+        String payload = "{\"out_trade_no\":\"intent-2\",\"trade_state\":\"SUCCESS\"}";
+        javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,
+                new javax.crypto.spec.SecretKeySpec(apiV3Key.getBytes(StandardCharsets.UTF_8),
+                        "AES"),
+                new javax.crypto.spec.GCMParameterSpec(128, "123456789012".getBytes(
+                        StandardCharsets.UTF_8)));
+        cipher.updateAAD("transaction".getBytes(StandardCharsets.UTF_8));
+        String ciphertext = Base64.getEncoder().encodeToString(
+                cipher.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+        String body = "{\"resource\":{\"ciphertext\":\"" + ciphertext
+                + "\",\"nonce\":\"123456789012\",\"associated_data\":\"transaction\"}}";
+        String timestamp = "1700000000";
+        String nonce = "nonce123";
+        String signature = RsaSignatures.sign(RsaSignatures.privateKey(privateKey),
+                timestamp + "\n" + nonce + "\n" + body + "\n");
+        java.util.Map<String, String> headers = java.util.Map.of(
+                "Wechatpay-Timestamp", timestamp,
+                "Wechatpay-Nonce", nonce,
+                "Wechatpay-Signature", signature);
+
+        assertEquals(Optional.of("intent-2"), provider.parseNotify(headers, body));
     }
 
     private static PaymentIntentEntity intent() {

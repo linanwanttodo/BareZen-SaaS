@@ -6,6 +6,7 @@ import com.barezen.saas.payment.intent.PaymentIntentEntity;
 import com.barezen.saas.payment.refund.RefundEntity;
 import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
+import java.util.Base64;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -44,6 +45,8 @@ public class WechatProvider implements PaymentProvider {
     private final String serialNo;
     private final String privateKeyBase64;
     private final String notifyUrl;
+    private final String apiV3Key;
+    private final String platformPublicKey;
     private final String apiBase;
     private final RestClient restClient;
 
@@ -53,6 +56,8 @@ public class WechatProvider implements PaymentProvider {
             @Value("${barezen.payments.wechat.serial-no:}") String serialNo,
             @Value("${barezen.payments.wechat.private-key:}") String privateKey,
             @Value("${barezen.payments.wechat.notify-url:}") String notifyUrl,
+            @Value("${barezen.payments.wechat.api-v3-key:}") String apiV3Key,
+            @Value("${barezen.payments.wechat.platform-public-key:}") String platformPublicKey,
             @Value("${barezen.payments.wechat.api-base:https://api.mch.weixin.qq.com}")
             String apiBase) {
         this.mchId = mchId == null ? "" : mchId.trim();
@@ -60,6 +65,8 @@ public class WechatProvider implements PaymentProvider {
         this.serialNo = serialNo == null ? "" : serialNo.trim();
         this.privateKeyBase64 = privateKey == null ? "" : privateKey.trim();
         this.notifyUrl = notifyUrl == null ? "" : notifyUrl.trim();
+        this.apiV3Key = apiV3Key == null ? "" : apiV3Key.trim();
+        this.platformPublicKey = platformPublicKey == null ? "" : platformPublicKey.trim();
         this.apiBase = apiBase;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(3));
@@ -115,6 +122,69 @@ public class WechatProvider implements PaymentProvider {
         } catch (RestClientException exception) {
             throw unavailable(exception);
         }
+    }
+
+    /**
+     * 校验并解密支付通知，返回 out_trade_no；签名、解密或状态不合法时返回空。
+     */
+    public Optional<String> parseNotify(Map<String, String> headers, String body) {
+        if (apiV3Key.isBlank() || platformPublicKey.isBlank() || body == null) {
+            return Optional.empty();
+        }
+        String timestamp = header(headers, "Wechatpay-Timestamp");
+        String nonce = header(headers, "Wechatpay-Nonce");
+        String signature = header(headers, "Wechatpay-Signature");
+        if (timestamp == null || nonce == null || signature == null) {
+            return Optional.empty();
+        }
+        String content = timestamp + "\n" + nonce + "\n" + body + "\n";
+        if (!RsaSignatures.verify(RsaSignatures.publicKey(platformPublicKey), content,
+                signature)) {
+            return Optional.empty();
+        }
+        try {
+            JsonNode root = MAPPER.readTree(body);
+            JsonNode resource = root.path("resource");
+            String ciphertext = resource.path("ciphertext").asString("");
+            String resourceNonce = resource.path("nonce").asString("");
+            String associated = resource.path("associated_data").asString("");
+            if (ciphertext.isBlank() || resourceNonce.isBlank()) {
+                return Optional.empty();
+            }
+            byte[] plain = decrypt(ciphertext, resourceNonce, associated);
+            JsonNode payload = MAPPER.readTree(new String(plain, StandardCharsets.UTF_8));
+            if (!"SUCCESS".equals(payload.path("trade_state").asString(""))) {
+                return Optional.empty();
+            }
+            String outTradeNo = payload.path("out_trade_no").asString("");
+            return outTradeNo.isBlank() ? Optional.empty() : Optional.of(outTradeNo);
+        } catch (RuntimeException exception) {
+            log.warn("微信支付通知解密失败");
+            return Optional.empty();
+        }
+    }
+
+    private byte[] decrypt(String ciphertext, String nonce, String associated) {
+        try {
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            javax.crypto.spec.SecretKeySpec key = new javax.crypto.spec.SecretKeySpec(
+                    apiV3Key.getBytes(StandardCharsets.UTF_8), "AES");
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, key,
+                    new javax.crypto.spec.GCMParameterSpec(128,
+                            nonce.getBytes(StandardCharsets.UTF_8)));
+            cipher.updateAAD(associated.getBytes(StandardCharsets.UTF_8));
+            return cipher.doFinal(Base64.getDecoder().decode(ciphertext));
+        } catch (Exception exception) {
+            throw new IllegalStateException("微信支付通知解密失败", exception);
+        }
+    }
+
+    private static String header(Map<String, String> headers, String name) {
+        return headers.entrySet().stream()
+                .filter(entry -> entry.getKey().equalsIgnoreCase(name))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElse(null);
     }
 
     @Override

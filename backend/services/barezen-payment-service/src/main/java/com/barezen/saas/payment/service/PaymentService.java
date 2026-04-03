@@ -171,6 +171,46 @@ public class PaymentService {
     }
 
     /**
+     * 渠道异步通知确认。identifier 为渠道侧订单号或会话号。
+     */
+    @Transactional
+    public PaymentIntentView confirmByCallback(String provider, String identifier) {
+        String normalized = provider == null ? "" : provider.trim().toLowerCase(
+                java.util.Locale.ROOT);
+        PaymentIntentEntity found = "stripe".equals(normalized)
+                ? paymentIntentRepository.findByProviderReference(identifier).orElse(null)
+                : findByIdentifier(identifier);
+        if (found == null) {
+            throw new BareZenException(CommonErrorCode.NOT_FOUND,
+                    "支付意图不存在", Map.of("intent", "渠道通知对应的支付意图不存在"));
+        }
+        PaymentIntentEntity intent = requireIntentForUpdate(found.getId());
+        if (!intent.getProvider().equals(normalized)) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付渠道不匹配", Map.of("provider", "通知渠道与支付意图不一致"));
+        }
+        if (intent.getStatus() == PaymentIntentStatus.SUCCEEDED) {
+            return toView(intent);
+        }
+        if (!PaymentRules.canConfirm(intent.getStatus())) {
+            throw invalid("status", "当前支付状态不能确认");
+        }
+        intent.setStatus(PaymentIntentStatus.SUCCEEDED);
+        intent.setUpdatedAt(Instant.now());
+        paymentIntentRepository.save(intent);
+        paymentEventPublisher.publishIntentSucceeded(intent);
+        return toView(intent);
+    }
+
+    private PaymentIntentEntity findByIdentifier(String identifier) {
+        try {
+            return paymentIntentRepository.findById(UUID.fromString(identifier)).orElse(null);
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
+    /**
      * 查询渠道支付结果，已支付时完成确认并发布事件。
      */
     @Transactional

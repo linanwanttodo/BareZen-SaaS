@@ -45,7 +45,7 @@ class StripeProviderTest {
             exchange.close();
         });
         server.start();
-        provider = new StripeProvider("sk_test_local",
+        provider = new StripeProvider("sk_test_local", "whsec_test_local",
                 "http://127.0.0.1:" + server.getAddress().getPort());
     }
 
@@ -76,10 +76,31 @@ class StripeProviderTest {
 
     @Test
     void unconfiguredProviderFailsFast() {
-        StripeProvider unconfigured = new StripeProvider("", "http://127.0.0.1:1");
+        StripeProvider unconfigured = new StripeProvider("", "", "http://127.0.0.1:1");
 
         assertThrows(BareZenException.class, () -> unconfigured.createCheckout(intent(),
                 new PaymentInitiation("https://example.com/s", "https://example.com/c")));
+    }
+
+    @Test
+    void verifiesWebhookSignature() {
+        String body = "{\"type\":\"checkout.session.completed\",\"data\":{\"object\":"
+                + "{\"id\":\"cs_test_1\",\"payment_status\":\"paid\"}}}";
+        String timestamp = "1700000000";
+        String signature;
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(
+                    "whsec_test_local".getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            signature = java.util.HexFormat.of().formatHex(mac.doFinal(
+                    (timestamp + "." + body).getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
+        }
+        java.util.Map<String, String> headers = java.util.Map.of("Stripe-Signature",
+                "t=" + timestamp + ",v1=" + signature);
+
+        assertEquals(Optional.of("cs_test_1"), provider.parseWebhook(headers, body));
     }
 
     private static PaymentIntentEntity intent() {

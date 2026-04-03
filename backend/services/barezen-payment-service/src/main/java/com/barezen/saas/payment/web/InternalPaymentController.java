@@ -3,6 +3,9 @@ package com.barezen.saas.payment.web;
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.payment.provider.AlipayProvider;
+import com.barezen.saas.payment.provider.StripeProvider;
+import com.barezen.saas.payment.provider.WechatProvider;
 import com.barezen.saas.payment.service.PaymentService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -11,7 +14,11 @@ import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,9 +34,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class InternalPaymentController {
 
     private final PaymentService paymentService;
+    private final AlipayProvider alipayProvider;
+    private final WechatProvider wechatProvider;
+    private final StripeProvider stripeProvider;
 
-    public InternalPaymentController(PaymentService paymentService) {
+    public InternalPaymentController(PaymentService paymentService,
+                                     AlipayProvider alipayProvider,
+                                     WechatProvider wechatProvider,
+                                     StripeProvider stripeProvider) {
         this.paymentService = paymentService;
+        this.alipayProvider = alipayProvider;
+        this.wechatProvider = wechatProvider;
+        this.stripeProvider = stripeProvider;
     }
 
     @PostMapping("/intents")
@@ -83,6 +99,45 @@ public class InternalPaymentController {
             @Valid @RequestBody CreateRefundRequest request) {
         return ApiResponse.ok(paymentService.createRefund(
                 parseUuid(id, "支付意图 ID"), request));
+    }
+
+    @PostMapping(value = "/callbacks/alipay",
+            consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+    public ResponseEntity<String> alipayCallback(
+            @RequestParam java.util.Map<String, String> params) {
+        java.util.Optional<String> outTradeNo = alipayProvider.verifyNotify(params);
+        if (outTradeNo.isEmpty()) {
+            return ResponseEntity.badRequest().body("failure");
+        }
+        paymentService.confirmByCallback("alipay", outTradeNo.get());
+        return ResponseEntity.ok("success");
+    }
+
+    @PostMapping(value = "/callbacks/wechat",
+            consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<java.util.Map<String, String>> wechatCallback(
+            @RequestHeader java.util.Map<String, String> headers,
+            @RequestBody(required = false) String body) {
+        java.util.Optional<String> outTradeNo = wechatProvider.parseNotify(headers, body);
+        if (outTradeNo.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(java.util.Map.of("code", "FAIL", "message", "验签失败"));
+        }
+        paymentService.confirmByCallback("wechat", outTradeNo.get());
+        return ResponseEntity.ok(java.util.Map.of("code", "SUCCESS", "message", "成功"));
+    }
+
+    @PostMapping(value = "/callbacks/stripe",
+            consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> stripeCallback(
+            @RequestHeader java.util.Map<String, String> headers,
+            @RequestBody(required = false) String body) {
+        java.util.Optional<String> sessionId = stripeProvider.parseWebhook(headers, body);
+        if (sessionId.isEmpty()) {
+            return ResponseEntity.badRequest().body("invalid signature");
+        }
+        paymentService.confirmByCallback("stripe", sessionId.get());
+        return ResponseEntity.ok("ok");
     }
 
     @GetMapping("/refunds/{id}")
