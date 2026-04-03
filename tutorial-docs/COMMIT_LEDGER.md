@@ -52,3 +52,4 @@
 | 44 | 44-outbox-events.md | feat: 使用 Outbox 可靠发布事件 | 已提交 |
 | 45 | 45-subscription-renewal.md | feat: 实现订阅续费与续费账单 | 已提交 |
 | 46 | 46-developer-portal-auth.md | feat: 添加开发者门户登录与应用视图 | 已提交 |
+| 47 | 47-auto-entitlements.md | feat: 订阅自动授予权益 | 已提交 |

@@ -27,6 +27,17 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: none
+  rabbitmq:
+    host: ${BAREZEN_RABBITMQ_HOST:127.0.0.1}
+    port: ${BAREZEN_RABBITMQ_PORT:5672}
+    username: ${BAREZEN_RABBITMQ_USERNAME:barezen}
+    password: ${BAREZEN_RABBITMQ_PASSWORD:barezen_local_dev_2026}
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+        auto-startup: ${BAREZEN_ENTITLEMENT_EVENTS_ENABLED:true}
+        prefetch: 10
 
 server:
   port: ${SERVER_PORT:8080}
@@ -47,7 +58,7 @@ management:
         liveness:
           include: livenessState
         readiness:
-          include: readinessState,db
+          include: readinessState,db,rabbit
 
 info:
   app:
@@ -58,3 +69,5 @@ barezen:
   security:
     authentication-enabled: ${BAREZEN_SECURITY_AUTH_ENABLED:false}
     trust-incoming-trace-parent: ${BAREZEN_SECURITY_TRUST_INCOMING_TRACE:false}
+  entitlement:
+    events-enabled: ${BAREZEN_ENTITLEMENT_EVENTS_ENABLED:true}

@@ -83,6 +83,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 44 | [44-outbox-events.md](44-outbox-events.md) | 事件 Outbox | 已提交 |
 | 45 | [45-subscription-renewal.md](45-subscription-renewal.md) | 订阅续费与续费账单 | 已提交 |
 | 46 | [46-developer-portal-auth.md](46-developer-portal-auth.md) | 开发者门户登录与应用 | 已提交 |
+| 47 | [47-auto-entitlements.md](47-auto-entitlements.md) | 订阅自动授予权益 | 已提交 |
 
 ## 4. 提交记录
 

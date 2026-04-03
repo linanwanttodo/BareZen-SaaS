@@ -427,8 +427,14 @@ services:
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/entitlement_db
       BAREZEN_DB_USERNAME: entitlement_user
       BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_RABBITMQ_HOST: rabbitmq
+      BAREZEN_RABBITMQ_PORT: "5672"
+      BAREZEN_RABBITMQ_USERNAME: barezen
+      BAREZEN_RABBITMQ_PASSWORD: PASSlocal-dev-2026
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
       nacos:
         condition: service_healthy
