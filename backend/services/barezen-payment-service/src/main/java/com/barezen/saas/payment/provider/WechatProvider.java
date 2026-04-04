@@ -86,8 +86,36 @@ public class WechatProvider implements PaymentProvider {
 
     @Override
     public void refund(PaymentIntentEntity intent, RefundEntity refund) {
-        throw new BareZenException(CommonErrorCode.CONFLICT,
-                "微信支付退款接口尚未配置，当前版本请人工处理");
+        requireConfigured();
+        String path = "/v3/refund/domestic/refunds";
+        String body = "{\"out_trade_no\":\"" + intent.getId()
+                + "\",\"out_refund_no\":\"" + refund.getId()
+                + "\",\"amount\":{\"refund\":" + refund.getAmount()
+                + ",\"total\":" + intent.getAmount()
+                + ",\"currency\":\"" + intent.getCurrency() + "\"}}";
+        String authorization = authorization("POST", path, body);
+        try {
+            byte[] response = restClient.post()
+                    .uri(apiBase + path)
+                    .header("Authorization", authorization)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(byte[].class);
+            JsonNode node = MAPPER.readTree(response == null ? "{}"
+                    : new String(response, StandardCharsets.UTF_8));
+            String status = node.path("status").asString("");
+            if (!"SUCCESS".equals(status) && !"PROCESSING".equals(status)) {
+                log.warn("微信支付退款失败: status={}", status);
+                throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
+                        "微信支付退款失败", Map.of("provider", NAME));
+            }
+        } catch (HttpClientErrorException exception) {
+            log.warn("微信支付退款失败: http={}", exception.getStatusCode().value());
+            throw unavailable(exception);
+        } catch (RestClientException exception) {
+            throw unavailable(exception);
+        }
     }
 
     @Override

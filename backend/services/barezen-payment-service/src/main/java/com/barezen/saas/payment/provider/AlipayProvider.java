@@ -85,8 +85,35 @@ public class AlipayProvider implements PaymentProvider {
 
     @Override
     public void refund(PaymentIntentEntity intent, RefundEntity refund) {
-        throw new BareZenException(CommonErrorCode.CONFLICT,
-                "支付宝退款接口尚未配置，当前版本请人工处理");
+        requireConfigured();
+        Map<String, String> params = baseParams("alipay.trade.refund", intent, null);
+        String amount = BigDecimal.valueOf(refund.getAmount(), 2).toPlainString();
+        params.put("biz_content", "{\"out_trade_no\":\"" + intent.getId()
+                + "\",\"refund_amount\":\"" + amount + "\",\"out_request_no\":\""
+                + refund.getId() + "\"}");
+        params.put("sign", sign(params));
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        params.forEach(form::add);
+        try {
+            byte[] response = restClient.post()
+                    .uri(gateway)
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(form)
+                    .retrieve()
+                    .body(byte[].class);
+            JsonNode root = MAPPER.readTree(response == null ? "{}"
+                    : new String(response, StandardCharsets.UTF_8));
+            JsonNode body = root.path("alipay_trade_refund_response");
+            if (!"10000".equals(body.path("code").asString(""))) {
+                log.warn("支付宝退款失败: code={}", body.path("code").asString(""));
+                throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
+                        "支付宝退款失败", Map.of("provider", NAME));
+            }
+        } catch (RestClientException exception) {
+            log.warn("支付宝退款请求失败");
+            throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
+                    "支付宝渠道暂时不可用", Map.of("provider", NAME), exception);
+        }
     }
 
     @Override

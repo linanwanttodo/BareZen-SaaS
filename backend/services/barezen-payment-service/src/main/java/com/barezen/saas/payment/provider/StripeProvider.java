@@ -71,8 +71,53 @@ public class StripeProvider implements PaymentProvider {
 
     @Override
     public void refund(PaymentIntentEntity intent, RefundEntity refund) {
-        throw new BareZenException(CommonErrorCode.CONFLICT,
-                "Stripe 退款需要支付意图标识，当前版本请人工处理");
+        requireConfigured();
+        String paymentIntent = paymentIntentOf(intent);
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("payment_intent", paymentIntent);
+        form.add("amount", String.valueOf(refund.getAmount()));
+        try {
+            byte[] response = restClient.post()
+                    .uri("/v1/refunds")
+                    .header("Authorization", "Bearer " + secretKey)
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(form)
+                    .retrieve()
+                    .body(byte[].class);
+            JsonNode node = MAPPER.readTree(response == null ? "{}"
+                    : new String(response, java.nio.charset.StandardCharsets.UTF_8));
+            if (node.path("id").asString("").isBlank()) {
+                throw unavailable(null);
+            }
+        } catch (HttpClientErrorException exception) {
+            log.warn("Stripe 退款失败: status={}", exception.getStatusCode().value());
+            throw unavailable(exception);
+        } catch (RestClientException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    private String paymentIntentOf(PaymentIntentEntity intent) {
+        if (intent.getProviderReference() == null || intent.getProviderReference().isBlank()) {
+            throw new BareZenException(CommonErrorCode.CONFLICT, "支付意图缺少渠道引用");
+        }
+        try {
+            byte[] response = restClient.get()
+                    .uri("/v1/checkout/sessions/{id}", intent.getProviderReference())
+                    .header("Authorization", "Bearer " + secretKey)
+                    .retrieve()
+                    .body(byte[].class);
+            JsonNode node = MAPPER.readTree(response == null ? "{}"
+                    : new String(response, java.nio.charset.StandardCharsets.UTF_8));
+            String paymentIntent = node.path("payment_intent").asString("");
+            if (paymentIntent.isBlank()) {
+                throw new BareZenException(CommonErrorCode.CONFLICT,
+                        "Stripe 支付尚未完成，不能退款");
+            }
+            return paymentIntent;
+        } catch (RestClientException exception) {
+            throw unavailable(exception);
+        }
     }
 
     @Override

@@ -34,8 +34,16 @@ class ChannelProviderTest {
         publicKey = Base64.getEncoder().encodeToString(pair.getPublic().getEncoded());
 
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/gateway.do", exchange -> respond(exchange,
-                "{\"alipay_trade_query_response\":{\"trade_status\":\"TRADE_SUCCESS\"}}"));
+        server.createContext("/gateway.do", exchange -> {
+            String requestBody = new String(exchange.getRequestBody().readAllBytes(),
+                    StandardCharsets.UTF_8);
+            if (requestBody.contains("alipay.trade.refund")) {
+                respond(exchange, "{\"alipay_trade_refund_response\":{\"code\":\"10000\"}}");
+            } else {
+                respond(exchange,
+                        "{\"alipay_trade_query_response\":{\"trade_status\":\"TRADE_SUCCESS\"}}");
+            }
+        });
         server.createContext("/v3/pay/transactions/native", exchange -> {
             assertTrue(exchange.getRequestHeaders().getFirst("Authorization")
                     .startsWith("WECHATPAY2-SHA256-RSA2048"));
@@ -43,6 +51,8 @@ class ChannelProviderTest {
         });
         server.createContext("/v3/pay/transactions/out-trade-no", exchange ->
                 respond(exchange, "{\"trade_state\":\"SUCCESS\"}"));
+        server.createContext("/v3/refund/domestic/refunds", exchange ->
+                respond(exchange, "{\"status\":\"SUCCESS\"}"));
         server.start();
     }
 
@@ -122,6 +132,22 @@ class ChannelProviderTest {
                 "Wechatpay-Signature", signature);
 
         assertEquals(Optional.of("intent-2"), provider.parseNotify(headers, body));
+    }
+
+    @Test
+    void refundsThroughAlipayAndWechat() {
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        AlipayProvider alipay = new AlipayProvider("2021000000000000", privateKey, publicKey,
+                "https://example.com/notify", base + "/gateway.do");
+        WechatProvider wechat = new WechatProvider("1900000001", "wx1", "SERIAL123",
+                privateKey, "https://example.com/notify", "", "", base);
+        com.barezen.saas.payment.refund.RefundEntity refund =
+                new com.barezen.saas.payment.refund.RefundEntity();
+        refund.setId(UUID.randomUUID());
+        refund.setAmount(1000);
+
+        alipay.refund(intent(), refund);
+        wechat.refund(intent(), refund);
     }
 
     private static PaymentIntentEntity intent() {

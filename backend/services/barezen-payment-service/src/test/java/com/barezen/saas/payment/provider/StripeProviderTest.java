@@ -36,13 +36,20 @@ class StripeProviderTest {
                 body = "{\"id\":\"cs_test_1\",\"url\":\"https://checkout.stripe.com/c/pay/cs_test_1\"}"
                         .getBytes(StandardCharsets.UTF_8);
             } else {
-                body = "{\"id\":\"cs_test_1\",\"payment_status\":\"paid\"}"
+                body = ("{\"id\":\"cs_test_1\",\"payment_status\":\"paid\","
+                        + "\"payment_intent\":\"pi_test_1\"}")
                         .getBytes(StandardCharsets.UTF_8);
             }
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
+        });
+        server.createContext("/v1/refunds", exchange -> {
+            String requestBody = new String(exchange.getRequestBody().readAllBytes(),
+                    StandardCharsets.UTF_8);
+            assertTrue(requestBody.contains("payment_intent=pi_test_1"));
+            respond(exchange, "{\"id\":\"re_test_1\",\"status\":\"succeeded\"}");
         });
         server.start();
         provider = new StripeProvider("sk_test_local", "whsec_test_local",
@@ -101,6 +108,27 @@ class StripeProviderTest {
                 "t=" + timestamp + ",v1=" + signature);
 
         assertEquals(Optional.of("cs_test_1"), provider.parseWebhook(headers, body));
+    }
+
+    @Test
+    void refundsThroughStripePaymentIntent() {
+        PaymentIntentEntity intent = intent();
+        intent.setProviderReference("cs_test_1");
+        com.barezen.saas.payment.refund.RefundEntity refund =
+                new com.barezen.saas.payment.refund.RefundEntity();
+        refund.setId(UUID.randomUUID());
+        refund.setAmount(500);
+
+        provider.refund(intent, refund);
+    }
+
+    private static void respond(com.sun.net.httpserver.HttpExchange exchange, String json)
+            throws java.io.IOException {
+        byte[] body = json.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(200, body.length);
+        exchange.getResponseBody().write(body);
+        exchange.close();
     }
 
     private static PaymentIntentEntity intent() {
