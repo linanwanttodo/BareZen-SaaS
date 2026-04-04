@@ -231,6 +231,9 @@
 |---|---|---|
 | GET | `/platform-api/v1/checkout/sessions/{id}` | 结账会话公开视图 |
 | POST | `/platform-api/v1/checkout/sessions/{id}/pay` | 发起或完成支付；渠道支付返回 PENDING 与跳转地址 |
+| POST | `/platform-api/v1/payments/callbacks/alipay` | 支付宝异步通知 |
+| POST | `/platform-api/v1/payments/callbacks/wechat` | 微信支付异步通知 |
+| POST | `/platform-api/v1/payments/callbacks/stripe` | Stripe Webhook |
 
 ## 7. 错误处理约定
 

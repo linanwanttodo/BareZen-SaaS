@@ -56,3 +56,4 @@
 | 47 | 47-auto-entitlements.md | feat: 订阅自动授予权益 | bb22d9b | 已提交 |
 | 48 | 48-stripe-channel.md | feat: 增加 Stripe 支付渠道 | b841945 | 已提交 |
 | 49 | 49-payment-channels-checkout.md | feat: 接入支付宝微信支付与结账渠道 | 75000f5 | 已提交 |
+| 50 | 50-payment-callbacks.md | feat: 支持支付渠道异步回调 | 7a48cef | 已提交 |

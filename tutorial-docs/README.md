@@ -86,6 +86,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 47 | [47-auto-entitlements.md](47-auto-entitlements.md) | 订阅自动授予权益 | 已提交 |
 | 48 | [48-stripe-channel.md](48-stripe-channel.md) | Stripe 支付渠道 | 已提交 |
 | 49 | [49-payment-channels-checkout.md](49-payment-channels-checkout.md) | 支付宝微信支付与结账渠道 | 已提交 |
+| 50 | [50-payment-callbacks.md](50-payment-callbacks.md) | 支付渠道异步回调 | 已提交 |
 
 ## 4. 教程结构
 
