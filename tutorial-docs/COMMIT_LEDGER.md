@@ -58,3 +58,4 @@
 | 49 | 49-payment-channels-checkout.md | feat: 接入支付宝微信支付与结账渠道 | 75000f5 | 已提交 |
 | 50 | 50-payment-callbacks.md | feat: 支持支付渠道异步回调 | 7a48cef | 已提交 |
 | 51 | 51-payment-refunds.md | feat: 实现支付渠道退款 | a472228 | 已提交 |
+| 52 | 52-refund-events.md | feat: 发布退款事件并发送回执 | c12d342 | 已提交 |

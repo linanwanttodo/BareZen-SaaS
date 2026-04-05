@@ -7,8 +7,11 @@
 
     barezen.events (topic, durable)
       ├── payment.intent.succeeded
-      │     ├── barezen.webhook-service.payment-succeeded
+      │     ├── barezen.webhook-service.payment-succeeded（绑定 payment.#）
       │     └── barezen.notification-service.payment-succeeded
+      ├── payment.refund.succeeded
+      │     ├── barezen.webhook-service.payment-succeeded（绑定 payment.#）
+      │     └── barezen.notification-service.refund-succeeded
       └── subscription.subscription.*
             ├── barezen.webhook-service.subscription-events
             ├── barezen.billing-service.subscription-invoices
@@ -61,7 +64,19 @@
 1. Webhook 服务按租户活跃端点投递，签名覆盖时间戳、事件 ID、事件类型与 payload。
 2. 通知服务按客户 ID 查询邮箱，使用 `payment-receipt` 模板发送回执。
 
-## 4. 订阅生命周期
+## 4. 退款成功
+
+| 字段 | 说明 |
+|---|---|
+| `data.refundId` | 退款 ID |
+| `data.paymentIntentId` | 支付意图 ID |
+| `data.amount` | 本次退款金额 |
+| `data.refundedTotal` | 累计退款金额 |
+| `data.currency` | 币种 |
+
+消费者：Webhook 服务按端点订阅投递；通知服务发送 `refund-receipt` 回执。
+
+## 5. 订阅生命周期
 
 | 事件 | 说明 |
 |---|---|
@@ -93,7 +108,7 @@
 3. 通知服务按客户邮箱发送欢迎邮件。
 4. 权益服务按套餐功能授予当前周期权益。
 
-## 5. 消费约定
+## 6. 消费约定
 
 1. 事件格式错误直接拒绝并进入死信队列，不在本地无限重投。
 2. 业务跳过（模板缺失、商品停用、客户不存在）记录日志后确认。
@@ -103,7 +118,7 @@
 5. 支付与订阅事件先写 Outbox 再投递，broker 故障不会丢失事件；
    投递语义为至少一次，消费端按事件 ID 去重。
 
-## 6. 未发布的事件
+## 7. 未发布的事件
 
 以下能力尚未发布领域事件，接入时需要新增事件类型与消费者：
 
