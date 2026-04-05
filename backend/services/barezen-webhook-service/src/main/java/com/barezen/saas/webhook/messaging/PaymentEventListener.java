@@ -13,23 +13,22 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * 支付成功事件消费者。
+ * 支付事件消费者。
  *
- * <p>按租户找到订阅了该事件的活跃端点，登记投递并立即尝试一次；
- * 失败由投递记录的重试调度继续处理。事件解析失败直接进入死信队列。</p>
+ * <p>消费支付成功与退款成功事件，按租户端点投递；事件解析失败直接进入死信队列。</p>
  */
 @Component
 @ConditionalOnProperty(name = "barezen.webhook.events-enabled",
         havingValue = "true", matchIfMissing = true)
-public class PaymentSucceededListener {
+public class PaymentEventListener {
 
-    public static final String EVENT_TYPE = "payment.intent.succeeded";
+    public static final String EVENT_PREFIX = "payment.";
 
-    private static final Logger log = LoggerFactory.getLogger(PaymentSucceededListener.class);
+    private static final Logger log = LoggerFactory.getLogger(PaymentEventListener.class);
 
     private final WebhookService webhookService;
 
-    public PaymentSucceededListener(WebhookService webhookService) {
+    public PaymentEventListener(WebhookService webhookService) {
         this.webhookService = webhookService;
     }
 
@@ -42,18 +41,18 @@ public class PaymentSucceededListener {
             log.error("支付成功事件无法解析，转入死信队列");
             throw new AmqpRejectAndDontRequeueException("事件格式不合法", exception);
         }
-        if (!EVENT_TYPE.equals(envelope.eventType())) {
-            log.warn("收到非支付成功事件，忽略: eventType={}", envelope.eventType());
+        if (!envelope.eventType().startsWith(EVENT_PREFIX)) {
+            log.warn("收到非支付事件，忽略: eventType={}", envelope.eventType());
             return;
         }
         try {
             int delivered = webhookService.deliverEvent(envelope);
             if (delivered > 0) {
-                log.info("支付成功事件已登记投递 {} 个端点: eventId={}", delivered,
+                log.info("支付事件已登记投递 {} 个端点: eventId={}", delivered,
                         envelope.eventId());
             }
         } catch (RuntimeException exception) {
-            log.error("支付成功事件投递登记失败: eventId={}", envelope.eventId(), exception);
+            log.error("支付事件投递登记失败: eventId={}", envelope.eventId(), exception);
             throw exception;
         }
     }

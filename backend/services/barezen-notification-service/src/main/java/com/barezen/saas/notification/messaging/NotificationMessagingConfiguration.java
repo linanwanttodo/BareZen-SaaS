@@ -25,6 +25,7 @@ public class NotificationMessagingConfiguration {
     public static final String CONSUMER_SERVICE = "notification-service";
     public static final String PAYMENT_PURPOSE = "payment-succeeded";
     public static final String SUBSCRIPTION_PURPOSE = "subscription-created";
+    public static final String REFUND_PURPOSE = "refund-succeeded";
 
     @Bean
     public RabbitAdmin notificationRabbitAdmin(ConnectionFactory connectionFactory) {
@@ -60,6 +61,27 @@ public class NotificationMessagingConfiguration {
     @Bean
     public Binding paymentSucceededDeadLetterBinding() {
         return TopologyDeclarer.bindDeadLetterQueue(CONSUMER_SERVICE, PAYMENT_PURPOSE);
+    }
+
+    @Bean
+    public Queue refundSucceededQueue() {
+        return TopologyDeclarer.consumerQueue(CONSUMER_SERVICE, REFUND_PURPOSE);
+    }
+
+    @Bean
+    public Queue refundSucceededDeadLetterQueue() {
+        return TopologyDeclarer.deadLetterQueue(CONSUMER_SERVICE, REFUND_PURPOSE);
+    }
+
+    @Bean
+    public Binding refundSucceededBinding() {
+        return TopologyDeclarer.bindConsumerQueue(CONSUMER_SERVICE, REFUND_PURPOSE,
+                RefundSucceededNotificationListener.EVENT_TYPE);
+    }
+
+    @Bean
+    public Binding refundSucceededDeadLetterBinding() {
+        return TopologyDeclarer.bindDeadLetterQueue(CONSUMER_SERVICE, REFUND_PURPOSE);
     }
 
     @Bean

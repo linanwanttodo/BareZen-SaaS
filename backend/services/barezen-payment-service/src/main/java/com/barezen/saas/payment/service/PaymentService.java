@@ -320,6 +320,7 @@ public class PaymentService {
         intent.setStatus(PaymentRules.refundedStatus(intent.getAmount(), refunded + amount));
         intent.setUpdatedAt(now);
         paymentIntentRepository.save(intent);
+        paymentEventPublisher.publishRefundSucceeded(intent, refund, refunded + amount);
         return toView(refund);
     }
 

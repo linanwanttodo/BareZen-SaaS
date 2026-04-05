@@ -55,7 +55,7 @@ public class WebhookMessagingConfiguration {
     @Bean
     public Binding paymentSucceededBinding() {
         return TopologyDeclarer.bindConsumerQueue(CONSUMER_SERVICE, PAYMENT_PURPOSE,
-                PaymentSucceededListener.EVENT_TYPE);
+                PaymentEventListener.EVENT_PREFIX + "#");
     }
 
     @Bean

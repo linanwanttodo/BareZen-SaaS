@@ -3,6 +3,7 @@ package com.barezen.saas.payment.messaging;
 import com.barezen.saas.common.messaging.EnvelopeCodec;
 import com.barezen.saas.contracts.event.EventEnvelope;
 import com.barezen.saas.payment.intent.PaymentIntentEntity;
+import com.barezen.saas.payment.refund.RefundEntity;
 import com.barezen.saas.payment.outbox.OutboxEventEntity;
 import com.barezen.saas.payment.outbox.OutboxEventRepository;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Component;
 public class PaymentEventPublisher {
 
     public static final String EVENT_TYPE_PAYMENT_INTENT_SUCCEEDED = "payment.intent.succeeded";
+    public static final String EVENT_TYPE_REFUND_SUCCEEDED = "payment.refund.succeeded";
 
     private static final String PRODUCER = "barezen-payment-service";
     private static final String AGGREGATE_TYPE = "payment_intent";
@@ -44,7 +46,33 @@ public class PaymentEventPublisher {
         if (!eventsEnabled) {
             return;
         }
-        EventEnvelope envelope = buildEnvelope(intent);
+        save(buildEnvelope(intent));
+    }
+
+    /**
+     * 发布退款成功事件。
+     */
+    public void publishRefundSucceeded(PaymentIntentEntity intent, RefundEntity refund,
+                                       long refundedTotal) {
+        if (!eventsEnabled) {
+            return;
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("paymentIntentId", intent.getId().toString());
+        data.put("refundId", refund.getId().toString());
+        data.put("tenantId", intent.getTenantId().toString());
+        data.put("customerId", intent.getCustomerId().toString());
+        data.put("amount", refund.getAmount());
+        data.put("refundedTotal", refundedTotal);
+        data.put("currency", intent.getCurrency());
+        EventEnvelope envelope = new EventEnvelope(UUID.randomUUID(),
+                EVENT_TYPE_REFUND_SUCCEEDED, 1, Instant.now(), PRODUCER,
+                intent.getTenantId().toString(), "payment_refund", refund.getId().toString(),
+                null, null, data);
+        save(envelope);
+    }
+
+    private void save(EventEnvelope envelope) {
         OutboxEventEntity event = new OutboxEventEntity();
         event.setId(UUID.randomUUID());
         event.setEventId(envelope.eventId());

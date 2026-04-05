@@ -13,6 +13,7 @@ import com.barezen.saas.notification.client.CustomerClient;
 import com.barezen.saas.notification.client.CustomerContact;
 import com.barezen.saas.notification.service.NotificationService;
 import com.barezen.saas.notification.service.PaymentReceiptService;
+import com.barezen.saas.notification.service.RefundReceiptService;
 import com.barezen.saas.notification.service.SubscriptionWelcomeService;
 import com.barezen.saas.notification.web.CreateMessageRequest;
 import com.barezen.saas.notification.web.MessageView;
@@ -32,6 +33,7 @@ class NotificationEventTest {
     private CustomerClient customerClient;
     private PaymentReceiptService paymentReceiptService;
     private SubscriptionWelcomeService welcomeService;
+    private RefundReceiptService refundReceiptService;
 
     @BeforeEach
     void setUp() {
@@ -39,6 +41,7 @@ class NotificationEventTest {
         customerClient = mock(CustomerClient.class);
         paymentReceiptService = new PaymentReceiptService(notificationService, customerClient);
         welcomeService = new SubscriptionWelcomeService(notificationService, customerClient);
+        refundReceiptService = new RefundReceiptService(notificationService, customerClient);
     }
 
     @Test
@@ -120,6 +123,36 @@ class NotificationEventTest {
         assertFalse(welcomeService.handle(subscriptionEnvelope(tenantId, customerId)));
         verify(notificationService, org.mockito.Mockito.never())
                 .createMessage(any(CreateMessageRequest.class));
+    }
+
+    @Test
+    void sendsRefundReceipt() {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        UUID messageId = UUID.randomUUID();
+        when(notificationService.hasTemplate(RefundReceiptService.TEMPLATE_CODE))
+                .thenReturn(true);
+        when(customerClient.findCustomer(customerId)).thenReturn(Optional.of(
+                new CustomerContact(customerId, tenantId, "buyer@example.com", "买家", "ACTIVE")));
+        when(notificationService.createMessage(any(CreateMessageRequest.class)))
+                .thenReturn(new MessageView(messageId, tenantId, "buyer@example.com",
+                        RefundReceiptService.TEMPLATE_CODE, "{}", "PENDING", null,
+                        Instant.now(), null));
+
+        boolean handled = refundReceiptService.handle(refundEnvelope(tenantId, customerId));
+
+        assertTrue(handled);
+        verify(notificationService).sendMessage(messageId);
+    }
+
+    private static EventEnvelope refundEnvelope(UUID tenantId, UUID customerId) {
+        return new EventEnvelope(UUID.randomUUID(), RefundReceiptService.EVENT_TYPE, 1,
+                Instant.now(), "test-service", tenantId.toString(), "payment_refund",
+                UUID.randomUUID().toString(), null, null,
+                Map.<String, Object>of("customerId", customerId.toString(),
+                        "refundId", UUID.randomUUID().toString(),
+                        "paymentIntentId", UUID.randomUUID().toString(),
+                        "amount", 500, "refundedTotal", 500, "currency", "CNY"));
     }
 
     private static EventEnvelope subscriptionEnvelope(UUID tenantId, UUID customerId) {
