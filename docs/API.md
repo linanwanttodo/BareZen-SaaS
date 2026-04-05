@@ -159,7 +159,7 @@
 | POST | `/admin-api/v1/payments/intents/{id}/initiate` | 发起渠道支付，返回跳转地址 |
 | POST | `/admin-api/v1/payments/intents/{id}/sync` | 查询渠道支付结果 |
 | POST | `/admin-api/v1/payments/intents/{id}/confirm` | 确认支付 |
-| POST | `/admin-api/v1/payments/intents/{id}/refunds` | 创建退款 |
+| POST | `/admin-api/v1/payments/intents/{id}/refunds` | 创建退款，按渠道调用退款接口 |
 | GET | `/admin-api/v1/payments/refunds/{id}` | 退款详情 |
 
 ### 账单
