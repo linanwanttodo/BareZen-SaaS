@@ -25,6 +25,7 @@ public class PaymentEventPublisher {
 
     public static final String EVENT_TYPE_PAYMENT_INTENT_SUCCEEDED = "payment.intent.succeeded";
     public static final String EVENT_TYPE_REFUND_SUCCEEDED = "payment.refund.succeeded";
+    public static final String EVENT_TYPE_REFUND_FAILED = "payment.refund.failed";
 
     private static final String PRODUCER = "barezen-payment-service";
     private static final String AGGREGATE_TYPE = "payment_intent";
@@ -67,6 +68,29 @@ public class PaymentEventPublisher {
         data.put("currency", intent.getCurrency());
         EventEnvelope envelope = new EventEnvelope(UUID.randomUUID(),
                 EVENT_TYPE_REFUND_SUCCEEDED, 1, Instant.now(), PRODUCER,
+                intent.getTenantId().toString(), "payment_refund", refund.getId().toString(),
+                null, null, data);
+        save(envelope);
+    }
+
+    /**
+     * 发布退款失败事件，仅包含安全错误文案。
+     */
+    public void publishRefundFailed(PaymentIntentEntity intent, RefundEntity refund,
+                                    String error) {
+        if (!eventsEnabled) {
+            return;
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("paymentIntentId", intent.getId().toString());
+        data.put("refundId", refund.getId().toString());
+        data.put("tenantId", intent.getTenantId().toString());
+        data.put("customerId", intent.getCustomerId().toString());
+        data.put("amount", refund.getAmount());
+        data.put("currency", intent.getCurrency());
+        data.put("error", error);
+        EventEnvelope envelope = new EventEnvelope(UUID.randomUUID(),
+                EVENT_TYPE_REFUND_FAILED, 1, Instant.now(), PRODUCER,
                 intent.getTenantId().toString(), "payment_refund", refund.getId().toString(),
                 null, null, data);
         save(envelope);

@@ -41,15 +41,18 @@ public class PaymentService {
     private final RefundRepository refundRepository;
     private final Map<String, PaymentProvider> paymentProviders;
     private final PaymentEventPublisher paymentEventPublisher;
+    private final RefundFailureRecorder refundFailureRecorder;
 
     public PaymentService(PaymentIntentRepository paymentIntentRepository,
                           RefundRepository refundRepository,
                           Map<String, PaymentProvider> paymentProviders,
-                          PaymentEventPublisher paymentEventPublisher) {
+                          PaymentEventPublisher paymentEventPublisher,
+                          RefundFailureRecorder refundFailureRecorder) {
         this.paymentIntentRepository = paymentIntentRepository;
         this.refundRepository = refundRepository;
         this.paymentProviders = paymentProviders;
         this.paymentEventPublisher = paymentEventPublisher;
+        this.refundFailureRecorder = refundFailureRecorder;
     }
 
     /**
@@ -277,7 +280,9 @@ public class PaymentService {
                         "幂等键已被使用",
                         Map.of("idempotencyKey", "该幂等键已用于其他退款或金额不一致"));
             }
-            return toView(existing);
+            if (existing.getStatus() == RefundStatus.SUCCEEDED) {
+                return toView(existing);
+            }
         }
 
         if (!PaymentRules.canRefund(intent.getStatus())) {
@@ -290,16 +295,33 @@ public class PaymentService {
         }
 
         Instant now = Instant.now();
-        RefundEntity refund = new RefundEntity();
-        refund.setId(UUID.randomUUID());
-        refund.setPaymentIntentId(intent.getId());
-        refund.setAmount(amount);
-        refund.setStatus(RefundStatus.SUCCEEDED);
-        refund.setReason(reason);
-        refund.setIdempotencyKey(idempotencyKey);
-        refund.setCreatedAt(now);
+        RefundEntity refund;
+        if (existing != null) {
+            refund = existing;
+        } else {
+            refund = new RefundEntity();
+            refund.setId(UUID.randomUUID());
+            refund.setPaymentIntentId(intent.getId());
+            refund.setAmount(amount);
+            refund.setReason(reason);
+            refund.setIdempotencyKey(idempotencyKey);
+            refund.setCreatedAt(now);
+        }
 
-        requireProvider(intent.getProvider()).refund(intent, refund);
+        try {
+            requireProvider(intent.getProvider()).refund(intent, refund);
+        } catch (RuntimeException exception) {
+            String message = exception instanceof BareZenException bareZen
+                    ? bareZen.getMessage() : "渠道退款失败";
+            refundFailureRecorder.record(intent, amount, reason, idempotencyKey, message);
+            if (exception instanceof BareZenException bareZen) {
+                throw bareZen;
+            }
+            throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
+                    "退款渠道暂时不可用", Map.of("provider", intent.getProvider()), exception);
+        }
+        refund.setStatus(RefundStatus.SUCCEEDED);
+        refund.setLastError(null);
         try {
             refundRepository.saveAndFlush(refund);
         } catch (DataIntegrityViolationException exception) {
