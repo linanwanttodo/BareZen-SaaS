@@ -89,6 +89,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 50 | [50-payment-callbacks.md](50-payment-callbacks.md) | 支付渠道异步回调 | 已提交 |
 | 51 | [51-payment-refunds.md](51-payment-refunds.md) | 支付渠道退款 | 已提交 |
 | 52 | [52-refund-events.md](52-refund-events.md) | 退款事件与退款回执 | 已提交 |
+| 53 | [53-refund-failure.md](53-refund-failure.md) | 退款失败记录与事件 | 已提交 |
 
 ## 4. 教程结构
 
