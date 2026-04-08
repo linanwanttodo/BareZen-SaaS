@@ -73,7 +73,7 @@ Webhook 服务的支付队列绑定 `payment.#`，会自动接收失败事件；
 
 ## 8. 预期输出
 
-支付模块 31 个测试通过，全量 `./mvnw verify` 为 BUILD SUCCESS。
+支付模块 32 个测试通过，全量 `./mvnw verify` 为 BUILD SUCCESS。
 
 ## 9. 手工验证
 
