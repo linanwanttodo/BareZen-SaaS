@@ -2,6 +2,7 @@ package com.barezen.saas.notification.messaging;
 
 import com.barezen.saas.common.messaging.TopologyDeclarer;
 import com.barezen.saas.common.messaging.TopologyNames;
+import com.barezen.saas.notification.service.RefundFailureNotificationService;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
@@ -26,6 +27,7 @@ public class NotificationMessagingConfiguration {
     public static final String PAYMENT_PURPOSE = "payment-succeeded";
     public static final String SUBSCRIPTION_PURPOSE = "subscription-created";
     public static final String REFUND_PURPOSE = "refund-succeeded";
+    public static final String REFUND_FAILED_PURPOSE = "refund-failed";
 
     @Bean
     public RabbitAdmin notificationRabbitAdmin(ConnectionFactory connectionFactory) {
@@ -82,6 +84,27 @@ public class NotificationMessagingConfiguration {
     @Bean
     public Binding refundSucceededDeadLetterBinding() {
         return TopologyDeclarer.bindDeadLetterQueue(CONSUMER_SERVICE, REFUND_PURPOSE);
+    }
+
+    @Bean
+    public Queue refundFailedQueue() {
+        return TopologyDeclarer.consumerQueue(CONSUMER_SERVICE, REFUND_FAILED_PURPOSE);
+    }
+
+    @Bean
+    public Queue refundFailedDeadLetterQueue() {
+        return TopologyDeclarer.deadLetterQueue(CONSUMER_SERVICE, REFUND_FAILED_PURPOSE);
+    }
+
+    @Bean
+    public Binding refundFailedBinding() {
+        return TopologyDeclarer.bindConsumerQueue(CONSUMER_SERVICE, REFUND_FAILED_PURPOSE,
+                RefundFailureNotificationService.EVENT_TYPE);
+    }
+
+    @Bean
+    public Binding refundFailedDeadLetterBinding() {
+        return TopologyDeclarer.bindDeadLetterQueue(CONSUMER_SERVICE, REFUND_FAILED_PURPOSE);
     }
 
     @Bean

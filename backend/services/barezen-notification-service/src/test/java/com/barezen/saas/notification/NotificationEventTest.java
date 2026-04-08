@@ -13,6 +13,7 @@ import com.barezen.saas.notification.client.CustomerClient;
 import com.barezen.saas.notification.client.CustomerContact;
 import com.barezen.saas.notification.service.NotificationService;
 import com.barezen.saas.notification.service.PaymentReceiptService;
+import com.barezen.saas.notification.service.RefundFailureNotificationService;
 import com.barezen.saas.notification.service.RefundReceiptService;
 import com.barezen.saas.notification.service.SubscriptionWelcomeService;
 import com.barezen.saas.notification.web.CreateMessageRequest;
@@ -34,6 +35,7 @@ class NotificationEventTest {
     private PaymentReceiptService paymentReceiptService;
     private SubscriptionWelcomeService welcomeService;
     private RefundReceiptService refundReceiptService;
+    private RefundFailureNotificationService refundFailureService;
 
     @BeforeEach
     void setUp() {
@@ -42,6 +44,8 @@ class NotificationEventTest {
         paymentReceiptService = new PaymentReceiptService(notificationService, customerClient);
         welcomeService = new SubscriptionWelcomeService(notificationService, customerClient);
         refundReceiptService = new RefundReceiptService(notificationService, customerClient);
+        refundFailureService = new RefundFailureNotificationService(
+                notificationService, customerClient);
     }
 
     @Test
@@ -143,6 +147,35 @@ class NotificationEventTest {
 
         assertTrue(handled);
         verify(notificationService).sendMessage(messageId);
+    }
+
+    @Test
+    void sendsRefundFailureNotice() {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        UUID messageId = UUID.randomUUID();
+        when(notificationService.hasTemplate(RefundFailureNotificationService.TEMPLATE_CODE))
+                .thenReturn(true);
+        when(customerClient.findCustomer(customerId)).thenReturn(Optional.of(
+                new CustomerContact(customerId, tenantId, "buyer@example.com", "买家", "ACTIVE")));
+        when(notificationService.createMessage(any(CreateMessageRequest.class)))
+                .thenReturn(new MessageView(messageId, tenantId, "buyer@example.com",
+                        RefundFailureNotificationService.TEMPLATE_CODE, "{}", "PENDING", null,
+                        Instant.now(), null));
+
+        assertTrue(refundFailureService.handle(refundFailureEnvelope(tenantId, customerId)));
+        verify(notificationService).sendMessage(messageId);
+    }
+
+    private static EventEnvelope refundFailureEnvelope(UUID tenantId, UUID customerId) {
+        return new EventEnvelope(UUID.randomUUID(),
+                RefundFailureNotificationService.EVENT_TYPE, 1, Instant.now(),
+                "test-service", tenantId.toString(), "payment_refund",
+                UUID.randomUUID().toString(), null, null,
+                Map.<String, Object>of("customerId", customerId.toString(),
+                        "refundId", UUID.randomUUID().toString(),
+                        "paymentIntentId", UUID.randomUUID().toString(),
+                        "amount", 500, "currency", "CNY", "error", "渠道退款失败"));
     }
 
     private static EventEnvelope refundEnvelope(UUID tenantId, UUID customerId) {
