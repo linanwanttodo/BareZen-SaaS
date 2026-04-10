@@ -13,7 +13,8 @@
       │     ├── barezen.webhook-service.payment-succeeded（绑定 payment.#）
       │     └── barezen.notification-service.refund-succeeded
       ├── payment.refund.failed
-      │     └── barezen.webhook-service.payment-succeeded（绑定 payment.#）
+      │     ├── barezen.webhook-service.payment-succeeded（绑定 payment.#）
+      │     └── barezen.notification-service.refund-failed
       └── subscription.subscription.*
             ├── barezen.webhook-service.subscription-events
             ├── barezen.billing-service.subscription-invoices

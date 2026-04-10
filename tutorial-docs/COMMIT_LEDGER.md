@@ -60,3 +60,4 @@
 | 51 | 51-payment-refunds.md | feat: 实现支付渠道退款 | a472228 | 已提交 |
 | 52 | 52-refund-events.md | feat: 发布退款事件并发送回执 | c12d342 | 已提交 |
 | 53 | 53-refund-failure.md | feat: 记录退款失败并发布失败事件 | 099ed0c | 已提交 |
+| 54 | 54-refund-failure-notification.md | feat: 发送退款失败通知 | 9a5647d | 已提交 |
