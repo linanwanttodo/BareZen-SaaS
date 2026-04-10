@@ -161,6 +161,7 @@
 | POST | `/admin-api/v1/payments/intents/{id}/confirm` | 确认支付 |
 | POST | `/admin-api/v1/payments/intents/{id}/refunds` | 创建退款，按渠道调用退款接口 |
 | GET | `/admin-api/v1/payments/refunds/{id}` | 退款详情 |
+| POST | `/admin-api/v1/payments/refunds/{id}/retry` | 重试失败退款 |
 
 ### 账单
 
