@@ -292,6 +292,23 @@ class PaymentApiTest {
         return intentId;
     }
 
+    @Test
+    void retryRejectsSucceededOrUnknownRefund() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        String intentId = createIntent(tenantId, customerId, 1000L);
+        assertEquals(200, post(BASE + "/intents/" + intentId + "/confirm",
+                confirmBody("pay_retry")).statusCode());
+        Map<String, Object> refund = dataOf(post(BASE + "/intents/" + intentId + "/refunds",
+                refundBody(300L, "retry", uniqueKey())).body());
+
+        HttpResponse<String> retry = post(BASE + "/refunds/" + refund.get("id") + "/retry", "");
+        HttpResponse<String> missing = post(BASE + "/refunds/" + UUID.randomUUID() + "/retry", "");
+
+        assertEquals(409, retry.statusCode(), retry.body());
+        assertEquals(404, missing.statusCode(), missing.body());
+    }
+
     private HttpResponse<String> post(String path, String body) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("http://127.0.0.1:" + serverPort + path))

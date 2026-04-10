@@ -14,5 +14,6 @@ public record RefundView(
         long amount,
         String status,
         String reason,
+        String lastError,
         Instant createdAt) {
 }

@@ -414,6 +414,7 @@ public class PaymentService {
 
     private static RefundView toView(RefundEntity refund) {
         return new RefundView(refund.getId(), refund.getPaymentIntentId(), refund.getAmount(),
-                refund.getStatus().name(), refund.getReason(), refund.getCreatedAt());
+                refund.getStatus().name(), refund.getReason(), refund.getLastError(),
+                refund.getCreatedAt());
     }
 }

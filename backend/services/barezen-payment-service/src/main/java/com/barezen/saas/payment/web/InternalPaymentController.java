@@ -34,15 +34,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class InternalPaymentController {
 
     private final PaymentService paymentService;
+    private final com.barezen.saas.payment.service.RefundRetryService refundRetryService;
     private final AlipayProvider alipayProvider;
     private final WechatProvider wechatProvider;
     private final StripeProvider stripeProvider;
 
     public InternalPaymentController(PaymentService paymentService,
+                                     com.barezen.saas.payment.service.RefundRetryService
+                                             refundRetryService,
                                      AlipayProvider alipayProvider,
                                      WechatProvider wechatProvider,
                                      StripeProvider stripeProvider) {
         this.paymentService = paymentService;
+        this.refundRetryService = refundRetryService;
         this.alipayProvider = alipayProvider;
         this.wechatProvider = wechatProvider;
         this.stripeProvider = stripeProvider;
@@ -138,6 +142,11 @@ public class InternalPaymentController {
         }
         paymentService.confirmByCallback("stripe", sessionId.get());
         return ResponseEntity.ok("ok");
+    }
+
+    @PostMapping("/refunds/{id}/retry")
+    public ApiResponse<RefundView> retryRefund(@PathVariable String id) {
+        return ApiResponse.ok(refundRetryService.retry(parseUuid(id, "refundId")));
     }
 
     @GetMapping("/refunds/{id}")

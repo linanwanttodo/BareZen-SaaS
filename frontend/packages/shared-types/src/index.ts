@@ -227,6 +227,7 @@ export interface RefundView {
   amount: number;
   status: string;
   reason: string | null;
+  lastError: string | null;
   createdAt: string;
 }
 
