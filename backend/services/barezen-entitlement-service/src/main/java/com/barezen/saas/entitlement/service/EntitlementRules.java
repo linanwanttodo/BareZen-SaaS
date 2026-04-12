@@ -16,6 +16,7 @@ public final class EntitlementRules {
     public static final String TYPE_QUOTA = "QUOTA";
     public static final String STATUS_ACTIVE = "ACTIVE";
     public static final String STATUS_EXPIRED = "EXPIRED";
+    public static final String STATUS_REVOKED = "REVOKED";
 
     public static final long MIN_AMOUNT = 1L;
     public static final long MAX_AMOUNT = 1_000_000_000L;

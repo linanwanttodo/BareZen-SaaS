@@ -22,6 +22,7 @@ public class EntitlementMessagingConfiguration {
     public static final String CONSUMER_SERVICE = "entitlement-service";
     public static final String PURPOSE = "subscription-entitlements";
     public static final String PATTERN = "subscription.subscription.*";
+    public static final String REFUND_PURPOSE = "payment-refunds";
 
     @Bean
     public RabbitAdmin entitlementRabbitAdmin(ConnectionFactory connectionFactory) {
@@ -36,6 +37,27 @@ public class EntitlementMessagingConfiguration {
     @Bean
     public TopicExchange barezenDlxExchange() {
         return TopologyDeclarer.dlxExchange();
+    }
+
+    @Bean
+    public Queue refundSucceededEntitlementQueue() {
+        return TopologyDeclarer.consumerQueue(CONSUMER_SERVICE, REFUND_PURPOSE);
+    }
+
+    @Bean
+    public Queue refundSucceededEntitlementDeadLetterQueue() {
+        return TopologyDeclarer.deadLetterQueue(CONSUMER_SERVICE, REFUND_PURPOSE);
+    }
+
+    @Bean
+    public Binding refundSucceededEntitlementBinding() {
+        return TopologyDeclarer.bindConsumerQueue(CONSUMER_SERVICE, REFUND_PURPOSE,
+                RefundSucceededListener.EVENT_TYPE);
+    }
+
+    @Bean
+    public Binding refundSucceededEntitlementDeadLetterBinding() {
+        return TopologyDeclarer.bindDeadLetterQueue(CONSUMER_SERVICE, REFUND_PURPOSE);
     }
 
     @Bean

@@ -21,6 +21,8 @@ public interface CustomerEntitlementRepository
 
     List<CustomerEntitlementEntity> findByCustomerIdOrderByPeriodStartDesc(UUID customerId);
 
+    List<CustomerEntitlementEntity> findByCustomerIdAndStatus(UUID customerId, String status);
+
     Optional<CustomerEntitlementEntity>
             findFirstByCustomerIdAndFeatureCodeOrderByPeriodStartDesc(
                     UUID customerId, String featureCode);

@@ -65,6 +65,8 @@ public class PaymentEventPublisher {
         data.put("customerId", intent.getCustomerId().toString());
         data.put("amount", refund.getAmount());
         data.put("refundedTotal", refundedTotal);
+        data.put("paidAmount", intent.getAmount());
+        data.put("fullRefund", refundedTotal >= intent.getAmount());
         data.put("currency", intent.getCurrency());
         EventEnvelope envelope = new EventEnvelope(UUID.randomUUID(),
                 EVENT_TYPE_REFUND_SUCCEEDED, 1, Instant.now(), PRODUCER,
