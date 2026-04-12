@@ -7,8 +7,12 @@ import com.barezen.saas.payment.refund.RefundRepository;
 import com.barezen.saas.payment.refund.RefundStatus;
 import com.barezen.saas.payment.web.CreateRefundRequest;
 import com.barezen.saas.payment.web.RefundView;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -17,12 +21,34 @@ import org.springframework.stereotype.Service;
 @Service
 public class RefundRetryService {
 
+    private static final Logger log = LoggerFactory.getLogger(RefundRetryService.class);
+
     private final RefundRepository refundRepository;
     private final PaymentService paymentService;
 
     public RefundRetryService(RefundRepository refundRepository, PaymentService paymentService) {
         this.refundRepository = refundRepository;
         this.paymentService = paymentService;
+    }
+
+    /**
+     * 扫描到期的失败退款并重试，返回处理数量。
+     */
+    public int retryDueRefunds() {
+        List<RefundEntity> due = refundRepository
+                .findTop20ByStatusAndNextRetryAtLessThanEqualOrderByNextRetryAtAsc(
+                        RefundStatus.FAILED, Instant.now());
+        int retried = 0;
+        for (RefundEntity refund : due) {
+            try {
+                retry(refund.getId());
+                retried++;
+            } catch (RuntimeException exception) {
+                // 失败记录由独立事务更新，下一轮按新的 nextRetryAt 继续
+                log.warn("退款自动重试失败: refundId={}", refund.getId());
+            }
+        }
+        return retried;
     }
 
     public RefundView retry(UUID refundId) {

@@ -40,6 +40,8 @@ class RefundFailureRecorderTest {
         assertEquals(RefundStatus.FAILED, captor.getValue().getStatus());
         assertEquals("渠道退款失败", captor.getValue().getLastError());
         assertEquals(500, captor.getValue().getAmount());
+        assertEquals(1, captor.getValue().getRetryCount());
+        org.junit.jupiter.api.Assertions.assertNotNull(captor.getValue().getNextRetryAt());
         verify(publisher).publishRefundFailed(any(), any(), any());
     }
 }

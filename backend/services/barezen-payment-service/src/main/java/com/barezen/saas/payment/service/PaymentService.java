@@ -322,6 +322,8 @@ public class PaymentService {
         }
         refund.setStatus(RefundStatus.SUCCEEDED);
         refund.setLastError(null);
+        refund.setRetryCount(0);
+        refund.setNextRetryAt(null);
         try {
             refundRepository.saveAndFlush(refund);
         } catch (DataIntegrityViolationException exception) {

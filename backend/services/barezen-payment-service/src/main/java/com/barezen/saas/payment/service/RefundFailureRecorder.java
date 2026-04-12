@@ -4,6 +4,7 @@ import com.barezen.saas.payment.intent.PaymentIntentEntity;
 import com.barezen.saas.payment.messaging.PaymentEventPublisher;
 import com.barezen.saas.payment.refund.RefundEntity;
 import com.barezen.saas.payment.refund.RefundRepository;
+import com.barezen.saas.payment.refund.RefundRetryPolicy;
 import com.barezen.saas.payment.refund.RefundStatus;
 import java.time.Instant;
 import java.util.UUID;
@@ -47,6 +48,9 @@ public class RefundFailureRecorder {
                 });
         refund.setStatus(RefundStatus.FAILED);
         refund.setLastError(truncate(error));
+        int attempts = refund.getRetryCount() + 1;
+        refund.setRetryCount(attempts);
+        refund.setNextRetryAt(RefundRetryPolicy.nextRetryAt(attempts, Instant.now()).orElse(null));
         refundRepository.save(refund);
         paymentEventPublisher.publishRefundFailed(intent, refund, refund.getLastError());
     }
