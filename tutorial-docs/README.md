@@ -92,6 +92,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 53 | [53-refund-failure.md](53-refund-failure.md) | 退款失败记录与事件 | 已提交 |
 | 54 | [54-refund-failure-notification.md](54-refund-failure-notification.md) | 退款失败通知 | 已提交 |
 | 55 | [55-refund-retry.md](55-refund-retry.md) | 失败退款重试 | 已提交 |
+| 56 | [56-refund-auto-retry.md](56-refund-auto-retry.md) | 失败退款自动重试 | 已提交 |
 
 ## 4. 教程结构
 

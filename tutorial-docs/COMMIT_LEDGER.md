@@ -62,3 +62,4 @@
 | 53 | 53-refund-failure.md | feat: 记录退款失败并发布失败事件 | 099ed0c | 已提交 |
 | 54 | 54-refund-failure-notification.md | feat: 发送退款失败通知 | 9a5647d | 已提交 |
 | 55 | 55-refund-retry.md | feat: 支持失败退款重试 | 7aacd64 | 已提交 |
+| 56 | 56-refund-auto-retry.md | feat: 自动重试失败退款 | 1a78df2 | 已提交 |
