@@ -77,7 +77,8 @@
 | `data.refundedTotal` | 累计退款金额 |
 | `data.currency` | 币种 |
 
-消费者：Webhook 服务按端点订阅投递；通知服务发送 `refund-receipt` 回执。
+消费者：Webhook 服务按端点订阅投递；通知服务发送 `refund-receipt` 回执；
+权益服务在 `fullRefund=true` 时撤销客户当前 ACTIVE 权益。
 
 ## 5. 订阅生命周期
 
