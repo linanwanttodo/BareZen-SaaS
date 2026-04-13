@@ -25,6 +25,9 @@ public interface InvoiceRepository extends JpaRepository<InvoiceEntity, UUID> {
     Optional<InvoiceEntity> findFirstBySubscriptionIdAndPeriodStart(
             UUID subscriptionId, Instant periodStart);
 
+    Optional<InvoiceEntity> findFirstByCustomerIdAndTotalAndStatusOrderByCreatedAtDesc(
+            UUID customerId, long total, InvoiceStatus status);
+
     /**
      * 悲观写锁读取账单，明细修改、定稿与付款登记都在锁内串行执行。
      */

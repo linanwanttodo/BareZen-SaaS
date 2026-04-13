@@ -8,5 +8,6 @@ public enum InvoiceStatus {
     DRAFT,
     OPEN,
     PAID,
+    REFUNDED,
     VOID
 }

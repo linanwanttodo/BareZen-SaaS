@@ -25,6 +25,7 @@ public class BillingMessagingConfiguration {
     public static final String CONSUMER_SERVICE = "billing-service";
     public static final String SUBSCRIPTION_PURPOSE = "subscription-invoices";
     public static final String SUBSCRIPTION_PATTERN = "subscription.subscription.*";
+    public static final String REFUND_PURPOSE = "payment-refunds";
 
     @Bean
     public RabbitAdmin billingRabbitAdmin(ConnectionFactory connectionFactory) {
@@ -39,6 +40,27 @@ public class BillingMessagingConfiguration {
     @Bean
     public TopicExchange barezenDlxExchange() {
         return TopologyDeclarer.dlxExchange();
+    }
+
+    @Bean
+    public Queue refundBillingQueue() {
+        return TopologyDeclarer.consumerQueue(CONSUMER_SERVICE, REFUND_PURPOSE);
+    }
+
+    @Bean
+    public Queue refundBillingDeadLetterQueue() {
+        return TopologyDeclarer.deadLetterQueue(CONSUMER_SERVICE, REFUND_PURPOSE);
+    }
+
+    @Bean
+    public Binding refundBillingBinding() {
+        return TopologyDeclarer.bindConsumerQueue(CONSUMER_SERVICE, REFUND_PURPOSE,
+                RefundSucceededBillingListener.EVENT_TYPE);
+    }
+
+    @Bean
+    public Binding refundBillingDeadLetterBinding() {
+        return TopologyDeclarer.bindDeadLetterQueue(CONSUMER_SERVICE, REFUND_PURPOSE);
     }
 
     @Bean
