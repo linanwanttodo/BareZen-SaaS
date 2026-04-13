@@ -78,7 +78,8 @@
 | `data.currency` | 币种 |
 
 消费者：Webhook 服务按端点订阅投递；通知服务发送 `refund-receipt` 回执；
-权益服务在 `fullRefund=true` 时撤销客户当前 ACTIVE 权益。
+权益服务在 `fullRefund=true` 时撤销客户当前 ACTIVE 权益；
+账单服务在 `fullRefund=true` 时把匹配的 PAID 账单标记为 REFUNDED。
 
 ## 5. 订阅生命周期
 
@@ -116,7 +117,8 @@
 
 1. 通知服务发送退款成功或失败回执。
 2. Webhook 服务按端点投递。
-3. 权益服务在 `fullRefund=true` 时撤销客户当前 ACTIVE 权益。
+3. 权益服务在 `fullRefund=true` 时撤销客户当前 ACTIVE 权益；
+账单服务在 `fullRefund=true` 时把匹配的 PAID 账单标记为 REFUNDED。
 4. 权益服务按套餐功能授予当前周期权益。
 
 ## 6. 消费约定

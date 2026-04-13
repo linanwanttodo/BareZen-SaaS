@@ -94,6 +94,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 55 | [55-refund-retry.md](55-refund-retry.md) | 失败退款重试 | 已提交 |
 | 56 | [56-refund-auto-retry.md](56-refund-auto-retry.md) | 失败退款自动重试 | 已提交 |
 | 57 | [57-refund-revokes-entitlements.md](57-refund-revokes-entitlements.md) | 全额退款撤销权益 | 已提交 |
+| 58 | [58-refund-reverses-invoice.md](58-refund-reverses-invoice.md) | 全额退款冲正账单 | 已提交 |
 
 ## 4. 教程结构
 
