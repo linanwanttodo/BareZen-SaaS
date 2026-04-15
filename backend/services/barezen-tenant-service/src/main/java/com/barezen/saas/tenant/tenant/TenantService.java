@@ -15,7 +15,12 @@ import com.barezen.saas.tenant.web.CreateApplicationRequest;
 import com.barezen.saas.tenant.web.CreateTenantRequest;
 import com.barezen.saas.tenant.web.MemberView;
 import com.barezen.saas.tenant.web.TenantView;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -169,6 +174,9 @@ public class TenantService {
         application.setTenantId(tenantId);
         application.setName(name);
         application.setClientId(TenantRules.newClientId());
+        String apiKey = newApiKey();
+        application.setApiKeyPrefix(apiKey.substring(0, 12));
+        application.setApiKeyHash(hash(apiKey));
         application.setStatus(ApplicationStatus.ACTIVE);
         application.setCreatedAt(Instant.now());
 
@@ -177,7 +185,20 @@ public class TenantService {
         } catch (DataIntegrityViolationException exception) {
             throw applicationConflict();
         }
-        return toView(application);
+        return toView(application, apiKey);
+    }
+
+    /**
+     * 校验 API Key，返回应用信息。无效或停用时返回空。
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<ApplicationView> verifyApiKey(String rawKey) {
+        if (rawKey == null || rawKey.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        return applicationRepository.findByApiKeyHash(hash(rawKey.trim()))
+                .filter(application -> application.getStatus() == ApplicationStatus.ACTIVE)
+                .map(application -> toView(application, null));
     }
 
     /**
@@ -187,7 +208,7 @@ public class TenantService {
     public List<ApplicationView> listApplications(UUID tenantId) {
         requireTenant(tenantId);
         return applicationRepository.findByTenantIdOrderByCreatedAtAsc(tenantId).stream()
-                .map(TenantService::toView)
+                .map(application -> toView(application, null))
                 .toList();
     }
 
@@ -216,10 +237,25 @@ public class TenantService {
                 member.getRole().name(), member.getStatus().name(), member.getCreatedAt());
     }
 
-    private static ApplicationView toView(TenantApplicationEntity application) {
+    private static ApplicationView toView(TenantApplicationEntity application, String apiKey) {
         return new ApplicationView(application.getId(), application.getTenantId(),
-                application.getName(), application.getClientId(),
-                application.getStatus().name(), application.getCreatedAt());
+                application.getName(), application.getClientId(), application.getApiKeyPrefix(),
+                apiKey, application.getStatus().name(), application.getCreatedAt());
+    }
+
+    private static String newApiKey() {
+        byte[] raw = new byte[24];
+        new SecureRandom().nextBytes(raw);
+        return "bz_live_" + Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+    }
+
+    private static String hash(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception exception) {
+            throw new IllegalStateException("无法计算 API Key 哈希", exception);
+        }
     }
 
     private static BareZenException slugConflict() {

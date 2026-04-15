@@ -29,6 +29,7 @@ const appState = ref<"idle" | "loading" | "ready" | "error">("idle");
 const appName = ref("");
 const appSubmitting = ref(false);
 const appError = ref("");
+const createdApiKey = ref("");
 
 function token(): string | undefined {
   return readSession()?.accessToken;
@@ -84,12 +85,13 @@ async function submitApplication(): Promise<void> {
   appError.value = "";
   appSubmitting.value = true;
   try {
-    await createTenantApplication(
+    const created = await createTenantApplication(
       apiBase,
       tenant.id,
       { name: appName.value.trim() },
       token(),
     );
+    createdApiKey.value = created.apiKey ?? "";
     appName.value = "";
     await openApplications(tenant);
   } catch (error) {
@@ -179,6 +181,9 @@ onMounted(load);
         </button>
       </form>
       <p v-if="appError" class="form-error" role="alert">{{ appError }}</p>
+      <p v-if="createdApiKey" class="api-key-once" role="status">
+        新应用 API Key（只显示一次）：<code>{{ createdApiKey }}</code>
+      </p>
       <StateBlock v-if="appState === 'loading'" kind="loading" />
       <StateBlock v-else-if="appState === 'error'" kind="error" title="应用加载失败" />
       <StateBlock v-else-if="applications.length === 0" kind="empty" title="暂无开发者应用" />
@@ -286,6 +291,19 @@ onMounted(load);
 .apps-panel__title {
   margin: 0;
   font-size: var(--bz-text-lg);
+}
+
+.api-key-once {
+  margin: 0 0 var(--bz-space-3);
+  padding: var(--bz-space-3);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-sm);
+  font-size: var(--bz-text-sm);
+  word-break: break-all;
+}
+
+.api-key-once code {
+  font-family: var(--bz-font-mono);
 }
 
 .link-button {

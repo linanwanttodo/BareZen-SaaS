@@ -30,25 +30,36 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     static final String ROLES_HEADER = "X-BareZen-Roles";
 
     private static final List<String> PROTECTED_PREFIXES = List.of(
-            "/admin-api/", "/console-api/", "/open-api/",
+            "/admin-api/", "/console-api/",
             "/platform-api/v1/system/services");
+    private static final String OPEN_API_PREFIX = "/open-api/";
     private static final List<String> PUBLIC_PATHS = List.of(
             "/platform-api/v1/auth/login",
             "/platform-api/v1/system/environment");
 
     private final BareZenSecurityProperties securityProperties;
     private final GatewayJwtVerifier verifier;
+    private final ApiKeyVerifier apiKeyVerifier;
 
     public GatewayAuthFilter(BareZenSecurityProperties securityProperties,
-                             GatewayJwtVerifier verifier) {
+                             GatewayJwtVerifier verifier,
+                             ApiKeyVerifier apiKeyVerifier) {
         this.securityProperties = securityProperties;
         this.verifier = verifier;
+        this.apiKeyVerifier = apiKeyVerifier;
     }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getURI().getPath();
-        if (!securityProperties.isAuthenticationEnabled() || isPublic(path) || !isProtected(path)) {
+        if (path.startsWith(OPEN_API_PREFIX)) {
+            // 开放 API 始终要求 API Key，不受 dev 关闭 JWT 认证影响
+            return verifyApiKey(exchange, chain);
+        }
+        if (!securityProperties.isAuthenticationEnabled() || isPublic(path)) {
+            return chain.filter(stripCallerHeaders(exchange));
+        }
+        if (!isProtected(path)) {
             return chain.filter(stripCallerHeaders(exchange));
         }
 
@@ -67,6 +78,39 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                         .build())
                 .map(chain::filter)
                 .orElseGet(() -> unauthorized(exchange));
+    }
+
+    private Mono<Void> verifyApiKey(ServerWebExchange exchange, GatewayFilterChain chain) {
+        String apiKey = apiKeyOf(exchange.getRequest().getHeaders());
+        if (apiKey == null) {
+            return unauthorized(exchange);
+        }
+        return apiKeyVerifier.verify(apiKey)
+                .flatMap(optional -> optional
+                        .map(identity -> chain.filter(exchange.mutate()
+                                .request(builder -> builder.headers(headers -> {
+                                    headers.remove("X-BareZen-Tenant-Id");
+                                    headers.remove("X-BareZen-Application-Id");
+                                    headers.set("X-BareZen-Tenant-Id",
+                                            identity.tenantId().toString());
+                                    headers.set("X-BareZen-Application-Id",
+                                            identity.applicationId().toString());
+                                }))
+                                .build()))
+                        .orElseGet(() -> unauthorized(exchange)));
+    }
+
+    private static String apiKeyOf(HttpHeaders headers) {
+        String direct = headers.getFirst("X-Api-Key");
+        if (direct != null && !direct.isBlank()) {
+            return direct.trim();
+        }
+        String authorization = headers.getFirst(HttpHeaders.AUTHORIZATION);
+        if (authorization != null && authorization.startsWith("Bearer ")) {
+            String token = authorization.substring("Bearer ".length()).trim();
+            return token.isEmpty() ? null : token;
+        }
+        return null;
     }
 
     private static boolean isPublic(String path) {

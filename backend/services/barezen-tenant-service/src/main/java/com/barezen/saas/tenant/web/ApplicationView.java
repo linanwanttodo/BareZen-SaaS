@@ -11,6 +11,8 @@ public record ApplicationView(
         UUID tenantId,
         String name,
         String clientId,
+        String apiKeyPrefix,
+        String apiKey,
         String status,
         Instant createdAt) {
 }

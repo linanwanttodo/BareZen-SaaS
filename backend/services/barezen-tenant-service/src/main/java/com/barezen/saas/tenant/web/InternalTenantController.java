@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -61,6 +62,15 @@ public class InternalTenantController {
     @GetMapping("/{id}/members")
     public ApiResponse<List<MemberView>> listMembers(@PathVariable String id) {
         return ApiResponse.ok(tenantService.listMembers(parseTenantId(id)));
+    }
+
+    @GetMapping("/applications/verify")
+    public ApiResponse<ApplicationView> verifyApiKey(
+            @RequestHeader(value = "X-Api-Key", required = false) String apiKey) {
+        return ApiResponse.ok(tenantService.verifyApiKey(apiKey)
+                .orElseThrow(() -> new com.barezen.saas.common.core.error.BareZenException(
+                        com.barezen.saas.common.core.error.CommonErrorCode.UNAUTHORIZED,
+                        "API Key 无效或已停用")));
     }
 
     @PostMapping("/{id}/applications")

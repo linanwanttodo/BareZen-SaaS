@@ -29,7 +29,8 @@ class GatewayAuthFilterTest {
         properties.setJwtSecret(SECRET);
         BareZenSecurityProperties security = new BareZenSecurityProperties();
         security.setAuthenticationEnabled(authenticationEnabled);
-        return new GatewayAuthFilter(security, new GatewayJwtVerifier(properties));
+        return new GatewayAuthFilter(security, new GatewayJwtVerifier(properties),
+                apiKey -> reactor.core.publisher.Mono.just(java.util.Optional.empty()));
     }
 
     @Test
@@ -133,6 +134,41 @@ class GatewayAuthFilterTest {
         assertTrue(called.get());
         assertEquals("user-1", userId.get());
         assertEquals("ADMIN", roles.get());
+    }
+
+    @Test
+    void openApiRequiresValidKey() {
+        AtomicBoolean called = new AtomicBoolean();
+        GatewayFilterChain chain = exchange -> {
+            called.set(true);
+            return Mono.empty();
+        };
+        BareZenSecurityProperties security = new BareZenSecurityProperties();
+        security.setAuthenticationEnabled(true);
+        GatewayAuthFilter filter = new GatewayAuthFilter(security,
+                new GatewayJwtVerifier(new GatewayAuthProperties()),
+                key -> reactor.core.publisher.Mono.just("bz_live_ok".equals(key)
+                        ? java.util.Optional.of(new ApiKeyVerifier.Identity(
+                                java.util.UUID.randomUUID(), java.util.UUID.randomUUID()))
+                        : java.util.Optional.empty()));
+        ServerWebExchange denied = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/open-api/v1/me").build());
+        filter.filter(denied, chain).block();
+        assertFalse(called.get());
+        assertEquals(HttpStatus.UNAUTHORIZED, denied.getResponse().getStatusCode());
+
+        AtomicReference<String> tenant = new AtomicReference<>();
+        GatewayFilterChain capture = exchange -> {
+            called.set(true);
+            tenant.set(exchange.getRequest().getHeaders().getFirst("X-BareZen-Tenant-Id"));
+            return Mono.empty();
+        };
+        ServerWebExchange allowed = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/open-api/v1/me")
+                        .header("X-Api-Key", "bz_live_ok").build());
+        filter.filter(allowed, capture).block();
+        assertTrue(called.get());
+        assertTrue(tenant.get() != null && !tenant.get().isBlank());
     }
 
     @Test

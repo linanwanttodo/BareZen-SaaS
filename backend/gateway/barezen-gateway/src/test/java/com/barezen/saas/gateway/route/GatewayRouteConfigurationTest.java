@@ -67,6 +67,7 @@ class GatewayRouteConfigurationTest {
         assertTrue(routes.stream().anyMatch(route -> "notification-admin".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "checkout-public".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "payment-callbacks".equals(route.getId())));
+        assertTrue(routes.stream().anyMatch(route -> "open-tenant-me".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "identity-auth-refresh".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "identity-auth-logout".equals(route.getId())));
     }

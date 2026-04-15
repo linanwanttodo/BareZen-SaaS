@@ -34,6 +34,12 @@ public class TenantApplicationEntity {
     @Column(name = "client_id", nullable = false, unique = true, length = 64)
     private String clientId;
 
+    @Column(name = "api_key_prefix", length = 16)
+    private String apiKeyPrefix;
+
+    @Column(name = "api_key_hash", length = 64)
+    private String apiKeyHash;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private ApplicationStatus status;
@@ -71,6 +77,22 @@ public class TenantApplicationEntity {
 
     public void setClientId(String clientId) {
         this.clientId = clientId;
+    }
+
+    public String getApiKeyPrefix() {
+        return apiKeyPrefix;
+    }
+
+    public void setApiKeyPrefix(String apiKeyPrefix) {
+        this.apiKeyPrefix = apiKeyPrefix;
+    }
+
+    public String getApiKeyHash() {
+        return apiKeyHash;
+    }
+
+    public void setApiKeyHash(String apiKeyHash) {
+        this.apiKeyHash = apiKeyHash;
     }
 
     public ApplicationStatus getStatus() {

@@ -78,6 +78,8 @@ export interface ApplicationView {
   tenantId: string;
   name: string;
   clientId: string;
+  apiKeyPrefix: string | null;
+  apiKey: string | null;
   status: string;
   createdAt: string;
 }

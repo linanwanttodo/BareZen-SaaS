@@ -11,5 +11,7 @@ public interface TenantApplicationRepository extends JpaRepository<TenantApplica
 
     List<TenantApplicationEntity> findByTenantIdOrderByCreatedAtAsc(UUID tenantId);
 
+    java.util.Optional<TenantApplicationEntity> findByApiKeyHash(String apiKeyHash);
+
     boolean existsByTenantIdAndName(UUID tenantId, String name);
 }

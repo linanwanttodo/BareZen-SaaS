@@ -200,13 +200,29 @@ class TenantApiTest {
         String clientId = (String) data.get("clientId");
         assertNotNull(clientId);
         assertTrue(clientId.matches("^app_[0-9a-f]{24}$"), "clientId 格式不正确: " + clientId);
-        assertFalse(response.body().contains("secret"));
+        String apiKey = (String) data.get("apiKey");
+        assertNotNull(apiKey);
+        assertTrue(apiKey.startsWith("bz_live_"));
+        assertNotNull(data.get("apiKeyPrefix"));
 
         HttpResponse<String> list = get("/internal-api/v1/tenants/" + tenantId + "/applications");
         assertEquals(200, list.statusCode(), list.body());
         List<Map<String, Object>> applications = dataListOf(list.body());
         assertEquals(1, applications.size());
         assertEquals(clientId, applications.get(0).get("clientId"));
+        assertEquals(null, applications.get(0).get("apiKey"));
+        assertEquals(data.get("apiKeyPrefix"), applications.get(0).get("apiKeyPrefix"));
+
+        HttpRequest verifyRequest = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort
+                        + "/internal-api/v1/tenants/applications/verify"))
+                .header("X-Api-Key", apiKey)
+                .GET()
+                .build();
+        HttpResponse<String> verify = httpClient.send(verifyRequest,
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, verify.statusCode(), verify.body());
+        assertEquals(tenantId, dataOf(verify.body()).get("tenantId"));
     }
 
     @Test
