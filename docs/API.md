@@ -24,7 +24,7 @@
 | `/platform-api/v1/checkout/**` | 公开 | 托管结账，凭不可猜测的会话 ID 访问 |
 | `/admin-api/**` | Bearer 令牌 | 管理后台接口 |
 | `/console-api/**` | Bearer 令牌 | 控制台接口前缀，预留给租户侧 |
-| `/open-api/**` | Bearer 令牌 | 开放接口前缀，预留给租户系统集成 |
+| `/open-api/**` | API Key | 租户应用开放接口，`X-Api-Key` 或 Bearer |
 | `/internal-api/**` | 无网关路由 | 只在容器网络内可达 |
 
 访问令牌为 HS256 JWT，默认 15 分钟；刷新令牌默认 30 天，服务端只保存哈希。
@@ -225,6 +225,14 @@
 | GET | `/admin-api/v1/notifications/messages?tenantId=` | 租户消息列表 |
 | GET | `/admin-api/v1/notifications/messages/{id}` | 消息详情 |
 | POST | `/admin-api/v1/notifications/messages/{id}/send` | 发送消息 |
+
+### 开放 API
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/open-api/v1/me` | 返回当前租户与应用 ID |
+
+开放 API 使用应用 API Key，创建应用时返回一次明文，之后只显示前缀。
 
 ### 托管结账
 

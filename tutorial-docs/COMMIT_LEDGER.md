@@ -65,3 +65,4 @@
 | 56 | 56-refund-auto-retry.md | feat: 自动重试失败退款 | 1a78df2 | 已提交 |
 | 57 | 57-refund-revokes-entitlements.md | feat: 全额退款撤销客户权益 | 57966d9 | 已提交 |
 | 58 | 58-refund-reverses-invoice.md | feat: 全额退款冲正账单 | 52cb6bc | 已提交 |
+| 59 | 59-open-api-api-keys.md | feat: 开放 API 与租户应用密钥 | 372b190 | 已提交 |
