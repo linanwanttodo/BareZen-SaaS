@@ -50,6 +50,18 @@ spring:
                 - Path=/admin-api/v1/catalog/**
               filters:
                 - RewritePath=/admin-api/v1/catalog(?<segment>.*), /internal-api/v1/catalog${segment}
+            - id: open-subscription-customers
+              uri: ${BAREZEN_SUBSCRIPTION_URI:http://subscription-service:8080}
+              predicates:
+                - Path=/open-api/v1/customers/**
+              filters:
+                - RewritePath=/open-api/v1/customers(?<segment>.*), /internal-api/v1/open/customers${segment}
+            - id: open-subscription-subscriptions
+              uri: ${BAREZEN_SUBSCRIPTION_URI:http://subscription-service:8080}
+              predicates:
+                - Path=/open-api/v1/subscriptions/**
+              filters:
+                - RewritePath=/open-api/v1/subscriptions(?<segment>.*), /internal-api/v1/open/subscriptions${segment}
             - id: open-tenant-me
               uri: ${BAREZEN_TENANT_URI:http://tenant-service:8080}
               predicates:

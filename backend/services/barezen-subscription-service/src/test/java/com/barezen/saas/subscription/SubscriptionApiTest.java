@@ -362,6 +362,35 @@ class SubscriptionApiTest {
                            Map<String, Object> subscription) {
     }
 
+    @Test
+    void openApiReturnsCustomerAndSubscriptionsForTenant() throws Exception {
+        Fixture fixture = newSubscription();
+
+        HttpResponse<String> customer = getWithTenant(
+                "/internal-api/v1/open/customers/" + fixture.customerId(), fixture.tenantId());
+        HttpResponse<String> subscriptions = getWithTenant(
+                "/internal-api/v1/open/subscriptions?customerId=" + fixture.customerId(),
+                fixture.tenantId());
+        HttpResponse<String> otherTenant = getWithTenant(
+                "/internal-api/v1/open/customers/" + fixture.customerId(), UUID.randomUUID());
+
+        assertEquals(200, customer.statusCode(), customer.body());
+        assertEquals(fixture.customerId(), dataOf(customer.body()).get("id"));
+        assertEquals(200, subscriptions.statusCode(), subscriptions.body());
+        assertEquals(fixture.subscriptionId(),
+                dataListOf(subscriptions.body()).get(0).get("id"));
+        assertEquals(404, otherTenant.statusCode(), otherTenant.body());
+    }
+
+    private HttpResponse<String> getWithTenant(String path, UUID tenantId) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .header("X-BareZen-Tenant-Id", tenantId.toString())
+                .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
     private Fixture newSubscription() throws Exception {
         UUID tenantId = UUID.randomUUID();
         String customerId = createCustomer(tenantId, uniqueEmail(), "Subscription Customer");
