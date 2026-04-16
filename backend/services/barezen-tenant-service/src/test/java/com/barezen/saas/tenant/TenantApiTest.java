@@ -254,6 +254,39 @@ class TenantApiTest {
         assertEquals("COMMON_NOT_FOUND", errorOf(addMember.body()).get("code"));
     }
 
+    @Test
+    void rotatesAndDisablesApplicationKey() throws Exception {
+        String tenantId = createTenant("Rotate Tenant");
+        Map<String, Object> created = dataOf(post(
+                "/internal-api/v1/tenants/" + tenantId + "/applications",
+                MAPPER.writeValueAsString(Map.of("name", "Rotate App"))).body());
+        String applicationId = (String) created.get("id");
+        String oldKey = (String) created.get("apiKey");
+
+        Map<String, Object> rotated = dataOf(post(
+                "/internal-api/v1/tenants/" + tenantId + "/applications/" + applicationId
+                        + "/rotate-key", "").body());
+        String newKey = (String) rotated.get("apiKey");
+        assertNotNull(newKey);
+        assertFalse(oldKey.equals(newKey));
+        assertEquals(401, verifyKey(oldKey).statusCode());
+        assertEquals(200, verifyKey(newKey).statusCode());
+
+        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/applications/"
+                + applicationId + "/disable", "").statusCode());
+        assertEquals(401, verifyKey(newKey).statusCode());
+    }
+
+    private HttpResponse<String> verifyKey(String apiKey) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort
+                        + "/internal-api/v1/tenants/applications/verify"))
+                .header("X-Api-Key", apiKey)
+                .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
     private String createTenant(String name) throws Exception {
         HttpResponse<String> response = post("/internal-api/v1/tenants",
                 tenantBody(name, uniqueSlug()));

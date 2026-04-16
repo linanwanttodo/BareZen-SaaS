@@ -189,6 +189,45 @@ public class TenantService {
     }
 
     /**
+     * 轮换应用 API Key，旧 Key 立即失效。
+     */
+    @Transactional
+    public ApplicationView rotateApiKey(UUID tenantId, UUID applicationId) {
+        TenantApplicationEntity application = requireApplication(tenantId, applicationId);
+        if (application.getStatus() != ApplicationStatus.ACTIVE) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "应用已停用", Map.of("status", "停用应用不能轮换密钥"));
+        }
+        String apiKey = newApiKey();
+        application.setApiKeyPrefix(apiKey.substring(0, 12));
+        application.setApiKeyHash(hash(apiKey));
+        applicationRepository.save(application);
+        return toView(application, apiKey);
+    }
+
+    /**
+     * 停用应用，API Key 立即失效。
+     */
+    @Transactional
+    public ApplicationView disableApplication(UUID tenantId, UUID applicationId) {
+        TenantApplicationEntity application = requireApplication(tenantId, applicationId);
+        application.setStatus(ApplicationStatus.DISABLED);
+        applicationRepository.save(application);
+        return toView(application, null);
+    }
+
+    private TenantApplicationEntity requireApplication(UUID tenantId, UUID applicationId) {
+        TenantApplicationEntity application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
+                        "应用不存在", Map.of("id", "应用不存在")));
+        if (!application.getTenantId().equals(tenantId)) {
+            throw new BareZenException(CommonErrorCode.NOT_FOUND,
+                    "应用不存在", Map.of("id", "应用不存在"));
+        }
+        return application;
+    }
+
+    /**
      * 校验 API Key，返回应用信息。无效或停用时返回空。
      */
     @Transactional(readOnly = true)

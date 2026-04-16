@@ -159,6 +159,32 @@ export async function createTenantApplication(
   );
 }
 
+export async function rotateApplicationKey(
+  apiBase: string,
+  tenantId: string,
+  applicationId: string,
+  accessToken?: string,
+): Promise<ApplicationView> {
+  return requestPlatformApi<ApplicationView>(
+    apiBase,
+    `/admin-api/v1/tenants/${encodeURIComponent(tenantId)}/applications/${encodeURIComponent(applicationId)}/rotate-key`,
+    { method: "POST", headers: authHeaders(accessToken) },
+  );
+}
+
+export async function disableApplication(
+  apiBase: string,
+  tenantId: string,
+  applicationId: string,
+  accessToken?: string,
+): Promise<ApplicationView> {
+  return requestPlatformApi<ApplicationView>(
+    apiBase,
+    `/admin-api/v1/tenants/${encodeURIComponent(tenantId)}/applications/${encodeURIComponent(applicationId)}/disable`,
+    { method: "POST", headers: authHeaders(accessToken) },
+  );
+}
+
 export async function getTenants(
   apiBase: string,
   accessToken?: string,

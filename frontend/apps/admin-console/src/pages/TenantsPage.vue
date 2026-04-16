@@ -8,8 +8,10 @@ import { onMounted, ref } from "vue";
 import {
   createTenant,
   createTenantApplication,
+  disableApplication,
   getTenantApplications,
   getTenants,
+  rotateApplicationKey,
 } from "@barezen/api-client";
 import type { ApplicationView, TenantView } from "@barezen/shared-types";
 import { StateBlock } from "@barezen/ui";
@@ -100,6 +102,36 @@ async function submitApplication(): Promise<void> {
       : "创建应用失败，请稍后重试";
   } finally {
     appSubmitting.value = false;
+  }
+}
+
+async function rotate(application: ApplicationView): Promise<void> {
+  if (!selectedTenant.value) {
+    return;
+  }
+  try {
+    const updated = await rotateApplicationKey(
+      apiBase,
+      selectedTenant.value.id,
+      application.id,
+      token(),
+    );
+    createdApiKey.value = updated.apiKey ?? "";
+    await openApplications(selectedTenant.value);
+  } catch (error) {
+    appError.value = error instanceof PlatformApiError ? error.message : "轮换失败";
+  }
+}
+
+async function disable(application: ApplicationView): Promise<void> {
+  if (!selectedTenant.value) {
+    return;
+  }
+  try {
+    await disableApplication(apiBase, selectedTenant.value.id, application.id, token());
+    await openApplications(selectedTenant.value);
+  } catch (error) {
+    appError.value = error instanceof PlatformApiError ? error.message : "停用失败";
   }
 }
 
@@ -194,6 +226,7 @@ onMounted(load);
             <th scope="col">客户端 ID</th>
             <th scope="col">状态</th>
             <th scope="col">创建时间</th>
+            <th scope="col">操作</th>
           </tr>
         </thead>
         <tbody>
@@ -202,6 +235,19 @@ onMounted(load);
             <td data-label="客户端 ID" class="mono">{{ application.clientId }}</td>
             <td data-label="状态">{{ application.status }}</td>
             <td data-label="创建时间">{{ formatTime(application.createdAt) }}</td>
+            <td data-label="操作">
+              <button class="link-button" type="button" @click="rotate(application)">
+                轮换密钥
+              </button>
+              <button
+                v-if="application.status === 'ACTIVE'"
+                class="link-button"
+                type="button"
+                @click="disable(application)"
+              >
+                停用
+              </button>
+            </td>
           </tr>
         </tbody>
       </table>

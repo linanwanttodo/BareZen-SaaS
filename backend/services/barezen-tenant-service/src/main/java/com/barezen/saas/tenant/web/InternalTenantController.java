@@ -64,6 +64,20 @@ public class InternalTenantController {
         return ApiResponse.ok(tenantService.listMembers(parseTenantId(id)));
     }
 
+    @PostMapping("/{id}/applications/{applicationId}/rotate-key")
+    public ApiResponse<ApplicationView> rotateApiKey(@PathVariable String id,
+                                                     @PathVariable String applicationId) {
+        return ApiResponse.ok(tenantService.rotateApiKey(parseTenantId(id),
+                parseUuid(applicationId, "applicationId")));
+    }
+
+    @PostMapping("/{id}/applications/{applicationId}/disable")
+    public ApiResponse<ApplicationView> disableApplication(@PathVariable String id,
+                                                           @PathVariable String applicationId) {
+        return ApiResponse.ok(tenantService.disableApplication(parseTenantId(id),
+                parseUuid(applicationId, "applicationId")));
+    }
+
     @GetMapping("/applications/verify")
     public ApiResponse<ApplicationView> verifyApiKey(
             @RequestHeader(value = "X-Api-Key", required = false) String apiKey) {
@@ -82,6 +96,15 @@ public class InternalTenantController {
     @GetMapping("/{id}/applications")
     public ApiResponse<List<ApplicationView>> listApplications(@PathVariable String id) {
         return ApiResponse.ok(tenantService.listApplications(parseTenantId(id)));
+    }
+
+    private static UUID parseUuid(String rawId, String field) {
+        try {
+            return UUID.fromString(rawId);
+        } catch (IllegalArgumentException | NullPointerException exception) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "请求参数不合法", Map.of(field, "标识格式不正确"));
+        }
     }
 
     private static UUID parseTenantId(String rawId) {
