@@ -67,3 +67,4 @@
 | 58 | 58-refund-reverses-invoice.md | feat: 全额退款冲正账单 | 52cb6bc | 已提交 |
 | 59 | 59-open-api-api-keys.md | feat: 开放 API 与租户应用密钥 | 372b190 | 已提交 |
 | 60 | 60-open-api-customers.md | feat: 开放客户与订阅查询接口 | e3859cf | 已提交 |
+| 61 | 61-api-key-rotation.md | feat: 支持应用密钥轮换与停用 | dc2fcc3 | 已提交 |

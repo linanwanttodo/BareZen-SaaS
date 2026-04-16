@@ -116,6 +116,8 @@
 | POST | `/admin-api/v1/tenants/{id}/members` | 添加成员 |
 | GET | `/admin-api/v1/tenants/{id}/members` | 成员列表 |
 | POST | `/admin-api/v1/tenants/{id}/applications` | 创建开发者应用 |
+| POST | `/admin-api/v1/tenants/{id}/applications/{applicationId}/rotate-key` | 轮换 API Key |
+| POST | `/admin-api/v1/tenants/{id}/applications/{applicationId}/disable` | 停用应用 |
 | GET | `/admin-api/v1/tenants/{id}/applications` | 应用列表 |
 
 ### 产品目录
