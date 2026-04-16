@@ -235,6 +235,9 @@
 | GET | `/open-api/v1/me` | 返回当前租户与应用 ID |
 | GET | `/open-api/v1/customers/{id}` | 查询当前租户客户 |
 | GET | `/open-api/v1/subscriptions?customerId=` | 查询当前租户客户订阅 |
+| GET | `/open-api/v1/usage/aggregate` | 查询当前租户用量聚合 |
+| GET | `/open-api/v1/invoices?customerId=` | 查询当前租户账单 |
+| GET | `/open-api/v1/entitlements?customerId=` | 查询当前租户权益 |
 
 开放 API 使用应用 API Key，创建应用时返回一次明文，之后只显示前缀。
 

@@ -68,3 +68,4 @@
 | 59 | 59-open-api-api-keys.md | feat: 开放 API 与租户应用密钥 | 372b190 | 已提交 |
 | 60 | 60-open-api-customers.md | feat: 开放客户与订阅查询接口 | e3859cf | 已提交 |
 | 61 | 61-api-key-rotation.md | feat: 支持应用密钥轮换与停用 | dc2fcc3 | 已提交 |
+| 62 | 62-open-api-usage-billing-entitlements.md | feat: 开放用量账单权益查询 | d4d0bba | 已提交 |

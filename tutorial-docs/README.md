@@ -98,6 +98,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 59 | [59-open-api-api-keys.md](59-open-api-api-keys.md) | 开放 API 与租户应用密钥 | 已提交 |
 | 60 | [60-open-api-customers.md](60-open-api-customers.md) | 开放客户与订阅查询 | 已提交 |
 | 61 | [61-api-key-rotation.md](61-api-key-rotation.md) | 应用密钥轮换与停用 | 已提交 |
+| 62 | [62-open-api-usage-billing-entitlements.md](62-open-api-usage-billing-entitlements.md) | 开放用量账单权益查询 | 已提交 |
 
 ## 4. 教程结构
 
