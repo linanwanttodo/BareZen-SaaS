@@ -30,7 +30,8 @@ class GatewayAuthFilterTest {
         BareZenSecurityProperties security = new BareZenSecurityProperties();
         security.setAuthenticationEnabled(authenticationEnabled);
         return new GatewayAuthFilter(security, new GatewayJwtVerifier(properties),
-                apiKey -> reactor.core.publisher.Mono.just(java.util.Optional.empty()));
+                apiKey -> reactor.core.publisher.Mono.just(java.util.Optional.empty()),
+                new ApiKeyRateLimiter(120));
     }
 
     @Test
@@ -150,7 +151,8 @@ class GatewayAuthFilterTest {
                 key -> reactor.core.publisher.Mono.just("bz_live_ok".equals(key)
                         ? java.util.Optional.of(new ApiKeyVerifier.Identity(
                                 java.util.UUID.randomUUID(), java.util.UUID.randomUUID()))
-                        : java.util.Optional.empty()));
+                        : java.util.Optional.empty()),
+                new ApiKeyRateLimiter(120));
         ServerWebExchange denied = MockServerWebExchange.from(
                 MockServerHttpRequest.get("/open-api/v1/me").build());
         filter.filter(denied, chain).block();

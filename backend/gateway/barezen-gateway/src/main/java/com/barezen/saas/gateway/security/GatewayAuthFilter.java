@@ -40,13 +40,16 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     private final BareZenSecurityProperties securityProperties;
     private final GatewayJwtVerifier verifier;
     private final ApiKeyVerifier apiKeyVerifier;
+    private final ApiKeyRateLimiter rateLimiter;
 
     public GatewayAuthFilter(BareZenSecurityProperties securityProperties,
                              GatewayJwtVerifier verifier,
-                             ApiKeyVerifier apiKeyVerifier) {
+                             ApiKeyVerifier apiKeyVerifier,
+                             ApiKeyRateLimiter rateLimiter) {
         this.securityProperties = securityProperties;
         this.verifier = verifier;
         this.apiKeyVerifier = apiKeyVerifier;
+        this.rateLimiter = rateLimiter;
     }
 
     @Override
@@ -87,7 +90,11 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
         }
         return apiKeyVerifier.verify(apiKey)
                 .flatMap(optional -> optional
-                        .map(identity -> chain.filter(exchange.mutate()
+                        .map(identity -> {
+                            if (!rateLimiter.allow(identity.applicationId().toString())) {
+                                return tooManyRequests(exchange);
+                            }
+                            return chain.filter(exchange.mutate()
                                 .request(builder -> builder.headers(headers -> {
                                     headers.remove("X-BareZen-Tenant-Id");
                                     headers.remove("X-BareZen-Application-Id");
@@ -96,7 +103,8 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                                     headers.set("X-BareZen-Application-Id",
                                             identity.applicationId().toString());
                                 }))
-                                .build()))
+                                .build());
+                        })
                         .orElseGet(() -> unauthorized(exchange)));
     }
 
@@ -141,6 +149,18 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                     headers.remove(ROLES_HEADER);
                 }))
                 .build();
+    }
+
+    private static Mono<Void> tooManyRequests(ServerWebExchange exchange) {
+        exchange.getResponse().setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
+        exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        exchange.getResponse().getHeaders().set("Retry-After", "60");
+        String body = "{\"data\":null,\"error\":{\"code\":\"COMMON_TOO_MANY_REQUESTS\","
+                + "\"message\":\"请求过于频繁\",\"traceId\":null,\"timestamp\":\""
+                + Instant.now() + "\",\"details\":{}}}";
+        DataBuffer buffer = exchange.getResponse().bufferFactory()
+                .wrap(body.getBytes(StandardCharsets.UTF_8));
+        return exchange.getResponse().writeWith(Mono.just(buffer));
     }
 
     private static Mono<Void> unauthorized(ServerWebExchange exchange) {
