@@ -231,6 +231,8 @@
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/open-api/v1/me` | 返回当前租户与应用 ID |
+| GET | `/open-api/v1/customers/{id}` | 查询当前租户客户 |
+| GET | `/open-api/v1/subscriptions?customerId=` | 查询当前租户客户订阅 |
 
 开放 API 使用应用 API Key，创建应用时返回一次明文，之后只显示前缀。
 

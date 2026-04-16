@@ -96,6 +96,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 57 | [57-refund-revokes-entitlements.md](57-refund-revokes-entitlements.md) | 全额退款撤销权益 | 已提交 |
 | 58 | [58-refund-reverses-invoice.md](58-refund-reverses-invoice.md) | 全额退款冲正账单 | 已提交 |
 | 59 | [59-open-api-api-keys.md](59-open-api-api-keys.md) | 开放 API 与租户应用密钥 | 已提交 |
+| 60 | [60-open-api-customers.md](60-open-api-customers.md) | 开放客户与订阅查询 | 已提交 |
 
 ## 4. 教程结构
 
