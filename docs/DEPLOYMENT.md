@@ -80,6 +80,7 @@
 | `BAREZEN_WECHAT_PRIVATE_KEY` / `BAREZEN_WECHAT_NOTIFY_URL` | 微信支付私钥与通知地址 |
 | `BAREZEN_WECHAT_API_V3_KEY` / `BAREZEN_WECHAT_PLATFORM_PUBLIC_KEY` | 微信回调解密与验签 |
 | `BAREZEN_STRIPE_WEBHOOK_SECRET` | Stripe Webhook 验签密钥 |
+| `BAREZEN_OPEN_API_RATE_LIMIT` | 每个应用每分钟开放 API 上限，0 为关闭 |
 
 生产必须通过密钥管理注入，不得提交到仓库。
 
