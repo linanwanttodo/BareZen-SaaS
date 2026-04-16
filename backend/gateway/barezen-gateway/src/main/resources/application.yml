@@ -69,6 +69,24 @@ spring:
                 - Path=/open-api/v1/subscriptions/**
               filters:
                 - RewritePath=/open-api/v1/subscriptions(?<segment>.*), /internal-api/v1/open/subscriptions${segment}
+            - id: open-usage
+              uri: ${BAREZEN_USAGE_URI:http://127.0.0.1:8086}
+              predicates:
+                - Path=/open-api/v1/usage/**
+              filters:
+                - RewritePath=/open-api/v1/usage(?<segment>.*), /internal-api/v1/open/usage${segment}
+            - id: open-billing
+              uri: ${BAREZEN_BILLING_URI:http://127.0.0.1:8087}
+              predicates:
+                - Path=/open-api/v1/invoices
+              filters:
+                - RewritePath=/open-api/v1/invoices, /internal-api/v1/open/billing/invoices
+            - id: open-entitlements
+              uri: ${BAREZEN_ENTITLEMENT_URI:http://127.0.0.1:8089}
+              predicates:
+                - Path=/open-api/v1/entitlements/**
+              filters:
+                - RewritePath=/open-api/v1/entitlements(?<segment>.*), /internal-api/v1/open/entitlements${segment}
             - id: open-tenant-me
               uri: ${BAREZEN_TENANT_URI:http://127.0.0.1:8082}
               predicates:

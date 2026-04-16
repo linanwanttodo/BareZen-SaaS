@@ -189,6 +189,21 @@ public class EntitlementService {
     }
 
     /**
+     * 开放 API：按客户与租户查询权益。
+     */
+    @Transactional(readOnly = true)
+    public List<EntitlementView> listEntitlementsForTenant(UUID customerId, UUID tenantId) {
+        UUID requiredCustomerId = EntitlementRules.requireId(
+                customerId, "customerId", "客户 ID");
+        UUID requiredTenantId = EntitlementRules.requireId(tenantId, "tenantId", "租户 ID");
+        return customerEntitlementRepository
+                .findByCustomerIdOrderByPeriodStartDesc(requiredCustomerId).stream()
+                .filter(entitlement -> entitlement.getTenantId().equals(requiredTenantId))
+                .map(EntitlementService::toView)
+                .toList();
+    }
+
+    /**
      * 检查客户当前是否拥有可用权益。
      */
     @Transactional(readOnly = true)

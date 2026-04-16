@@ -98,6 +98,19 @@ public class BillingService {
     }
 
     /**
+     * 开放 API：按客户与租户查询账单。
+     */
+    @Transactional(readOnly = true)
+    public List<InvoiceView> listInvoicesByCustomerAndTenant(UUID customerId, UUID tenantId) {
+        UUID requiredCustomerId = requireId(customerId, "customerId", "客户 ID");
+        UUID requiredTenantId = requireId(tenantId, "tenantId", "租户 ID");
+        return invoiceRepository.findByCustomerIdOrderByCreatedAtDesc(requiredCustomerId).stream()
+                .filter(invoice -> invoice.getTenantId().equals(requiredTenantId))
+                .map(this::toView)
+                .toList();
+    }
+
+    /**
      * 按正式编号查询账单。
      */
     @Transactional(readOnly = true)
