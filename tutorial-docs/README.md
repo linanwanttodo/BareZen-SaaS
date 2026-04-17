@@ -100,6 +100,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 61 | [61-api-key-rotation.md](61-api-key-rotation.md) | 应用密钥轮换与停用 | 已提交 |
 | 62 | [62-open-api-usage-billing-entitlements.md](62-open-api-usage-billing-entitlements.md) | 开放用量账单权益查询 | 已提交 |
 | 63 | [63-open-api-rate-limit.md](63-open-api-rate-limit.md) | 开放 API 调用限流 | 已提交 |
+| 64 | [64-open-api-pagination.md](64-open-api-pagination.md) | 开放接口分页 | 已提交 |
 
 ## 4. 教程结构
 

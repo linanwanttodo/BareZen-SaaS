@@ -70,3 +70,4 @@
 | 61 | 61-api-key-rotation.md | feat: 支持应用密钥轮换与停用 | dc2fcc3 | 已提交 |
 | 62 | 62-open-api-usage-billing-entitlements.md | feat: 开放用量账单权益查询 | d4d0bba | 已提交 |
 | 63 | 63-open-api-rate-limit.md | feat: 开放 API 调用限流 | 6cf8ecd | 已提交 |
+| 64 | 64-open-api-pagination.md | feat: 开放接口分页 | 733f8ba | 已提交 |

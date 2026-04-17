@@ -240,6 +240,7 @@
 | GET | `/open-api/v1/entitlements?customerId=` | 查询当前租户权益 |
 
 开放 API 使用应用 API Key，创建应用时返回一次明文，之后只显示前缀。
+列表接口支持 `page`、`size`，响应头返回 `X-Total-Count`、`X-Page`、`X-Page-Size`。
 
 ### 托管结账
 
