@@ -62,7 +62,7 @@
 
 ## 8. 预期输出
 
-网关 31 个测试通过；全量 `./mvnw verify` 为 BUILD SUCCESS。
+网关 30 个测试通过；全量 `./mvnw verify` 为 BUILD SUCCESS。
 
 新增 `ApiKeyRateLimiterTest` 2 个用例：
 
