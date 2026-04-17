@@ -377,6 +377,8 @@ class SubscriptionApiTest {
         assertEquals(200, customer.statusCode(), customer.body());
         assertEquals(fixture.customerId(), dataOf(customer.body()).get("id"));
         assertEquals(200, subscriptions.statusCode(), subscriptions.body());
+        assertEquals("1", subscriptions.headers().firstValue("X-Total-Count").orElse(null));
+        assertEquals("20", subscriptions.headers().firstValue("X-Page-Size").orElse(null));
         assertEquals(fixture.subscriptionId(),
                 dataListOf(subscriptions.body()).get(0).get("id"));
         assertEquals(404, otherTenant.statusCode(), otherTenant.body());

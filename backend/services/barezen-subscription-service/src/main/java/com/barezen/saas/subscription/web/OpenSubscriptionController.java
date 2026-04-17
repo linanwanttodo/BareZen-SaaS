@@ -7,6 +7,7 @@ import com.barezen.saas.subscription.service.SubscriptionService;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -49,16 +50,32 @@ public class OpenSubscriptionController {
     }
 
     @GetMapping("/subscriptions")
-    public ApiResponse<List<SubscriptionView>> listSubscriptions(
+    public ResponseEntity<ApiResponse<List<SubscriptionView>>> listSubscriptions(
             @RequestHeader("X-BareZen-Tenant-Id") String tenantId,
-            @RequestParam String customerId) {
+            @RequestParam String customerId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
         UUID customer = parseUuid(customerId, "customerId");
         CustomerView view = subscriptionService.findCustomerById(customer);
         if (!view.tenantId().equals(parseUuid(tenantId, "tenantId"))) {
             throw new BareZenException(CommonErrorCode.NOT_FOUND,
                     "客户不存在", Map.of("customerId", "客户不存在"));
         }
-        return ApiResponse.ok(subscriptionService.listSubscriptionsByCustomer(customer));
+        List<SubscriptionView> all = subscriptionService.listSubscriptionsByCustomer(customer);
+        return paged(all, page, size);
+    }
+
+    private static <T> ResponseEntity<ApiResponse<List<T>>> paged(List<T> all, int page,
+                                                                  int size) {
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        int safePage = Math.max(page, 0);
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        return ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(all.size()))
+                .header("X-Page", String.valueOf(safePage))
+                .header("X-Page-Size", String.valueOf(safeSize))
+                .body(ApiResponse.ok(all.subList(from, to)));
     }
 
     private static UUID parseUuid(String raw, String field) {

@@ -5,6 +5,7 @@ import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
 import java.util.List;
+import org.springframework.http.ResponseEntity;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,11 +28,26 @@ public class OpenBillingController {
     }
 
     @GetMapping("/invoices")
-    public ApiResponse<List<InvoiceView>> list(
+    public ResponseEntity<ApiResponse<List<InvoiceView>>> list(
             @RequestHeader("X-BareZen-Tenant-Id") String tenantId,
-            @RequestParam String customerId) {
-        return ApiResponse.ok(billingService.listInvoicesByCustomerAndTenant(
-                parseUuid(customerId), parseUuid(tenantId)));
+            @RequestParam String customerId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return paged(billingService.listInvoicesByCustomerAndTenant(
+                parseUuid(customerId), parseUuid(tenantId)), page, size);
+    }
+
+    private static <T> ResponseEntity<ApiResponse<List<T>>> paged(List<T> all, int page,
+                                                                  int size) {
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        int safePage = Math.max(page, 0);
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        return ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(all.size()))
+                .header("X-Page", String.valueOf(safePage))
+                .header("X-Page-Size", String.valueOf(safeSize))
+                .body(ApiResponse.ok(all.subList(from, to)));
     }
 
     private static UUID parseUuid(String value) {
