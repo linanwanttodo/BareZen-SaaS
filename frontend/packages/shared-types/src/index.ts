@@ -84,6 +84,15 @@ export interface ApplicationView {
   createdAt: string;
 }
 
+export interface ApplicationAuditView {
+  id: string;
+  applicationId: string;
+  action: string;
+  actor: string | null;
+  detail: string | null;
+  createdAt: string;
+}
+
 /**
  * 产品视图。
  */

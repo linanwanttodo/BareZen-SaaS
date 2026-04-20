@@ -65,17 +65,19 @@ public class InternalTenantController {
     }
 
     @PostMapping("/{id}/applications/{applicationId}/rotate-key")
-    public ApiResponse<ApplicationView> rotateApiKey(@PathVariable String id,
-                                                     @PathVariable String applicationId) {
+    public ApiResponse<ApplicationView> rotateApiKey(
+            @PathVariable String id, @PathVariable String applicationId,
+            @RequestHeader(value = "X-BareZen-User-Id", required = false) String actor) {
         return ApiResponse.ok(tenantService.rotateApiKey(parseTenantId(id),
-                parseUuid(applicationId, "applicationId")));
+                parseUuid(applicationId, "applicationId"), actor));
     }
 
     @PostMapping("/{id}/applications/{applicationId}/disable")
-    public ApiResponse<ApplicationView> disableApplication(@PathVariable String id,
-                                                           @PathVariable String applicationId) {
+    public ApiResponse<ApplicationView> disableApplication(
+            @PathVariable String id, @PathVariable String applicationId,
+            @RequestHeader(value = "X-BareZen-User-Id", required = false) String actor) {
         return ApiResponse.ok(tenantService.disableApplication(parseTenantId(id),
-                parseUuid(applicationId, "applicationId")));
+                parseUuid(applicationId, "applicationId"), actor));
     }
 
     @GetMapping("/applications/verify")
@@ -89,13 +91,22 @@ public class InternalTenantController {
 
     @PostMapping("/{id}/applications")
     public ApiResponse<ApplicationView> createApplication(
-            @PathVariable String id, @Valid @RequestBody CreateApplicationRequest request) {
-        return ApiResponse.ok(tenantService.createApplication(parseTenantId(id), request));
+            @PathVariable String id, @Valid @RequestBody CreateApplicationRequest request,
+            @RequestHeader(value = "X-BareZen-User-Id", required = false) String actor) {
+        return ApiResponse.ok(tenantService.createApplication(parseTenantId(id), request,
+                actor));
     }
 
     @GetMapping("/{id}/applications")
     public ApiResponse<List<ApplicationView>> listApplications(@PathVariable String id) {
         return ApiResponse.ok(tenantService.listApplications(parseTenantId(id)));
+    }
+
+    @GetMapping("/{id}/applications/{applicationId}/audit")
+    public ApiResponse<java.util.List<ApplicationAuditView>> listAudit(
+            @PathVariable String id, @PathVariable String applicationId) {
+        return ApiResponse.ok(tenantService.listAudit(parseTenantId(id),
+                parseUuid(applicationId, "applicationId")));
     }
 
     private static UUID parseUuid(String rawId, String field) {

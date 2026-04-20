@@ -41,13 +41,17 @@ public class TenantService {
     private final TenantRepository tenantRepository;
     private final TenantMemberRepository memberRepository;
     private final TenantApplicationRepository applicationRepository;
+    private final com.barezen.saas.tenant.application.ApplicationAuditRepository auditRepository;
 
     public TenantService(TenantRepository tenantRepository,
                          TenantMemberRepository memberRepository,
-                         TenantApplicationRepository applicationRepository) {
+                         TenantApplicationRepository applicationRepository,
+                         com.barezen.saas.tenant.application.ApplicationAuditRepository
+                                 auditRepository) {
         this.tenantRepository = tenantRepository;
         this.memberRepository = memberRepository;
         this.applicationRepository = applicationRepository;
+        this.auditRepository = auditRepository;
     }
 
     /**
@@ -162,7 +166,8 @@ public class TenantService {
      * 创建开发者应用。同一租户下应用名称重复返回冲突。
      */
     @Transactional
-    public ApplicationView createApplication(UUID tenantId, CreateApplicationRequest request) {
+    public ApplicationView createApplication(UUID tenantId, CreateApplicationRequest request,
+                                             String actor) {
         requireTenant(tenantId);
         String name = normalizeName(request.name());
         if (applicationRepository.existsByTenantIdAndName(tenantId, name)) {
@@ -185,6 +190,7 @@ public class TenantService {
         } catch (DataIntegrityViolationException exception) {
             throw applicationConflict();
         }
+        recordAudit(tenantId, application.getId(), "CREATED", actor, name);
         return toView(application, apiKey);
     }
 
@@ -192,7 +198,7 @@ public class TenantService {
      * 轮换应用 API Key，旧 Key 立即失效。
      */
     @Transactional
-    public ApplicationView rotateApiKey(UUID tenantId, UUID applicationId) {
+    public ApplicationView rotateApiKey(UUID tenantId, UUID applicationId, String actor) {
         TenantApplicationEntity application = requireApplication(tenantId, applicationId);
         if (application.getStatus() != ApplicationStatus.ACTIVE) {
             throw new BareZenException(CommonErrorCode.CONFLICT,
@@ -202,6 +208,7 @@ public class TenantService {
         application.setApiKeyPrefix(apiKey.substring(0, 12));
         application.setApiKeyHash(hash(apiKey));
         applicationRepository.save(application);
+        recordAudit(tenantId, applicationId, "KEY_ROTATED", actor, null);
         return toView(application, apiKey);
     }
 
@@ -209,11 +216,41 @@ public class TenantService {
      * 停用应用，API Key 立即失效。
      */
     @Transactional
-    public ApplicationView disableApplication(UUID tenantId, UUID applicationId) {
+    public ApplicationView disableApplication(UUID tenantId, UUID applicationId,
+                                              String actor) {
         TenantApplicationEntity application = requireApplication(tenantId, applicationId);
         application.setStatus(ApplicationStatus.DISABLED);
         applicationRepository.save(application);
+        recordAudit(tenantId, applicationId, "DISABLED", actor, null);
         return toView(application, null);
+    }
+
+    /**
+     * 查询应用审计，按时间倒序。
+     */
+    @Transactional(readOnly = true)
+    public java.util.List<com.barezen.saas.tenant.web.ApplicationAuditView> listAudit(
+            UUID tenantId, UUID applicationId) {
+        requireApplication(tenantId, applicationId);
+        return auditRepository.findByApplicationIdOrderByCreatedAtDesc(applicationId).stream()
+                .map(log -> new com.barezen.saas.tenant.web.ApplicationAuditView(log.getId(),
+                        log.getApplicationId(), log.getAction(), log.getActor(),
+                        log.getDetail(), log.getCreatedAt()))
+                .toList();
+    }
+
+    private void recordAudit(UUID tenantId, UUID applicationId, String action, String actor,
+                             String detail) {
+        com.barezen.saas.tenant.application.ApplicationAuditEntity log =
+                new com.barezen.saas.tenant.application.ApplicationAuditEntity();
+        log.setId(UUID.randomUUID());
+        log.setTenantId(tenantId);
+        log.setApplicationId(applicationId);
+        log.setAction(action);
+        log.setActor(actor == null || actor.isBlank() ? "unknown" : actor.trim());
+        log.setDetail(detail);
+        log.setCreatedAt(Instant.now());
+        auditRepository.save(log);
     }
 
     private TenantApplicationEntity requireApplication(UUID tenantId, UUID applicationId) {

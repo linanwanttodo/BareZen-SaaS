@@ -9,11 +9,12 @@ import {
   createTenant,
   createTenantApplication,
   disableApplication,
+  getApplicationAudit,
   getTenantApplications,
   getTenants,
   rotateApplicationKey,
 } from "@barezen/api-client";
-import type { ApplicationView, TenantView } from "@barezen/shared-types";
+import type { ApplicationAuditView, ApplicationView, TenantView } from "@barezen/shared-types";
 import { StateBlock } from "@barezen/ui";
 import { PlatformApiError } from "@barezen/shared-utils";
 import { readSession } from "@/auth";
@@ -32,6 +33,8 @@ const appName = ref("");
 const appSubmitting = ref(false);
 const appError = ref("");
 const createdApiKey = ref("");
+const auditApplication = ref<ApplicationView | null>(null);
+const audits = ref<ApplicationAuditView[]>([]);
 
 function token(): string | undefined {
   return readSession()?.accessToken;
@@ -132,6 +135,23 @@ async function disable(application: ApplicationView): Promise<void> {
     await openApplications(selectedTenant.value);
   } catch (error) {
     appError.value = error instanceof PlatformApiError ? error.message : "停用失败";
+  }
+}
+
+async function showAudit(application: ApplicationView): Promise<void> {
+  if (!selectedTenant.value) {
+    return;
+  }
+  try {
+    audits.value = await getApplicationAudit(
+      apiBase,
+      selectedTenant.value.id,
+      application.id,
+      token(),
+    );
+    auditApplication.value = application;
+  } catch (error) {
+    appError.value = error instanceof PlatformApiError ? error.message : "审计加载失败";
   }
 }
 
@@ -247,10 +267,38 @@ onMounted(load);
               >
                 停用
               </button>
+              <button class="link-button" type="button" @click="showAudit(application)">
+                审计
+              </button>
             </td>
           </tr>
         </tbody>
       </table>
+      <section v-if="auditApplication" class="audit-panel">
+        <header class="apps-panel__header">
+          <h3 class="apps-panel__title">操作审计 · {{ auditApplication.name }}</h3>
+          <button class="link-button" type="button" @click="auditApplication = null">
+            关闭
+          </button>
+        </header>
+        <StateBlock v-if="audits.length === 0" kind="empty" title="暂无审计记录" />
+        <table v-else class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">操作</th>
+              <th scope="col">操作人</th>
+              <th scope="col">时间</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="audit in audits" :key="audit.id">
+              <td data-label="操作">{{ audit.action }}</td>
+              <td data-label="操作人">{{ audit.actor }}</td>
+              <td data-label="时间">{{ formatTime(audit.createdAt) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
     </section>
   </section>
 </template>
@@ -337,6 +385,10 @@ onMounted(load);
 .apps-panel__title {
   margin: 0;
   font-size: var(--bz-text-lg);
+}
+
+.audit-panel {
+  margin-top: var(--bz-space-4);
 }
 
 .api-key-once {

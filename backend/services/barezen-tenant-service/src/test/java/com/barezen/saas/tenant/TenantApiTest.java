@@ -275,6 +275,15 @@ class TenantApiTest {
         assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/applications/"
                 + applicationId + "/disable", "").statusCode());
         assertEquals(401, verifyKey(newKey).statusCode());
+
+        HttpResponse<String> audit = get("/internal-api/v1/tenants/" + tenantId
+                + "/applications/" + applicationId + "/audit");
+        assertEquals(200, audit.statusCode(), audit.body());
+        List<String> actions = dataListOf(audit.body()).stream()
+                .map(item -> (String) item.get("action")).toList();
+        assertTrue(actions.contains("CREATED"));
+        assertTrue(actions.contains("KEY_ROTATED"));
+        assertTrue(actions.contains("DISABLED"));
     }
 
     private HttpResponse<String> verifyKey(String apiKey) throws Exception {

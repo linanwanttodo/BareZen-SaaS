@@ -28,6 +28,7 @@ import type {
   ServiceStatusResponse,
   TenantView,
   ApplicationView,
+  ApplicationAuditView,
 } from "@barezen/shared-types";
 
 /**
@@ -156,6 +157,19 @@ export async function createTenantApplication(
       body: JSON.stringify(request),
       headers: authHeaders(accessToken),
     },
+  );
+}
+
+export async function getApplicationAudit(
+  apiBase: string,
+  tenantId: string,
+  applicationId: string,
+  accessToken?: string,
+): Promise<ApplicationAuditView[]> {
+  return requestPlatformApi<ApplicationAuditView[]>(
+    apiBase,
+    `/admin-api/v1/tenants/${encodeURIComponent(tenantId)}/applications/${encodeURIComponent(applicationId)}/audit`,
+    { headers: authHeaders(accessToken) },
   );
 }
 
