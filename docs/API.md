@@ -213,7 +213,7 @@
 | GET | `/admin-api/v1/webhooks/endpoints?tenantId=` | 端点列表 |
 | POST | `/admin-api/v1/webhooks/endpoints/{id}/disable` | 停用端点 |
 | POST | `/admin-api/v1/webhooks/deliveries` | 创建投递 |
-| GET | `/admin-api/v1/webhooks/deliveries?endpointId=` | 投递列表 |
+| GET | `/admin-api/v1/webhooks/deliveries?endpointId=&page=&size=` | 投递列表，支持分页 |
 | GET | `/admin-api/v1/webhooks/deliveries/{id}` | 投递详情 |
 | POST | `/admin-api/v1/webhooks/deliveries/{id}/retry` | 重试投递 |
 

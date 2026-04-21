@@ -103,6 +103,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 64 | [64-open-api-pagination.md](64-open-api-pagination.md) | 开放接口分页 | 已提交 |
 | 65 | [65-application-audit.md](65-application-audit.md) | 应用操作审计 | 已提交 |
 | 66 | [66-admin-notification-pagination.md](66-admin-notification-pagination.md) | 通知管理列表分页 | 已提交 |
+| 67 | [67-admin-webhook-pagination.md](67-admin-webhook-pagination.md) | Webhook 投递列表分页 | 已提交 |
 
 ## 4. 教程结构
 
