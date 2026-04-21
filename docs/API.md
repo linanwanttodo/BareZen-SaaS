@@ -225,7 +225,7 @@
 | GET | `/admin-api/v1/notifications/templates` | 模板列表 |
 | GET | `/admin-api/v1/notifications/templates/{code}` | 模板详情 |
 | POST | `/admin-api/v1/notifications/messages` | 创建消息 |
-| GET | `/admin-api/v1/notifications/messages?tenantId=` | 租户消息列表 |
+| GET | `/admin-api/v1/notifications/messages?tenantId=&page=&size=` | 租户消息列表，支持分页 |
 | GET | `/admin-api/v1/notifications/messages/{id}` | 消息详情 |
 | POST | `/admin-api/v1/notifications/messages/{id}/send` | 发送消息 |
 
