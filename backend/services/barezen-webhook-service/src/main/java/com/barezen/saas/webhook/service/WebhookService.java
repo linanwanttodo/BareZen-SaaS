@@ -294,12 +294,15 @@ public class WebhookService {
      * 按端点列出投递记录，按创建时间倒序。
      */
     @Transactional(readOnly = true)
-    public List<DeliveryView> listDeliveries(UUID endpointId) {
+    public org.springframework.data.domain.Page<DeliveryView> listDeliveries(
+            UUID endpointId, int page, int size) {
         UUID requiredId = WebhookRules.requireId(endpointId, "endpointId", "端点 ID");
         requireEndpoint(requiredId);
-        return deliveryRepository.findByEndpointIdOrderByCreatedAtDesc(requiredId).stream()
-                .map(WebhookService::toView)
-                .toList();
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        int safePage = Math.max(page, 0);
+        return deliveryRepository.findByEndpointIdOrderByCreatedAtDesc(requiredId,
+                        org.springframework.data.domain.PageRequest.of(safePage, safeSize))
+                .map(WebhookService::toView);
     }
 
     /**

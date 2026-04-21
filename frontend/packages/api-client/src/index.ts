@@ -698,8 +698,10 @@ export async function getWebhookDeliveries(
   apiBase: string,
   endpointId: string,
   accessToken?: string,
+  page = 0,
+  size = 20,
 ): Promise<WebhookDeliveryView[]> {
-  const query = `?endpointId=${encodeURIComponent(endpointId)}`;
+  const query = `?endpointId=${encodeURIComponent(endpointId)}&page=${page}&size=${size}`;
   return requestPlatformApi<WebhookDeliveryView[]>(
     apiBase,
     `/admin-api/v1/webhooks/deliveries${query}`,

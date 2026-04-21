@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -17,7 +19,8 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
 
     Optional<WebhookDeliveryEntity> findByEndpointIdAndEventId(UUID endpointId, String eventId);
 
-    List<WebhookDeliveryEntity> findByEndpointIdOrderByCreatedAtDesc(UUID endpointId);
+    Page<WebhookDeliveryEntity> findByEndpointIdOrderByCreatedAtDesc(
+            UUID endpointId, Pageable pageable);
 
     List<WebhookDeliveryEntity>
             findTop20ByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(

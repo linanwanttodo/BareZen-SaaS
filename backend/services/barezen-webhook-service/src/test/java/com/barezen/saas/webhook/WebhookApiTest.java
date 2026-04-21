@@ -270,6 +270,12 @@ class WebhookApiTest {
         List<Map<String, Object>> deliveries = dataListOf(response.body());
         assertEquals(2, deliveries.size());
         assertEquals(latestEventId, deliveries.get(0).get("eventId"));
+        assertEquals("2", response.headers().firstValue("X-Total-Count").orElse(null));
+
+        HttpResponse<String> page = get(BASE + "/deliveries?endpointId=" + endpointId
+                + "&page=0&size=1");
+        assertEquals(1, dataListOf(page.body()).size());
+        assertEquals("1", page.headers().firstValue("X-Page-Size").orElse(null));
     }
 
     private UUID createEndpoint() throws Exception {

@@ -64,10 +64,17 @@ public class InternalWebhookController {
     }
 
     @GetMapping("/deliveries")
-    public ApiResponse<List<DeliveryView>> listDeliveries(
-            @RequestParam(required = false) String endpointId) {
-        return ApiResponse.ok(webhookService.listDeliveries(
-                parseUuid(endpointId, "endpointId", "端点 ID")));
+    public org.springframework.http.ResponseEntity<ApiResponse<List<DeliveryView>>>
+            listDeliveries(@RequestParam(required = false) String endpointId,
+                           @RequestParam(defaultValue = "0") int page,
+                           @RequestParam(defaultValue = "20") int size) {
+        org.springframework.data.domain.Page<DeliveryView> result = webhookService
+                .listDeliveries(parseUuid(endpointId, "endpointId", "端点 ID"), page, size);
+        return org.springframework.http.ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Page", String.valueOf(result.getNumber()))
+                .header("X-Page-Size", String.valueOf(result.getSize()))
+                .body(ApiResponse.ok(result.getContent()));
     }
 
     @GetMapping("/deliveries/{id}")

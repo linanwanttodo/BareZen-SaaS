@@ -22,6 +22,8 @@ const tenantId = ref("00000000-0000-0000-0000-000000000201");
 const endpoints = ref<WebhookEndpointView[]>([]);
 const deliveries = ref<WebhookDeliveryView[]>([]);
 const selected = ref<WebhookEndpointView | null>(null);
+const deliveryPage = ref(0);
+const deliveryPageSize = 20;
 const state = ref<"idle" | "loading" | "ready" | "error">("idle");
 const errorMessage = ref("");
 const url = ref("https://example.com/webhooks/barezen");
@@ -71,12 +73,35 @@ async function submitEndpoint(): Promise<void> {
 
 async function selectEndpoint(endpoint: WebhookEndpointView): Promise<void> {
   selected.value = endpoint;
+  deliveryPage.value = 0;
+  await loadDeliveries();
+}
+
+async function loadDeliveries(): Promise<void> {
+  if (!selected.value) {
+    return;
+  }
   errorMessage.value = "";
   try {
-    deliveries.value = await getWebhookDeliveries(apiBase, endpoint.id, token());
+    deliveries.value = await getWebhookDeliveries(
+      apiBase,
+      selected.value.id,
+      token(),
+      deliveryPage.value,
+      deliveryPageSize,
+    );
   } catch (error) {
     errorMessage.value = error instanceof PlatformApiError ? error.message : "投递记录加载失败";
   }
+}
+
+async function changeDeliveryPage(delta: number): Promise<void> {
+  const next = deliveryPage.value + delta;
+  if (next < 0) {
+    return;
+  }
+  deliveryPage.value = next;
+  await loadDeliveries();
 }
 
 async function disable(endpoint: WebhookEndpointView): Promise<void> {
@@ -202,6 +227,19 @@ function formatTime(value: string | null): string {
           </tr>
         </tbody>
       </table>
+      <div v-if="deliveries.length > 0" class="pager">
+        <button type="button" :disabled="deliveryPage === 0" @click="changeDeliveryPage(-1)">
+          上一页
+        </button>
+        <span>第 {{ deliveryPage + 1 }} 页</span>
+        <button
+          type="button"
+          :disabled="deliveries.length < deliveryPageSize"
+          @click="changeDeliveryPage(1)"
+        >
+          下一页
+        </button>
+      </div>
     </section>
   </section>
 </template>
@@ -210,6 +248,14 @@ function formatTime(value: string | null): string {
 .page-title {
   margin: 0 0 var(--bz-space-1);
   font-size: var(--bz-text-xl);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-3);
+  margin-top: var(--bz-space-3);
+  font-size: var(--bz-text-sm);
 }
 
 .page-note {
