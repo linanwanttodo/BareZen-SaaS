@@ -71,3 +71,4 @@
 | 62 | 62-open-api-usage-billing-entitlements.md | feat: 开放用量账单权益查询 | d4d0bba | 已提交 |
 | 63 | 63-open-api-rate-limit.md | feat: 开放 API 调用限流 | 6cf8ecd | 已提交 |
 | 64 | 64-open-api-pagination.md | feat: 开放接口分页 | 733f8ba | 已提交 |
+| 65 | 65-application-audit.md | feat: 记录应用操作审计 | 6a6afc8 | 已提交 |
