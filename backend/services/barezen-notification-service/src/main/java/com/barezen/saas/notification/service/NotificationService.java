@@ -178,12 +178,14 @@ public class NotificationService {
      * 按租户列出消息，按创建时间倒序，最多 200 条。
      */
     @Transactional(readOnly = true)
-    public List<MessageView> listMessages(UUID tenantId) {
+    public org.springframework.data.domain.Page<MessageView> listMessages(
+            UUID tenantId, int page, int size) {
         UUID requiredTenantId = NotificationRules.requireId(tenantId, "tenantId", "租户 ID");
-        return messageRepository.findTop200ByTenantIdOrderByCreatedAtDesc(requiredTenantId)
-                .stream()
-                .map(NotificationService::toView)
-                .toList();
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        int safePage = Math.max(page, 0);
+        return messageRepository.findByTenantIdOrderByCreatedAtDesc(requiredTenantId,
+                        org.springframework.data.domain.PageRequest.of(safePage, safeSize))
+                .map(NotificationService::toView);
     }
 
     /**

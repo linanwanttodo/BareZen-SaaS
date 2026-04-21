@@ -271,6 +271,15 @@ class NotificationApiTest {
         assertEquals(2, messages.size());
         assertEquals(latestId, messages.get(0).get("id"));
         assertEquals("second@example.com", messages.get(0).get("recipient"));
+        assertEquals("2", response.headers().firstValue("X-Total-Count").orElse(null));
+
+        HttpResponse<String> firstPage = get(BASE + "/messages?tenantId=" + tenantId
+                + "&page=0&size=1");
+        HttpResponse<String> secondPage = get(BASE + "/messages?tenantId=" + tenantId
+                + "&page=1&size=1");
+        assertEquals(1, dataListOf(firstPage.body()).size());
+        assertEquals(1, dataListOf(secondPage.body()).size());
+        assertEquals("1", firstPage.headers().firstValue("X-Page-Size").orElse(null));
     }
 
     @Test

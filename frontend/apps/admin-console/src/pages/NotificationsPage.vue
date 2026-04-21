@@ -24,6 +24,8 @@ const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const tenantId = ref("00000000-0000-0000-0000-000000000201");
 const templates = ref<NotificationTemplateView[]>([]);
 const messages = ref<NotificationMessageView[]>([]);
+const messagePage = ref(0);
+const messagePageSize = 20;
 const state = ref<"idle" | "loading" | "ready" | "error">("idle");
 const errorMessage = ref("");
 const templateCode = ref("");
@@ -42,7 +44,8 @@ async function load(): Promise<void> {
   try {
     const [templateList, messageList] = await Promise.all([
       getNotificationTemplates(apiBase, token()),
-      getNotificationMessages(apiBase, tenantId.value.trim(), token()),
+      getNotificationMessages(apiBase, tenantId.value.trim(), token(),
+        messagePage.value, messagePageSize),
     ]);
     templates.value = templateList;
     messages.value = messageList;
@@ -106,6 +109,15 @@ async function send(message: NotificationMessageView): Promise<void> {
   } catch (error) {
     errorMessage.value = error instanceof PlatformApiError ? error.message : "发送失败";
   }
+}
+
+async function changePage(delta: number): Promise<void> {
+  const next = messagePage.value + delta;
+  if (next < 0) {
+    return;
+  }
+  messagePage.value = next;
+  await load();
 }
 
 function formatTime(value: string | null): string {
@@ -214,6 +226,15 @@ function formatTime(value: string | null): string {
         </tbody>
       </table>
       <p v-else class="page-note">暂无消息。</p>
+      <div v-if="messages.length > 0" class="pager">
+        <button type="button" :disabled="messagePage === 0" @click="changePage(-1)">
+          上一页
+        </button>
+        <span>第 {{ messagePage + 1 }} 页</span>
+        <button type="button" :disabled="messages.length < messagePageSize" @click="changePage(1)">
+          下一页
+        </button>
+      </div>
     </template>
   </section>
 </template>
@@ -222,6 +243,14 @@ function formatTime(value: string | null): string {
 .page-title {
   margin: 0 0 var(--bz-space-1);
   font-size: var(--bz-text-xl);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-3);
+  margin-top: var(--bz-space-3);
+  font-size: var(--bz-text-sm);
 }
 
 .page-note {

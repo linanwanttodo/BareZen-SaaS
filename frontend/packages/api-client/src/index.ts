@@ -746,8 +746,10 @@ export async function getNotificationMessages(
   apiBase: string,
   tenantId: string,
   accessToken?: string,
+  page = 0,
+  size = 20,
 ): Promise<NotificationMessageView[]> {
-  const query = `?tenantId=${encodeURIComponent(tenantId)}`;
+  const query = `?tenantId=${encodeURIComponent(tenantId)}&page=${page}&size=${size}`;
   return requestPlatformApi<NotificationMessageView[]>(
     apiBase,
     `/admin-api/v1/notifications/messages${query}`,

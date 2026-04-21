@@ -55,10 +55,18 @@ public class InternalNotificationController {
     }
 
     @GetMapping("/messages")
-    public ApiResponse<List<MessageView>> listMessages(
-            @RequestParam(required = false) String tenantId) {
-        return ApiResponse.ok(notificationService.listMessages(
-                parseUuid(tenantId, "tenantId", "租户 ID")));
+    public org.springframework.http.ResponseEntity<ApiResponse<List<MessageView>>> listMessages(
+            @RequestParam(required = false) String tenantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        org.springframework.data.domain.Page<MessageView> result =
+                notificationService.listMessages(parseUuid(tenantId, "tenantId", "租户 ID"),
+                        page, size);
+        return org.springframework.http.ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Page", String.valueOf(result.getNumber()))
+                .header("X-Page-Size", String.valueOf(result.getSize()))
+                .body(ApiResponse.ok(result.getContent()));
     }
 
     @GetMapping("/messages/{id}")
