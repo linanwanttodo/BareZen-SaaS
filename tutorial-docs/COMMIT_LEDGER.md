@@ -74,3 +74,4 @@
 | 65 | 65-application-audit.md | feat: 记录应用操作审计 | 6a6afc8 | 已提交 |
 | 66 | 66-admin-notification-pagination.md | feat: 通知管理列表分页 | 141d681 | 已提交 |
 | 67 | 67-admin-webhook-pagination.md | feat: Webhook 投递列表分页 | 545a1f3 | 已提交 |
+| 68 | 68-admin-list-pagination.md | feat: 管理端列表分页 | f72aa82 | 已提交 |
