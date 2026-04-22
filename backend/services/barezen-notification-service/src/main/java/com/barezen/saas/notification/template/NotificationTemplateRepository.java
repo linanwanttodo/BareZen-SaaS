@@ -1,8 +1,9 @@
 package com.barezen.saas.notification.template;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
@@ -15,5 +16,5 @@ public interface NotificationTemplateRepository
 
     boolean existsByCode(String code);
 
-    List<NotificationTemplateEntity> findAllByOrderByCodeAsc();
+    Page<NotificationTemplateEntity> findAllByOrderByCodeAsc(Pageable pageable);
 }

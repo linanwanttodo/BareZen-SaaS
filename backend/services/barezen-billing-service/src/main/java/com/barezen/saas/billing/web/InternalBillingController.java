@@ -7,6 +7,8 @@ import com.barezen.saas.common.web.api.ApiResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -44,10 +46,17 @@ public class InternalBillingController {
     }
 
     @GetMapping(value = "/invoices", params = "customerId")
-    public ApiResponse<List<InvoiceView>> listInvoicesByCustomer(
-            @RequestParam String customerId) {
-        return ApiResponse.ok(billingService.listInvoicesByCustomer(
-                parseUuid(customerId, "客户 ID")));
+    public ResponseEntity<ApiResponse<List<InvoiceView>>> listInvoicesByCustomer(
+            @RequestParam String customerId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Page<InvoiceView> result = billingService.listInvoicesByCustomer(
+                parseUuid(customerId, "客户 ID"), page, size);
+        return ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Page", String.valueOf(result.getNumber()))
+                .header("X-Page-Size", String.valueOf(result.getSize()))
+                .body(ApiResponse.ok(result.getContent()));
     }
 
     @GetMapping(value = "/invoices", params = "number")

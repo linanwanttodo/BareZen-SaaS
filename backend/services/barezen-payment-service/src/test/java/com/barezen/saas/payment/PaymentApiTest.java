@@ -187,6 +187,23 @@ class PaymentApiTest {
     }
 
     @Test
+    void paginatesIntentsByCustomer() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        createIntent(tenantId, customerId, 100L);
+        createIntent(tenantId, customerId, 200L);
+
+        HttpResponse<String> response = get(BASE + "/intents?customerId=" + customerId
+                + "&page=0&size=1");
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("2", response.headers().firstValue("X-Total-Count").orElse(null));
+        assertEquals("1", response.headers().firstValue("X-Page-Size").orElse(null));
+        assertEquals("0", response.headers().firstValue("X-Page").orElse(null));
+        assertEquals(1, dataListOf(response.body()).size());
+    }
+
+    @Test
     void partialRefundMarksIntentPartiallyRefunded() throws Exception {
         String intentId = createConfirmedIntent(1000L);
 

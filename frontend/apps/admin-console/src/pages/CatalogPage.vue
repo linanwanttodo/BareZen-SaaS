@@ -20,6 +20,8 @@ import { readSession } from "@/auth";
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const state = ref<"loading" | "ready" | "error">("loading");
 const products = ref<ProductView[]>([]);
+const productPage = ref(0);
+const productPageSize = 20;
 const detail = ref<ProductDetailView | null>(null);
 const errorMessage = ref("");
 
@@ -46,7 +48,7 @@ function token(): string | undefined {
 async function load(): Promise<void> {
   state.value = "loading";
   try {
-    products.value = await getProducts(apiBase, token());
+    products.value = await getProducts(apiBase, token(), productPage.value, productPageSize);
     state.value = "ready";
     if (!planProductId.value && products.value.length > 0) {
       planProductId.value = products.value[0].id;
@@ -54,6 +56,15 @@ async function load(): Promise<void> {
   } catch {
     state.value = "error";
   }
+}
+
+async function changeProductPage(delta: number): Promise<void> {
+  const next = productPage.value + delta;
+  if (next < 0) {
+    return;
+  }
+  productPage.value = next;
+  await load();
 }
 
 async function showDetail(productId: string): Promise<void> {
@@ -83,6 +94,7 @@ async function submitProduct(): Promise<void> {
     productCode.value = "";
     productName.value = "";
     productDescription.value = "";
+    productPage.value = 0;
     await load();
   } catch (error) {
     errorMessage.value = error instanceof PlatformApiError ? error.message : "创建失败";
@@ -246,6 +258,19 @@ onMounted(load);
         </tr>
       </tbody>
     </table>
+    <div v-if="products.length > 0" class="pager">
+      <button type="button" :disabled="productPage === 0" @click="changeProductPage(-1)">
+        上一页
+      </button>
+      <span>第 {{ productPage + 1 }} 页</span>
+      <button
+        type="button"
+        :disabled="products.length < productPageSize"
+        @click="changeProductPage(1)"
+      >
+        下一页
+      </button>
+    </div>
 
     <section v-if="detail" class="detail">
       <h2 class="detail__title">{{ detail.product.name }} 的套餐</h2>
@@ -275,6 +300,14 @@ onMounted(load);
 .page-note {
   margin: 0 0 var(--bz-space-4);
   color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-sm);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-3);
+  margin-top: var(--bz-space-3);
   font-size: var(--bz-text-sm);
 }
 

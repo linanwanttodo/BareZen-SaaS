@@ -136,6 +136,36 @@ class CatalogApiTest {
     }
 
     @Test
+    void paginatesProductsPlansAndPrices() throws Exception {
+        String productId = createProduct("Paging Product");
+        String monthlyPlanId = createPlanForProduct(productId, "Monthly", "MONTH");
+        createPlanForProduct(productId, "Yearly", "YEAR");
+        createPrice(monthlyPlanId, "CNY", 1000L);
+        createPrice(monthlyPlanId, "USD", 200L);
+
+        HttpResponse<String> products = get(BASE + "/products?page=0&size=1");
+        assertEquals(200, products.statusCode(), products.body());
+        assertEquals("1", products.headers().firstValue("X-Page-Size").orElse(null));
+        assertEquals(1, dataListOf(products.body()).size());
+        assertTrue(Long.parseLong(products.headers().firstValue("X-Total-Count")
+                .orElse("0")) >= 2);
+
+        HttpResponse<String> plans = get(BASE + "/products/" + productId
+                + "/plans?page=0&size=1");
+        assertEquals(200, plans.statusCode(), plans.body());
+        assertEquals("2", plans.headers().firstValue("X-Total-Count").orElse(null));
+        assertEquals("1", plans.headers().firstValue("X-Page-Size").orElse(null));
+        assertEquals(1, dataListOf(plans.body()).size());
+
+        HttpResponse<String> prices = get(BASE + "/plans/" + monthlyPlanId
+                + "/prices?page=0&size=1");
+        assertEquals(200, prices.statusCode(), prices.body());
+        assertEquals("2", prices.headers().firstValue("X-Total-Count").orElse(null));
+        assertEquals("1", prices.headers().firstValue("X-Page-Size").orElse(null));
+        assertEquals(1, dataListOf(prices.body()).size());
+    }
+
+    @Test
     void createsPlan() throws Exception {
         String productId = createProduct("Plan Product");
         String code = uniqueCode("pl");

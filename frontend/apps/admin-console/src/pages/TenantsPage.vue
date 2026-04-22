@@ -22,12 +22,16 @@ import { readSession } from "@/auth";
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const state = ref<"loading" | "ready" | "error">("loading");
 const tenants = ref<TenantView[]>([]);
+const tenantPage = ref(0);
+const tenantPageSize = 20;
 const name = ref("");
 const slug = ref("");
 const submitting = ref(false);
 const formError = ref("");
 const selectedTenant = ref<TenantView | null>(null);
 const applications = ref<ApplicationView[]>([]);
+const appPage = ref(0);
+const appPageSize = 20;
 const appState = ref<"idle" | "loading" | "ready" | "error">("idle");
 const appName = ref("");
 const appSubmitting = ref(false);
@@ -43,11 +47,25 @@ function token(): string | undefined {
 async function load(): Promise<void> {
   state.value = "loading";
   try {
-    tenants.value = await getTenants(apiBase, token());
+    tenants.value = await getTenants(
+      apiBase,
+      token(),
+      tenantPage.value,
+      tenantPageSize,
+    );
     state.value = "ready";
   } catch {
     state.value = "error";
   }
+}
+
+async function changeTenantPage(delta: number): Promise<void> {
+  const next = tenantPage.value + delta;
+  if (next < 0) {
+    return;
+  }
+  tenantPage.value = next;
+  await load();
 }
 
 async function submit(): Promise<void> {
@@ -60,6 +78,7 @@ async function submit(): Promise<void> {
     await createTenant(apiBase, { name: name.value.trim(), slug: slug.value.trim() }, token());
     name.value = "";
     slug.value = "";
+    tenantPage.value = 0;
     await load();
   } catch (error) {
     formError.value = error instanceof PlatformApiError
@@ -71,15 +90,40 @@ async function submit(): Promise<void> {
 }
 
 async function openApplications(tenant: TenantView): Promise<void> {
+  if (selectedTenant.value?.id !== tenant.id) {
+    appPage.value = 0;
+  }
   selectedTenant.value = tenant;
+  await loadApplications();
+}
+
+async function loadApplications(): Promise<void> {
+  if (!selectedTenant.value) {
+    return;
+  }
   appState.value = "loading";
   appError.value = "";
   try {
-    applications.value = await getTenantApplications(apiBase, tenant.id, token());
+    applications.value = await getTenantApplications(
+      apiBase,
+      selectedTenant.value.id,
+      token(),
+      appPage.value,
+      appPageSize,
+    );
     appState.value = "ready";
   } catch {
     appState.value = "error";
   }
+}
+
+async function changeAppPage(delta: number): Promise<void> {
+  const next = appPage.value + delta;
+  if (next < 0) {
+    return;
+  }
+  appPage.value = next;
+  await loadApplications();
 }
 
 async function submitApplication(): Promise<void> {
@@ -98,7 +142,8 @@ async function submitApplication(): Promise<void> {
     );
     createdApiKey.value = created.apiKey ?? "";
     appName.value = "";
-    await openApplications(tenant);
+    appPage.value = 0;
+    await loadApplications();
   } catch (error) {
     appError.value = error instanceof PlatformApiError
       ? error.message
@@ -120,7 +165,7 @@ async function rotate(application: ApplicationView): Promise<void> {
       token(),
     );
     createdApiKey.value = updated.apiKey ?? "";
-    await openApplications(selectedTenant.value);
+    await loadApplications();
   } catch (error) {
     appError.value = error instanceof PlatformApiError ? error.message : "轮换失败";
   }
@@ -132,7 +177,7 @@ async function disable(application: ApplicationView): Promise<void> {
   }
   try {
     await disableApplication(apiBase, selectedTenant.value.id, application.id, token());
-    await openApplications(selectedTenant.value);
+    await loadApplications();
   } catch (error) {
     appError.value = error instanceof PlatformApiError ? error.message : "停用失败";
   }
@@ -217,6 +262,19 @@ onMounted(load);
         </tr>
       </tbody>
     </table>
+    <div v-if="tenants.length > 0" class="pager">
+      <button type="button" :disabled="tenantPage === 0" @click="changeTenantPage(-1)">
+        上一页
+      </button>
+      <span>第 {{ tenantPage + 1 }} 页</span>
+      <button
+        type="button"
+        :disabled="tenants.length < tenantPageSize"
+        @click="changeTenantPage(1)"
+      >
+        下一页
+      </button>
+    </div>
 
     <section v-if="selectedTenant" class="apps-panel">
       <header class="apps-panel__header">
@@ -274,6 +332,19 @@ onMounted(load);
           </tr>
         </tbody>
       </table>
+      <div v-if="applications.length > 0" class="pager">
+        <button type="button" :disabled="appPage === 0" @click="changeAppPage(-1)">
+          上一页
+        </button>
+        <span>第 {{ appPage + 1 }} 页</span>
+        <button
+          type="button"
+          :disabled="applications.length < appPageSize"
+          @click="changeAppPage(1)"
+        >
+          下一页
+        </button>
+      </div>
       <section v-if="auditApplication" class="audit-panel">
         <header class="apps-panel__header">
           <h3 class="apps-panel__title">操作审计 · {{ auditApplication.name }}</h3>
@@ -317,6 +388,14 @@ onMounted(load);
 
 .page-header {
   margin-bottom: var(--bz-space-4);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-3);
+  margin-top: var(--bz-space-3);
+  font-size: var(--bz-text-sm);
 }
 
 .tenant-form {

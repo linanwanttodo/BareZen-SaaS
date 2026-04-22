@@ -1,9 +1,10 @@
 package com.barezen.saas.usage.event;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -16,9 +17,9 @@ public interface UsageEventRepository extends JpaRepository<UsageEventEntity, UU
     Optional<UsageEventEntity> findByMeterIdAndIdempotencyKey(
             UUID meterId, String idempotencyKey);
 
-    List<UsageEventEntity>
-            findTop200ByMeterIdAndCustomerIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDesc(
-                    UUID meterId, UUID customerId, Instant from, Instant to);
+    Page<UsageEventEntity>
+            findByMeterIdAndCustomerIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDesc(
+                    UUID meterId, UUID customerId, Instant from, Instant to, Pageable pageable);
 
     @Query("""
             select coalesce(sum(e.quantity), 0) as total,

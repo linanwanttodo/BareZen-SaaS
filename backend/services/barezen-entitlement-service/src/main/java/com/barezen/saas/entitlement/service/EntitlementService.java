@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -175,17 +177,17 @@ public class EntitlementService {
     }
 
     /**
-     * 按客户查询权益，按周期起点倒序。
+     * 按客户分页查询权益，按周期起点倒序。
      */
     @Transactional(readOnly = true)
-    public List<EntitlementView> listEntitlements(UUID customerId) {
+    public Page<EntitlementView> listEntitlements(UUID customerId, int page, int size) {
         UUID requiredCustomerId = EntitlementRules.requireId(
                 customerId, "customerId", "客户 ID");
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
         return customerEntitlementRepository
-                .findByCustomerIdOrderByPeriodStartDesc(requiredCustomerId)
-                .stream()
-                .map(EntitlementService::toView)
-                .toList();
+                .findByCustomerIdOrderByPeriodStartDesc(requiredCustomerId,
+                        PageRequest.of(Math.max(page, 0), safeSize))
+                .map(EntitlementService::toView);
     }
 
     /**

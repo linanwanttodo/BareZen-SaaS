@@ -25,6 +25,8 @@ const featureCode = ref("api_calls");
 const consumeAmount = ref(1);
 const features = ref<FeatureView[]>([]);
 const entitlements = ref<EntitlementView[]>([]);
+const entitlementPage = ref(0);
+const entitlementPageSize = 20;
 const check = ref<EntitlementCheckView | null>(null);
 const state = ref<"idle" | "loading" | "ready" | "error">("idle");
 const errorMessage = ref("");
@@ -42,7 +44,13 @@ async function load(): Promise<void> {
   try {
     const [featureList, entitlementList] = await Promise.all([
       getFeatures(apiBase, token()),
-      getEntitlements(apiBase, customerId.value.trim(), token()),
+      getEntitlements(
+        apiBase,
+        customerId.value.trim(),
+        token(),
+        entitlementPage.value,
+        entitlementPageSize,
+      ),
     ]);
     features.value = featureList;
     entitlements.value = entitlementList;
@@ -51,6 +59,20 @@ async function load(): Promise<void> {
     errorMessage.value = error instanceof PlatformApiError ? error.message : "权益加载失败";
     state.value = "error";
   }
+}
+
+async function search(): Promise<void> {
+  entitlementPage.value = 0;
+  await load();
+}
+
+async function changePage(delta: number): Promise<void> {
+  const next = entitlementPage.value + delta;
+  if (next < 0) {
+    return;
+  }
+  entitlementPage.value = next;
+  await load();
 }
 
 async function submitFeature(): Promise<void> {
@@ -109,7 +131,7 @@ function formatTime(value: string): string {
     <h1 class="page-title">权益</h1>
     <p class="page-note">功能定义与客户配额；消费使用行锁，超限返回冲突。</p>
 
-    <form class="toolbar" @submit.prevent="load">
+    <form class="toolbar" @submit.prevent="search">
       <label>
         <span>客户 ID</span>
         <input v-model="customerId" required />
@@ -182,6 +204,19 @@ function formatTime(value: string): string {
           </tr>
         </tbody>
       </table>
+      <div v-if="entitlements.length > 0" class="pager">
+        <button type="button" :disabled="entitlementPage === 0" @click="changePage(-1)">
+          上一页
+        </button>
+        <span>第 {{ entitlementPage + 1 }} 页</span>
+        <button
+          type="button"
+          :disabled="entitlements.length < entitlementPageSize"
+          @click="changePage(1)"
+        >
+          下一页
+        </button>
+      </div>
       <p v-else class="page-note">该客户暂无权益。</p>
 
       <form class="toolbar" @submit.prevent="doCheck">
@@ -214,6 +249,14 @@ function formatTime(value: string): string {
 .page-note {
   margin: 0 0 var(--bz-space-3);
   color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-sm);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-3);
+  margin-top: var(--bz-space-3);
   font-size: var(--bz-text-sm);
 }
 

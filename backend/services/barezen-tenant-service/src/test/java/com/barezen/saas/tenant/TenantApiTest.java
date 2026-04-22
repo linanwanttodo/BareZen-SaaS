@@ -132,6 +132,30 @@ class TenantApiTest {
     }
 
     @Test
+    void paginatesTenantsAndApplications() throws Exception {
+        String tenantId = createTenant("Paging Tenant");
+        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/applications",
+                MAPPER.writeValueAsString(Map.of("name", "Paging App A"))).statusCode());
+        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/applications",
+                MAPPER.writeValueAsString(Map.of("name", "Paging App B"))).statusCode());
+
+        HttpResponse<String> tenants = get("/internal-api/v1/tenants?page=0&size=1");
+        assertEquals(200, tenants.statusCode(), tenants.body());
+        assertEquals("1", tenants.headers().firstValue("X-Page-Size").orElse(null));
+        assertEquals("0", tenants.headers().firstValue("X-Page").orElse(null));
+        assertEquals(1, dataListOf(tenants.body()).size());
+        assertTrue(Long.parseLong(tenants.headers().firstValue("X-Total-Count")
+                .orElse("0")) >= 2);
+
+        HttpResponse<String> applications = get("/internal-api/v1/tenants/" + tenantId
+                + "/applications?page=0&size=1");
+        assertEquals(200, applications.statusCode(), applications.body());
+        assertEquals("2", applications.headers().firstValue("X-Total-Count").orElse(null));
+        assertEquals("1", applications.headers().firstValue("X-Page-Size").orElse(null));
+        assertEquals(1, dataListOf(applications.body()).size());
+    }
+
+    @Test
     void addsMemberAndListsMembers() throws Exception {
         String tenantId = createTenant("Members Tenant");
         String userId = UUID.randomUUID().toString();

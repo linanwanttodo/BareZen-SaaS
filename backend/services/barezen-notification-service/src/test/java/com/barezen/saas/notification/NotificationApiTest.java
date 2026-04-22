@@ -136,7 +136,7 @@ class NotificationApiTest {
         assertEquals("第一个", data.get("subject"));
         assertEquals("正文一", data.get("body"));
 
-        HttpResponse<String> list = get(BASE + "/templates");
+        HttpResponse<String> list = get(BASE + "/templates?page=0&size=100");
         assertEquals(200, list.statusCode(), list.body());
         List<Map<String, Object>> templates = dataListOf(list.body());
         List<String> codes = templates.stream()
@@ -145,6 +145,23 @@ class NotificationApiTest {
         assertEquals(codes.stream().sorted().toList(), codes);
         assertTrue(codes.contains(first));
         assertTrue(codes.contains(second));
+    }
+
+    @Test
+    void paginatesTemplates() throws Exception {
+        assertEquals(200, post(BASE + "/templates",
+                templateBody(uniqueCode("page-a"), "EMAIL", "分页甲", "正文甲")).statusCode());
+        assertEquals(200, post(BASE + "/templates",
+                templateBody(uniqueCode("page-b"), "EMAIL", "分页乙", "正文乙")).statusCode());
+
+        HttpResponse<String> response = get(BASE + "/templates?page=0&size=1");
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("1", response.headers().firstValue("X-Page-Size").orElse(null));
+        assertEquals("0", response.headers().firstValue("X-Page").orElse(null));
+        assertEquals(1, dataListOf(response.body()).size());
+        assertTrue(Long.parseLong(response.headers().firstValue("X-Total-Count")
+                .orElse("0")) >= 2);
     }
 
     @Test

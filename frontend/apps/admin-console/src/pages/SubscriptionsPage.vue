@@ -23,6 +23,8 @@ const tenantId = ref("00000000-0000-0000-0000-000000000201");
 const state = ref<"idle" | "loading" | "ready" | "error">("idle");
 const customer = ref<CustomerView | null>(null);
 const subscriptions = ref<SubscriptionView[]>([]);
+const subscriptionPage = ref(0);
+const subscriptionPageSize = 20;
 const actionError = ref("");
 const renewReference = ref("");
 
@@ -35,13 +37,41 @@ async function search(): Promise<void> {
   state.value = "loading";
   try {
     customer.value = await getCustomerByEmail(apiBase, email.value.trim(), tenantId.value.trim(), token());
-    subscriptions.value = await getSubscriptions(apiBase, customer.value.id, token());
+    subscriptionPage.value = 0;
+    await loadSubscriptions();
     state.value = "ready";
   } catch (error) {
     customer.value = null;
     subscriptions.value = [];
     actionError.value = error instanceof PlatformApiError ? error.message : "查询失败";
     state.value = "error";
+  }
+}
+
+async function loadSubscriptions(): Promise<void> {
+  if (!customer.value) {
+    return;
+  }
+  subscriptions.value = await getSubscriptions(
+    apiBase,
+    customer.value.id,
+    token(),
+    subscriptionPage.value,
+    subscriptionPageSize,
+  );
+}
+
+async function changePage(delta: number): Promise<void> {
+  const next = subscriptionPage.value + delta;
+  if (next < 0) {
+    return;
+  }
+  subscriptionPage.value = next;
+  actionError.value = "";
+  try {
+    await loadSubscriptions();
+  } catch (error) {
+    actionError.value = error instanceof PlatformApiError ? error.message : "查询失败";
   }
 }
 
@@ -168,6 +198,19 @@ function formatStatus(status: string): string {
           </tr>
         </tbody>
       </table>
+      <div v-if="subscriptions.length > 0" class="pager">
+        <button type="button" :disabled="subscriptionPage === 0" @click="changePage(-1)">
+          上一页
+        </button>
+        <span>第 {{ subscriptionPage + 1 }} 页</span>
+        <button
+          type="button"
+          :disabled="subscriptions.length < subscriptionPageSize"
+          @click="changePage(1)"
+        >
+          下一页
+        </button>
+      </div>
     </template>
   </section>
 </template>
@@ -181,6 +224,14 @@ function formatStatus(status: string): string {
 .page-note {
   margin: 0 0 var(--bz-space-4);
   color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-sm);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-3);
+  margin-top: var(--bz-space-3);
   font-size: var(--bz-text-sm);
 }
 

@@ -3,6 +3,8 @@ package com.barezen.saas.catalog.price;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
@@ -11,6 +13,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface PriceRepository extends JpaRepository<PriceEntity, UUID> {
 
     List<PriceEntity> findByPlanIdOrderByCreatedAtAsc(UUID planId);
+
+    Page<PriceEntity> findByPlanIdOrderByCreatedAtAsc(UUID planId, Pageable pageable);
 
     List<PriceEntity> findByPlanIdInOrderByCreatedAtAsc(Collection<UUID> planIds);
 

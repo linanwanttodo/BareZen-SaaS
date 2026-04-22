@@ -122,6 +122,22 @@ class BillingApiTest {
     }
 
     @Test
+    void paginatesInvoicesByCustomer() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        createInvoice(tenantId, customerId);
+        createInvoice(tenantId, customerId);
+
+        HttpResponse<String> response = get(BASE + "/invoices?customerId=" + customerId
+                + "&page=0&size=1");
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("2", response.headers().firstValue("X-Total-Count").orElse(null));
+        assertEquals("1", response.headers().firstValue("X-Page-Size").orElse(null));
+        assertEquals(1, dataListOf(response.body()).size());
+    }
+
+    @Test
     void addsLineWithComputedAmount() throws Exception {
         String invoiceId = createInvoice(UUID.randomUUID(), UUID.randomUUID());
 

@@ -123,6 +123,37 @@ class UsageApiTest {
     }
 
     @Test
+    void paginatesMetersAndEvents() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String meterId = createMeter(tenantId, "meter-a");
+        createMeter(tenantId, "meter-b");
+        UUID customerId = UUID.randomUUID();
+        Instant now = Instant.now();
+        post(BASE + "/events", eventBody(meterId, customerId, 3L,
+                now.minus(Duration.ofHours(2)), "idem-" + UUID.randomUUID(), null));
+        post(BASE + "/events", eventBody(meterId, customerId, 4L,
+                now.minus(Duration.ofHours(1)), "idem-" + UUID.randomUUID(), null));
+
+        HttpResponse<String> meters = get(BASE + "/meters?tenantId=" + tenantId
+                + "&page=0&size=1");
+        assertEquals(200, meters.statusCode(), meters.body());
+        assertEquals("2", meters.headers().firstValue("X-Total-Count").orElse(null));
+        assertEquals("1", meters.headers().firstValue("X-Page-Size").orElse(null));
+        assertEquals(1, dataListOf(meters.body()).size());
+
+        HttpResponse<String> events = get(BASE + "/events"
+                + "?meterId=" + meterId
+                + "&customerId=" + customerId
+                + "&from=" + now.minus(Duration.ofDays(1))
+                + "&to=" + now.minusSeconds(60)
+                + "&page=0&size=1");
+        assertEquals(200, events.statusCode(), events.body());
+        assertEquals("2", events.headers().firstValue("X-Total-Count").orElse(null));
+        assertEquals("1", events.headers().firstValue("X-Page-Size").orElse(null));
+        assertEquals(1, dataListOf(events.body()).size());
+    }
+
+    @Test
     void recordsUsageEvent() throws Exception {
         String meterId = createMeter(UUID.randomUUID(), "api-calls");
         UUID customerId = UUID.randomUUID();

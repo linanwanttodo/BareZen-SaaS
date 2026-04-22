@@ -70,10 +70,17 @@ public class InternalPaymentController {
     }
 
     @GetMapping(value = "/intents", params = "customerId")
-    public ApiResponse<List<PaymentIntentView>> listIntentsByCustomer(
-            @RequestParam String customerId) {
-        return ApiResponse.ok(paymentService.listIntentsByCustomer(
-                parseUuid(customerId, "客户 ID")));
+    public ResponseEntity<ApiResponse<List<PaymentIntentView>>> listIntentsByCustomer(
+            @RequestParam String customerId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        org.springframework.data.domain.Page<PaymentIntentView> result =
+                paymentService.listIntentsByCustomer(parseUuid(customerId, "客户 ID"), page, size);
+        return ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Page", String.valueOf(result.getNumber()))
+                .header("X-Page-Size", String.valueOf(result.getSize()))
+                .body(ApiResponse.ok(result.getContent()));
     }
 
     @PostMapping("/intents/{id}/initiate")

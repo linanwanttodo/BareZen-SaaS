@@ -14,11 +14,12 @@ import com.barezen.saas.notification.web.CreateTemplateRequest;
 import com.barezen.saas.notification.web.MessageView;
 import com.barezen.saas.notification.web.TemplateView;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -99,13 +100,14 @@ public class NotificationService {
     }
 
     /**
-     * 按编码升序列出模板。
+     * 按编码升序分页列出模板。
      */
     @Transactional(readOnly = true)
-    public List<TemplateView> listTemplates() {
-        return templateRepository.findAllByOrderByCodeAsc().stream()
-                .map(NotificationService::toView)
-                .toList();
+    public Page<TemplateView> listTemplates(int page, int size) {
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        return templateRepository.findAllByOrderByCodeAsc(
+                        PageRequest.of(Math.max(page, 0), safeSize))
+                .map(NotificationService::toView);
     }
 
     /**

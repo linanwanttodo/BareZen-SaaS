@@ -238,6 +238,26 @@ class SubscriptionApiTest {
     }
 
     @Test
+    void paginatesSubscriptionsByCustomer() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "Paging Customer");
+        for (int index = 0; index < 2; index++) {
+            String sessionId = createCheckoutSession(tenantId, customerId);
+            HttpResponse<String> completed = post(BASE + "/checkout-sessions/" + sessionId
+                    + "/complete", completeBody("pay_" + UUID.randomUUID(), "MONTH", 1));
+            assertEquals(200, completed.statusCode(), completed.body());
+        }
+
+        HttpResponse<String> response = get(BASE + "/subscriptions?customerId=" + customerId
+                + "&page=0&size=1");
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("2", response.headers().firstValue("X-Total-Count").orElse(null));
+        assertEquals("1", response.headers().firstValue("X-Page-Size").orElse(null));
+        assertEquals(1, dataListOf(response.body()).size());
+    }
+
+    @Test
     void schedulesCancellationAtPeriodEnd() throws Exception {
         Fixture fixture = newSubscription();
 

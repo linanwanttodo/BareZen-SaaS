@@ -23,6 +23,8 @@ const customerId = ref("00000000-0000-0000-0000-000000000211");
 const tenantId = ref("00000000-0000-0000-0000-000000000201");
 const state = ref<"idle" | "loading" | "ready" | "error">("idle");
 const invoices = ref<InvoiceView[]>([]);
+const invoicePage = ref(0);
+const invoicePageSize = 20;
 const selected = ref<InvoiceView | null>(null);
 const lineDescription = ref("订阅费用");
 const lineQuantity = ref(1);
@@ -45,7 +47,13 @@ async function load(): Promise<void> {
   actionError.value = "";
   state.value = "loading";
   try {
-    invoices.value = await getInvoices(apiBase, customerId.value.trim(), token());
+    invoices.value = await getInvoices(
+      apiBase,
+      customerId.value.trim(),
+      token(),
+      invoicePage.value,
+      invoicePageSize,
+    );
     state.value = "ready";
     if (selected.value) {
       selected.value = invoices.value.find((item) => item.id === selected.value?.id) ?? null;
@@ -54,6 +62,20 @@ async function load(): Promise<void> {
     actionError.value = error instanceof PlatformApiError ? error.message : "账单加载失败";
     state.value = "error";
   }
+}
+
+async function search(): Promise<void> {
+  invoicePage.value = 0;
+  await load();
+}
+
+async function changePage(delta: number): Promise<void> {
+  const next = invoicePage.value + delta;
+  if (next < 0) {
+    return;
+  }
+  invoicePage.value = next;
+  await load();
 }
 
 async function createDraft(): Promise<void> {
@@ -72,6 +94,7 @@ async function createDraft(): Promise<void> {
       token(),
     );
     selected.value = invoice;
+    invoicePage.value = 0;
     await load();
   } catch (error) {
     actionError.value = error instanceof PlatformApiError ? error.message : "创建账单失败";
@@ -166,7 +189,7 @@ function statusLabel(status: string): string {
     <h1 class="page-title">账单</h1>
     <p class="page-note">草稿可添加明细，finalize 后生成正式编号并进入待支付。</p>
 
-    <form class="toolbar" @submit.prevent="load">
+    <form class="toolbar" @submit.prevent="search">
       <label>
         <span>客户 ID</span>
         <input v-model="customerId" required />
@@ -203,6 +226,19 @@ function statusLabel(status: string): string {
         </tr>
       </tbody>
     </table>
+    <div v-if="invoices.length > 0" class="pager">
+      <button type="button" :disabled="invoicePage === 0" @click="changePage(-1)">
+        上一页
+      </button>
+      <span>第 {{ invoicePage + 1 }} 页</span>
+      <button
+        type="button"
+        :disabled="invoices.length < invoicePageSize"
+        @click="changePage(1)"
+      >
+        下一页
+      </button>
+    </div>
 
     <section v-if="selected" class="detail">
       <h2 class="detail__title">{{ selected.number }}（{{ statusLabel(selected.status) }}）</h2>
@@ -256,6 +292,14 @@ function statusLabel(status: string): string {
 .page-note {
   margin: 0 0 var(--bz-space-4);
   color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-sm);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-3);
+  margin-top: var(--bz-space-3);
   font-size: var(--bz-text-sm);
 }
 

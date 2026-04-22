@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -95,13 +97,12 @@ public class TenantService {
     }
 
     /**
-     * 列出全部租户，按创建时间倒序。
+     * 分页列出全部租户，按创建时间倒序。
      */
     @Transactional(readOnly = true)
-    public List<TenantView> listTenants() {
-        return tenantRepository.findAllByOrderByCreatedAtDesc().stream()
-                .map(TenantService::toView)
-                .toList();
+    public Page<TenantView> listTenants(int page, int size) {
+        return tenantRepository.findAllByOrderByCreatedAtDesc(pageRequest(page, size))
+                .map(TenantService::toView);
     }
 
     /**
@@ -278,14 +279,19 @@ public class TenantService {
     }
 
     /**
-     * 查询租户应用列表。
+     * 分页查询租户应用列表。
      */
     @Transactional(readOnly = true)
-    public List<ApplicationView> listApplications(UUID tenantId) {
+    public Page<ApplicationView> listApplications(UUID tenantId, int page, int size) {
         requireTenant(tenantId);
-        return applicationRepository.findByTenantIdOrderByCreatedAtAsc(tenantId).stream()
-                .map(application -> toView(application, null))
-                .toList();
+        return applicationRepository.findByTenantIdOrderByCreatedAtAsc(tenantId,
+                        pageRequest(page, size))
+                .map(application -> toView(application, null));
+    }
+
+    private static PageRequest pageRequest(int page, int size) {
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        return PageRequest.of(Math.max(page, 0), safeSize);
     }
 
     private TenantEntity requireTenant(UUID tenantId) {

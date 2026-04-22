@@ -18,6 +18,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -86,15 +88,15 @@ public class BillingService {
     }
 
     /**
-     * 按客户查询账单，按创建时间倒序。
+     * 按客户分页查询账单，按创建时间倒序。
      */
     @Transactional(readOnly = true)
-    public List<InvoiceView> listInvoicesByCustomer(UUID customerId) {
+    public Page<InvoiceView> listInvoicesByCustomer(UUID customerId, int page, int size) {
         UUID requiredCustomerId = requireId(customerId, "customerId", "客户 ID");
-        return invoiceRepository.findByCustomerIdOrderByCreatedAtDesc(requiredCustomerId)
-                .stream()
-                .map(this::toView)
-                .toList();
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        return invoiceRepository.findByCustomerIdOrderByCreatedAtDesc(requiredCustomerId,
+                        PageRequest.of(Math.max(page, 0), safeSize))
+                .map(this::toView);
     }
 
     /**

@@ -201,6 +201,26 @@ class EntitlementApiTest {
     }
 
     @Test
+    void paginatesEntitlementsByCustomer() throws Exception {
+        String firstCode = createFeature("QUOTA");
+        String secondCode = createFeature("QUOTA");
+        UUID customerId = UUID.randomUUID();
+        Instant now = Instant.now();
+        grant(UUID.randomUUID(), customerId, firstCode, 10L,
+                now.minus(Duration.ofHours(2)), now.plus(Duration.ofHours(1)));
+        grant(UUID.randomUUID(), customerId, secondCode, 20L,
+                now.minus(Duration.ofHours(1)), now.plus(Duration.ofHours(1)));
+
+        HttpResponse<String> response = get(BASE + "/entitlements?customerId=" + customerId
+                + "&page=0&size=1");
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("2", response.headers().firstValue("X-Total-Count").orElse(null));
+        assertEquals("1", response.headers().firstValue("X-Page-Size").orElse(null));
+        assertEquals(1, dataListOf(response.body()).size());
+    }
+
+    @Test
     void checkWithEntitlementReturnsAllowed() throws Exception {
         String code = createFeature("QUOTA");
         UUID customerId = UUID.randomUUID();

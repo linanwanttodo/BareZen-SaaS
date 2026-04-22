@@ -8,6 +8,8 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,8 +46,11 @@ public class InternalCatalogController {
     }
 
     @GetMapping("/products")
-    public ApiResponse<List<ProductView>> listProducts() {
-        return ApiResponse.ok(catalogService.listProducts());
+    public ResponseEntity<ApiResponse<List<ProductView>>> listProducts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Page<ProductView> result = catalogService.listProducts(page, size);
+        return paged(result);
     }
 
     @GetMapping("/products/{id}")
@@ -65,8 +70,11 @@ public class InternalCatalogController {
     }
 
     @GetMapping("/products/{productId}/plans")
-    public ApiResponse<List<PlanView>> listPlans(@PathVariable String productId) {
-        return ApiResponse.ok(catalogService.listPlans(parseUuid(productId, "产品 ID")));
+    public ResponseEntity<ApiResponse<List<PlanView>>> listPlans(
+            @PathVariable String productId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return paged(catalogService.listPlans(parseUuid(productId, "产品 ID"), page, size));
     }
 
     @PostMapping("/plans/{planId}/prices")
@@ -76,8 +84,11 @@ public class InternalCatalogController {
     }
 
     @GetMapping("/plans/{planId}/prices")
-    public ApiResponse<List<PriceView>> listPrices(@PathVariable String planId) {
-        return ApiResponse.ok(catalogService.listPrices(parseUuid(planId, "套餐 ID")));
+    public ResponseEntity<ApiResponse<List<PriceView>>> listPrices(
+            @PathVariable String planId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return paged(catalogService.listPrices(parseUuid(planId, "套餐 ID"), page, size));
     }
 
     @GetMapping("/checkout-detail")
@@ -85,6 +96,14 @@ public class InternalCatalogController {
                                                           @RequestParam String priceId) {
         return ApiResponse.ok(catalogService.checkoutDetail(
                 parseUuid(planId, "套餐 ID"), parseUuid(priceId, "价格 ID")));
+    }
+
+    private static <T> ResponseEntity<ApiResponse<List<T>>> paged(Page<T> result) {
+        return ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Page", String.valueOf(result.getNumber()))
+                .header("X-Page-Size", String.valueOf(result.getSize()))
+                .body(ApiResponse.ok(result.getContent()));
     }
 
     private static UUID parseUuid(String rawId, String fieldLabel) {

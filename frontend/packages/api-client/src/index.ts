@@ -135,10 +135,13 @@ export async function getTenantApplications(
   apiBase: string,
   tenantId: string,
   accessToken?: string,
+  page = 0,
+  size = 20,
 ): Promise<ApplicationView[]> {
+  const query = `?page=${page}&size=${size}`;
   return requestPlatformApi<ApplicationView[]>(
     apiBase,
-    `/admin-api/v1/tenants/${encodeURIComponent(tenantId)}/applications`,
+    `/admin-api/v1/tenants/${encodeURIComponent(tenantId)}/applications${query}`,
     { headers: authHeaders(accessToken) },
   );
 }
@@ -202,8 +205,11 @@ export async function disableApplication(
 export async function getTenants(
   apiBase: string,
   accessToken?: string,
+  page = 0,
+  size = 20,
 ): Promise<TenantView[]> {
-  return requestPlatformApi<TenantView[]>(apiBase, "/admin-api/v1/tenants", {
+  const query = `?page=${page}&size=${size}`;
+  return requestPlatformApi<TenantView[]>(apiBase, `/admin-api/v1/tenants${query}`, {
     headers: authHeaders(accessToken),
   });
 }
@@ -227,10 +233,15 @@ function authHeaders(accessToken?: string): Record<string, string> {
 export async function getProducts(
   apiBase: string,
   accessToken?: string,
+  page = 0,
+  size = 20,
 ): Promise<ProductView[]> {
-  return requestPlatformApi<ProductView[]>(apiBase, "/admin-api/v1/catalog/products", {
-    headers: authHeaders(accessToken),
-  });
+  const query = `?page=${page}&size=${size}`;
+  return requestPlatformApi<ProductView[]>(
+    apiBase,
+    `/admin-api/v1/catalog/products${query}`,
+    { headers: authHeaders(accessToken) },
+  );
 }
 
 export async function createProduct(
@@ -301,8 +312,10 @@ export async function getSubscriptions(
   apiBase: string,
   customerId: string,
   accessToken?: string,
+  page = 0,
+  size = 20,
 ): Promise<SubscriptionView[]> {
-  const query = `?customerId=${encodeURIComponent(customerId)}`;
+  const query = `?customerId=${encodeURIComponent(customerId)}&page=${page}&size=${size}`;
   return requestPlatformApi<SubscriptionView[]>(
     apiBase,
     `/admin-api/v1/subscriptions/subscriptions${query}`,
@@ -360,8 +373,10 @@ export async function getPaymentIntents(
   apiBase: string,
   customerId: string,
   accessToken?: string,
+  page = 0,
+  size = 20,
 ): Promise<PaymentIntentView[]> {
-  const query = `?customerId=${encodeURIComponent(customerId)}`;
+  const query = `?customerId=${encodeURIComponent(customerId)}&page=${page}&size=${size}`;
   return requestPlatformApi<PaymentIntentView[]>(
     apiBase,
     `/admin-api/v1/payments/intents${query}`,
@@ -423,8 +438,10 @@ export async function getInvoices(
   apiBase: string,
   customerId: string,
   accessToken?: string,
+  page = 0,
+  size = 20,
 ): Promise<InvoiceView[]> {
-  const query = `?customerId=${encodeURIComponent(customerId)}`;
+  const query = `?customerId=${encodeURIComponent(customerId)}&page=${page}&size=${size}`;
   return requestPlatformApi<InvoiceView[]>(apiBase, `/admin-api/v1/billing/invoices${query}`, {
     headers: authHeaders(accessToken),
   });
@@ -504,8 +521,10 @@ export async function getMeters(
   apiBase: string,
   tenantId: string,
   accessToken?: string,
+  page = 0,
+  size = 20,
 ): Promise<MeterView[]> {
-  const query = `?tenantId=${encodeURIComponent(tenantId)}`;
+  const query = `?tenantId=${encodeURIComponent(tenantId)}&page=${page}&size=${size}`;
   return requestPlatformApi<MeterView[]>(apiBase, `/admin-api/v1/usage/meters${query}`, {
     headers: authHeaders(accessToken),
   });
@@ -530,9 +549,12 @@ export async function getUsageEvents(
   from: string,
   to: string,
   accessToken?: string,
+  page = 0,
+  size = 20,
 ): Promise<UsageEventView[]> {
   const query = `?meterId=${encodeURIComponent(meterId)}&customerId=${encodeURIComponent(customerId)}`
-    + `&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+    + `&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+    + `&page=${page}&size=${size}`;
   return requestPlatformApi<UsageEventView[]>(
     apiBase,
     `/admin-api/v1/usage/events${query}`,
@@ -594,8 +616,10 @@ export async function getEntitlements(
   apiBase: string,
   customerId: string,
   accessToken?: string,
+  page = 0,
+  size = 20,
 ): Promise<EntitlementView[]> {
-  const query = `?customerId=${encodeURIComponent(customerId)}`;
+  const query = `?customerId=${encodeURIComponent(customerId)}&page=${page}&size=${size}`;
   return requestPlatformApi<EntitlementView[]>(
     apiBase,
     `/admin-api/v1/entitlements/entitlements${query}`,
@@ -724,10 +748,13 @@ export async function retryWebhookDelivery(
 export async function getNotificationTemplates(
   apiBase: string,
   accessToken?: string,
+  page = 0,
+  size = 20,
 ): Promise<NotificationTemplateView[]> {
+  const query = `?page=${page}&size=${size}`;
   return requestPlatformApi<NotificationTemplateView[]>(
     apiBase,
-    "/admin-api/v1/notifications/templates",
+    `/admin-api/v1/notifications/templates${query}`,
     { headers: authHeaders(accessToken) },
   );
 }

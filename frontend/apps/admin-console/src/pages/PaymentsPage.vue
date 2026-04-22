@@ -21,6 +21,8 @@ const customerId = ref("00000000-0000-0000-0000-000000000211");
 const tenantId = ref("00000000-0000-0000-0000-000000000201");
 const state = ref<"idle" | "loading" | "ready" | "error">("idle");
 const intents = ref<PaymentIntentView[]>([]);
+const paymentPage = ref(0);
+const paymentPageSize = 20;
 const amountYuan = ref("99.00");
 const description = ref("本地演示支付");
 const actionError = ref("");
@@ -38,12 +40,32 @@ async function load(): Promise<void> {
   actionError.value = "";
   state.value = "loading";
   try {
-    intents.value = await getPaymentIntents(apiBase, customerId.value.trim(), token());
+    intents.value = await getPaymentIntents(
+      apiBase,
+      customerId.value.trim(),
+      token(),
+      paymentPage.value,
+      paymentPageSize,
+    );
     state.value = "ready";
   } catch (error) {
     actionError.value = error instanceof PlatformApiError ? error.message : "支付列表加载失败";
     state.value = "error";
   }
+}
+
+async function search(): Promise<void> {
+  paymentPage.value = 0;
+  await load();
+}
+
+async function changePage(delta: number): Promise<void> {
+  const next = paymentPage.value + delta;
+  if (next < 0) {
+    return;
+  }
+  paymentPage.value = next;
+  await load();
 }
 
 async function submitIntent(): Promise<void> {
@@ -67,6 +89,7 @@ async function submitIntent(): Promise<void> {
       },
       token(),
     );
+    paymentPage.value = 0;
     await load();
   } catch (error) {
     actionError.value = error instanceof PlatformApiError ? error.message : "创建支付失败";
@@ -146,7 +169,7 @@ function formatStatus(status: string): string {
     <h1 class="page-title">支付</h1>
     <p class="page-note">本地 manual 渠道：确认与退款都会成功，生产需替换为真实渠道。</p>
 
-    <form class="payment-form" @submit.prevent="load">
+    <form class="payment-form" @submit.prevent="search">
       <label>
         <span>客户 ID</span>
         <input v-model="customerId" required />
@@ -208,6 +231,19 @@ function formatStatus(status: string): string {
         </tr>
       </tbody>
     </table>
+    <div v-if="intents.length > 0" class="pager">
+      <button type="button" :disabled="paymentPage === 0" @click="changePage(-1)">
+        上一页
+      </button>
+      <span>第 {{ paymentPage + 1 }} 页</span>
+      <button
+        type="button"
+        :disabled="intents.length < paymentPageSize"
+        @click="changePage(1)"
+      >
+        下一页
+      </button>
+    </div>
   </section>
 </template>
 
@@ -220,6 +256,14 @@ function formatStatus(status: string): string {
 .page-note {
   margin: 0 0 var(--bz-space-4);
   color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-sm);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-3);
+  margin-top: var(--bz-space-3);
   font-size: var(--bz-text-sm);
 }
 

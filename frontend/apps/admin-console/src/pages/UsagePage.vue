@@ -15,9 +15,15 @@ const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const tenantId = ref("00000000-0000-0000-0000-000000000201");
 const customerId = ref("00000000-0000-0000-0000-000000000211");
 const meters = ref<MeterView[]>([]);
+const meterPage = ref(0);
+const meterPageSize = 20;
 const meterId = ref("");
 const aggregate = ref<UsageAggregateView | null>(null);
 const events = ref<UsageEventView[]>([]);
+const eventPage = ref(0);
+const eventPageSize = 20;
+const queryFrom = ref("");
+const queryTo = ref("");
 const state = ref<"idle" | "loading" | "ready" | "error">("idle");
 const errorMessage = ref("");
 const meterCode = ref("");
@@ -36,9 +42,15 @@ async function loadMeters(): Promise<void> {
   errorMessage.value = "";
   state.value = "loading";
   try {
-    meters.value = await getMeters(apiBase, tenantId.value.trim(), token());
-    if (!meterId.value && meters.value.length > 0) {
-      meterId.value = meters.value[0].id;
+    meters.value = await getMeters(
+      apiBase,
+      tenantId.value.trim(),
+      token(),
+      meterPage.value,
+      meterPageSize,
+    );
+    if (!meters.value.some((meter) => meter.id === meterId.value)) {
+      meterId.value = meters.value.length > 0 ? meters.value[0].id : "";
     }
     state.value = "ready";
   } catch (error) {
@@ -47,31 +59,66 @@ async function loadMeters(): Promise<void> {
   }
 }
 
+async function searchMeters(): Promise<void> {
+  meterPage.value = 0;
+  await loadMeters();
+}
+
+async function changeMeterPage(delta: number): Promise<void> {
+  const next = meterPage.value + delta;
+  if (next < 0) {
+    return;
+  }
+  meterPage.value = next;
+  await loadMeters();
+}
+
 async function loadUsage(): Promise<void> {
   if (!meterId.value) {
     errorMessage.value = "请先选择计量";
     return;
   }
   errorMessage.value = "";
+  eventPage.value = 0;
   try {
-    const from = isoDaysAgo(30);
-    const to = new Date().toISOString();
+    queryFrom.value = isoDaysAgo(30);
+    queryTo.value = new Date().toISOString();
     aggregate.value = await getUsageAggregate(
       apiBase,
       meterId.value,
       customerId.value.trim(),
-      from,
-      to,
+      queryFrom.value,
+      queryTo.value,
       token(),
     );
-    events.value = await getUsageEvents(
-      apiBase,
-      meterId.value,
-      customerId.value.trim(),
-      from,
-      to,
-      token(),
-    );
+    await loadEvents();
+  } catch (error) {
+    errorMessage.value = error instanceof PlatformApiError ? error.message : "用量查询失败";
+  }
+}
+
+async function loadEvents(): Promise<void> {
+  events.value = await getUsageEvents(
+    apiBase,
+    meterId.value,
+    customerId.value.trim(),
+    queryFrom.value,
+    queryTo.value,
+    token(),
+    eventPage.value,
+    eventPageSize,
+  );
+}
+
+async function changeEventPage(delta: number): Promise<void> {
+  const next = eventPage.value + delta;
+  if (next < 0) {
+    return;
+  }
+  eventPage.value = next;
+  errorMessage.value = "";
+  try {
+    await loadEvents();
   } catch (error) {
     errorMessage.value = error instanceof PlatformApiError ? error.message : "用量查询失败";
   }
@@ -92,6 +139,7 @@ async function submitMeter(): Promise<void> {
     );
     meterCode.value = "";
     meterName.value = "";
+    meterPage.value = 0;
     await loadMeters();
   } catch (error) {
     errorMessage.value = error instanceof PlatformApiError ? error.message : "创建计量失败";
@@ -108,7 +156,7 @@ function formatTime(value: string): string {
     <h1 class="page-title">用量</h1>
     <p class="page-note">按计量、客户与时间区间查询事件和聚合。</p>
 
-    <form class="toolbar" @submit.prevent="loadMeters">
+    <form class="toolbar" @submit.prevent="searchMeters">
       <label>
         <span>租户 ID</span>
         <input v-model="tenantId" required />
@@ -155,6 +203,20 @@ function formatTime(value: string): string {
         <button type="submit">查询最近 30 天</button>
       </form>
 
+      <div v-if="meters.length > 0" class="pager">
+        <button type="button" :disabled="meterPage === 0" @click="changeMeterPage(-1)">
+          上一页
+        </button>
+        <span>计量第 {{ meterPage + 1 }} 页</span>
+        <button
+          type="button"
+          :disabled="meters.length < meterPageSize"
+          @click="changeMeterPage(1)"
+        >
+          下一页
+        </button>
+      </div>
+
       <section v-if="aggregate" class="summary">
         <span>总量：{{ aggregate.total }}</span>
         <span>事件数：{{ aggregate.eventCount }}</span>
@@ -176,6 +238,19 @@ function formatTime(value: string): string {
           </tr>
         </tbody>
       </table>
+      <div v-if="events.length > 0" class="pager">
+        <button type="button" :disabled="eventPage === 0" @click="changeEventPage(-1)">
+          上一页
+        </button>
+        <span>第 {{ eventPage + 1 }} 页</span>
+        <button
+          type="button"
+          :disabled="events.length < eventPageSize"
+          @click="changeEventPage(1)"
+        >
+          下一页
+        </button>
+      </div>
       <p v-else-if="aggregate" class="page-note">该区间没有用量事件。</p>
     </template>
   </section>
@@ -190,6 +265,14 @@ function formatTime(value: string): string {
 .page-note {
   margin: 0 0 var(--bz-space-4);
   color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-sm);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-3);
+  margin-top: var(--bz-space-3);
   font-size: var(--bz-text-sm);
 }
 

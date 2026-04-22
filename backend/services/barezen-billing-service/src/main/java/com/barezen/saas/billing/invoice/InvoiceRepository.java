@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -18,6 +20,9 @@ public interface InvoiceRepository extends JpaRepository<InvoiceEntity, UUID> {
     Optional<InvoiceEntity> findByNumber(String number);
 
     List<InvoiceEntity> findByCustomerIdOrderByCreatedAtDesc(UUID customerId);
+
+    Page<InvoiceEntity> findByCustomerIdOrderByCreatedAtDesc(
+            UUID customerId, Pageable pageable);
 
     /**
      * 按订阅与周期查找账单，保证同一周期只生成一张。

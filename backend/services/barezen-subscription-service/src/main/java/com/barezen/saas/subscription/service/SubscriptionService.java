@@ -31,6 +31,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -257,6 +259,19 @@ public class SubscriptionService {
                 .stream()
                 .map(SubscriptionService::toView)
                 .toList();
+    }
+
+    /**
+     * 按客户分页列出订阅，按创建时间倒序。
+     */
+    @Transactional(readOnly = true)
+    public Page<SubscriptionView> listSubscriptionsByCustomer(UUID customerId, int page,
+                                                              int size) {
+        UUID requiredCustomerId = requireId(customerId, "customerId");
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        return subscriptionRepository.findByCustomerIdOrderByCreatedAtDesc(requiredCustomerId,
+                        PageRequest.of(Math.max(page, 0), safeSize))
+                .map(SubscriptionService::toView);
     }
 
     /**

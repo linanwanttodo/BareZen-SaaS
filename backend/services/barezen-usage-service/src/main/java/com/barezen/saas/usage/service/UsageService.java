@@ -13,10 +13,11 @@ import com.barezen.saas.usage.web.MeterView;
 import com.barezen.saas.usage.web.UsageAggregateView;
 import com.barezen.saas.usage.web.UsageEventView;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -79,15 +80,14 @@ public class UsageService {
     }
 
     /**
-     * 按租户查询计量项，按创建时间倒序。
+     * 按租户分页查询计量项，按创建时间倒序。
      */
     @Transactional(readOnly = true)
-    public List<MeterView> listMeters(UUID tenantId) {
+    public Page<MeterView> listMeters(UUID tenantId, int page, int size) {
         UUID requiredTenantId = requireId(tenantId, "tenantId", "租户 ID");
-        return meterRepository.findByTenantIdOrderByCreatedAtDesc(requiredTenantId)
-                .stream()
-                .map(UsageService::toView)
-                .toList();
+        return meterRepository.findByTenantIdOrderByCreatedAtDesc(requiredTenantId,
+                        pageRequest(page, size))
+                .map(UsageService::toView);
     }
 
     /**
@@ -133,20 +133,23 @@ public class UsageService {
     }
 
     /**
-     * 按计量项、客户与时间区间查询事件，按记录时间倒序，最多 200 条。
+     * 按计量项、客户与时间区间分页查询事件，按发生时间倒序。
      */
     @Transactional(readOnly = true)
-    public List<UsageEventView> listEvents(UUID meterId, UUID customerId,
-                                           Instant from, Instant to) {
+    public Page<UsageEventView> listEvents(UUID meterId, UUID customerId,
+                                           Instant from, Instant to, int page, int size) {
         UUID requiredMeterId = requireId(meterId, "meterId", "计量项 ID");
         UUID requiredCustomerId = requireId(customerId, "customerId", "客户 ID");
         UsageRules.requireRange(from, to);
         return usageEventRepository
-                .findTop200ByMeterIdAndCustomerIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDesc(
-                        requiredMeterId, requiredCustomerId, from, to)
-                .stream()
-                .map(UsageService::toView)
-                .toList();
+                .findByMeterIdAndCustomerIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDesc(
+                        requiredMeterId, requiredCustomerId, from, to, pageRequest(page, size))
+                .map(UsageService::toView);
+    }
+
+    private static PageRequest pageRequest(int page, int size) {
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        return PageRequest.of(Math.max(page, 0), safeSize);
     }
 
     /**

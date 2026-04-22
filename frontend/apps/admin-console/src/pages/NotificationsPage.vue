@@ -23,6 +23,8 @@ import { readSession } from "@/auth";
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const tenantId = ref("00000000-0000-0000-0000-000000000201");
 const templates = ref<NotificationTemplateView[]>([]);
+const templatePage = ref(0);
+const templatePageSize = 20;
 const messages = ref<NotificationMessageView[]>([]);
 const messagePage = ref(0);
 const messagePageSize = 20;
@@ -43,7 +45,7 @@ async function load(): Promise<void> {
   state.value = "loading";
   try {
     const [templateList, messageList] = await Promise.all([
-      getNotificationTemplates(apiBase, token()),
+      getNotificationTemplates(apiBase, token(), templatePage.value, templatePageSize),
       getNotificationMessages(apiBase, tenantId.value.trim(), token(),
         messagePage.value, messagePageSize),
     ]);
@@ -117,6 +119,15 @@ async function changePage(delta: number): Promise<void> {
     return;
   }
   messagePage.value = next;
+  await load();
+}
+
+async function changeTemplatePage(delta: number): Promise<void> {
+  const next = templatePage.value + delta;
+  if (next < 0) {
+    return;
+  }
+  templatePage.value = next;
   await load();
 }
 
@@ -194,6 +205,19 @@ function formatTime(value: string | null): string {
         </tbody>
       </table>
       <p v-else class="page-note">尚未创建模板。</p>
+      <div v-if="templates.length > 0" class="pager">
+        <button type="button" :disabled="templatePage === 0" @click="changeTemplatePage(-1)">
+          上一页
+        </button>
+        <span>第 {{ templatePage + 1 }} 页</span>
+        <button
+          type="button"
+          :disabled="templates.length < templatePageSize"
+          @click="changeTemplatePage(1)"
+        >
+          下一页
+        </button>
+      </div>
 
       <h2 class="section-title">消息</h2>
       <table v-if="messages.length > 0" class="data-table">

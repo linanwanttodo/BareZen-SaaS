@@ -30,6 +30,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -109,13 +111,12 @@ public class CatalogService {
     }
 
     /**
-     * 查询全部产品，按创建时间倒序。
+     * 分页查询全部产品，按创建时间倒序。
      */
     @Transactional(readOnly = true)
-    public List<ProductView> listProducts() {
-        return productRepository.findAllByOrderByCreatedAtDesc().stream()
-                .map(CatalogService::toView)
-                .toList();
+    public Page<ProductView> listProducts(int page, int size) {
+        return productRepository.findAllByOrderByCreatedAtDesc(pageRequest(page, size))
+                .map(CatalogService::toView);
     }
 
     /**
@@ -153,14 +154,14 @@ public class CatalogService {
     }
 
     /**
-     * 查询产品下的套餐列表。
+     * 分页查询产品下的套餐列表。
      */
     @Transactional(readOnly = true)
-    public List<PlanView> listPlans(UUID productId) {
+    public Page<PlanView> listPlans(UUID productId, int page, int size) {
         requireProduct(productId);
-        return planRepository.findByProductIdOrderByCreatedAtAsc(productId).stream()
-                .map(CatalogService::toView)
-                .toList();
+        return planRepository.findByProductIdOrderByCreatedAtAsc(productId,
+                        pageRequest(page, size))
+                .map(CatalogService::toView);
     }
 
     /**
@@ -198,14 +199,13 @@ public class CatalogService {
     }
 
     /**
-     * 查询套餐下的价格列表。
+     * 分页查询套餐下的价格列表。
      */
     @Transactional(readOnly = true)
-    public List<PriceView> listPrices(UUID planId) {
+    public Page<PriceView> listPrices(UUID planId, int page, int size) {
         requirePlan(planId);
-        return priceRepository.findByPlanIdOrderByCreatedAtAsc(planId).stream()
-                .map(CatalogService::toView)
-                .toList();
+        return priceRepository.findByPlanIdOrderByCreatedAtAsc(planId, pageRequest(page, size))
+                .map(CatalogService::toView);
     }
 
     /**
@@ -243,6 +243,11 @@ public class CatalogService {
         return new CheckoutDetailView(product.getId(), product.getName(), plan.getId(),
                 plan.getName(), plan.getBillingInterval().name(), plan.getIntervalCount(),
                 price.getId(), price.getUnitAmount(), price.getCurrency(), active);
+    }
+
+    private static PageRequest pageRequest(int page, int size) {
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        return PageRequest.of(Math.max(page, 0), safeSize);
     }
 
     private Map<UUID, List<PriceView>> loadPricesByPlan(Collection<UUID> planIds) {

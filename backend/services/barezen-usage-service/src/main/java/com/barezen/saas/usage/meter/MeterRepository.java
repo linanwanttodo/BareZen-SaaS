@@ -1,7 +1,8 @@
 package com.barezen.saas.usage.meter;
 
-import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
@@ -11,5 +12,5 @@ public interface MeterRepository extends JpaRepository<MeterEntity, UUID> {
 
     boolean existsByTenantIdAndCode(UUID tenantId, String code);
 
-    List<MeterEntity> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
+    Page<MeterEntity> findByTenantIdOrderByCreatedAtDesc(UUID tenantId, Pageable pageable);
 }

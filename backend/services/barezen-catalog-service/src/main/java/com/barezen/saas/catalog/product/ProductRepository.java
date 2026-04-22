@@ -1,8 +1,9 @@
 package com.barezen.saas.catalog.product;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
@@ -14,5 +15,5 @@ public interface ProductRepository extends JpaRepository<ProductEntity, UUID> {
 
     boolean existsByCode(String code);
 
-    List<ProductEntity> findAllByOrderByCreatedAtDesc();
+    Page<ProductEntity> findAllByOrderByCreatedAtDesc(Pageable pageable);
 }

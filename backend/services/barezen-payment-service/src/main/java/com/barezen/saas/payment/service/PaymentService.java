@@ -19,10 +19,11 @@ import com.barezen.saas.payment.web.InitiatePaymentRequest;
 import com.barezen.saas.payment.web.PaymentIntentView;
 import com.barezen.saas.payment.web.RefundView;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -133,16 +134,15 @@ public class PaymentService {
     }
 
     /**
-     * 按客户列出支付意图，按创建时间倒序。
+     * 按客户分页列出支付意图，按创建时间倒序。
      */
     @Transactional(readOnly = true)
-    public List<PaymentIntentView> listIntentsByCustomer(UUID customerId) {
+    public Page<PaymentIntentView> listIntentsByCustomer(UUID customerId, int page, int size) {
         UUID requiredCustomerId = requireId(customerId, "customerId");
-        return paymentIntentRepository
-                .findByCustomerIdOrderByCreatedAtDesc(requiredCustomerId)
-                .stream()
-                .map(PaymentService::toView)
-                .toList();
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        return paymentIntentRepository.findByCustomerIdOrderByCreatedAtDesc(requiredCustomerId,
+                        PageRequest.of(Math.max(page, 0), safeSize))
+                .map(PaymentService::toView);
     }
 
     /**

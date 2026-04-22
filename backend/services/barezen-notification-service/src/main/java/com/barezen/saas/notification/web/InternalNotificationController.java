@@ -39,8 +39,16 @@ public class InternalNotificationController {
     }
 
     @GetMapping("/templates")
-    public ApiResponse<List<TemplateView>> listTemplates() {
-        return ApiResponse.ok(notificationService.listTemplates());
+    public org.springframework.http.ResponseEntity<ApiResponse<List<TemplateView>>> listTemplates(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        org.springframework.data.domain.Page<TemplateView> result =
+                notificationService.listTemplates(page, size);
+        return org.springframework.http.ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Page", String.valueOf(result.getNumber()))
+                .header("X-Page-Size", String.valueOf(result.getSize()))
+                .body(ApiResponse.ok(result.getContent()));
     }
 
     @GetMapping("/templates/{code}")
