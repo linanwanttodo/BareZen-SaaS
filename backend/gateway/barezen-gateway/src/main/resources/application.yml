@@ -70,19 +70,19 @@ spring:
               filters:
                 - RewritePath=/open-api/v1/subscriptions(?<segment>.*), /internal-api/v1/open/subscriptions${segment}
             - id: open-usage
-              uri: ${BAREZEN_USAGE_URI:http://127.0.0.1:8086}
+              uri: ${BAREZEN_USAGE_URI:http://127.0.0.1:8087}
               predicates:
                 - Path=/open-api/v1/usage/**
               filters:
                 - RewritePath=/open-api/v1/usage(?<segment>.*), /internal-api/v1/open/usage${segment}
             - id: open-billing
-              uri: ${BAREZEN_BILLING_URI:http://127.0.0.1:8087}
+              uri: ${BAREZEN_BILLING_URI:http://127.0.0.1:8086}
               predicates:
                 - Path=/open-api/v1/invoices
               filters:
                 - RewritePath=/open-api/v1/invoices, /internal-api/v1/open/billing/invoices
             - id: open-entitlements
-              uri: ${BAREZEN_ENTITLEMENT_URI:http://127.0.0.1:8089}
+              uri: ${BAREZEN_ENTITLEMENT_URI:http://127.0.0.1:8088}
               predicates:
                 - Path=/open-api/v1/entitlements/**
               filters:

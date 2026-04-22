@@ -96,6 +96,8 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                             }
                             return chain.filter(exchange.mutate()
                                 .request(builder -> builder.headers(headers -> {
+                                    headers.remove(USER_HEADER);
+                                    headers.remove(ROLES_HEADER);
                                     headers.remove("X-BareZen-Tenant-Id");
                                     headers.remove("X-BareZen-Application-Id");
                                     headers.set("X-BareZen-Tenant-Id",

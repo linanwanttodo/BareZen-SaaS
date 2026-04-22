@@ -35,8 +35,11 @@ public class GatewaySecurityConfiguration {
             config.setAllowedOrigins(origins);
         }
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-Id", "traceparent"));
-        config.setExposedHeaders(List.of("X-Request-Id", "traceparent"));
+        config.setAllowedHeaders(List.of(
+                "Authorization", "Content-Type", "X-Api-Key", "X-Request-Id", "traceparent"));
+        config.setExposedHeaders(List.of(
+                "X-Request-Id", "traceparent",
+                "X-Total-Count", "X-Page", "X-Page-Size"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
         return config;

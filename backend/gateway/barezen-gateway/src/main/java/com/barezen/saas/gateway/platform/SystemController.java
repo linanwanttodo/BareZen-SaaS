@@ -8,7 +8,6 @@ import com.barezen.saas.contracts.api.platform.ServiceStatusResponse;
 import com.barezen.saas.gateway.status.ServiceStatusProbe;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +26,9 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping("/platform-api/v1/system")
 public class SystemController {
+
+    private static final String DEV_PROFILE = "dev";
+    private static final String PLATFORM_ADMIN_ROLE = "PLATFORM_ADMIN";
 
     private final ServiceStatusProbe statusProbe;
     private final Environment environment;
@@ -92,22 +94,40 @@ public class SystemController {
         }
         boolean admin = List.of(roles.split(",")).stream()
                 .map(String::trim)
-                .anyMatch("ADMIN"::equalsIgnoreCase);
+                .anyMatch(PLATFORM_ADMIN_ROLE::equalsIgnoreCase);
         return Mono.just(admin);
     }
 
+    /**
+     * 只有全部激活 profile 都是 dev 才算开发环境；prod,dev 同时激活按生产处理。
+     */
     private boolean isDevProfile() {
-        for (String profile : environment.getActiveProfiles()) {
-            if (profile.toLowerCase(Locale.ROOT).equals("dev")) {
-                return true;
+        String[] profiles = environment.getActiveProfiles();
+        if (profiles.length == 0) {
+            return false;
+        }
+        for (String profile : profiles) {
+            if (!DEV_PROFILE.equalsIgnoreCase(profile)) {
+                return false;
             }
         }
-        return false;
+        return true;
     }
 
+    /**
+     * 存在非 dev profile 时优先展示该 profile，避免生产环境报告为 dev。
+     */
     private String activeProfile() {
         String[] profiles = environment.getActiveProfiles();
-        return profiles.length > 0 ? profiles[0] : "default";
+        if (profiles.length == 0) {
+            return "default";
+        }
+        for (String profile : profiles) {
+            if (!DEV_PROFILE.equalsIgnoreCase(profile)) {
+                return profile;
+            }
+        }
+        return DEV_PROFILE;
     }
 
     private static ServiceStatusResponse toResponse(List<ServiceStatusProbe.ServiceStatusResult> results) {

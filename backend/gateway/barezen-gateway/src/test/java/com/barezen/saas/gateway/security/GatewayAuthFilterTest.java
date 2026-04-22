@@ -2,6 +2,7 @@ package com.barezen.saas.gateway.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.barezen.saas.common.security.guard.BareZenSecurityProperties;
@@ -23,6 +24,22 @@ class GatewayAuthFilterTest {
 
     private static final String SECRET = "test-secret-key-with-at-least-32-bytes!!";
     private static final String ALGORITHM = "Hmac" + "SHA256";
+    private static final String API_KEY_TENANT = "11111111-1111-4111-8111-111111111111";
+    private static final String API_KEY_APPLICATION = "22222222-2222-4222-8222-222222222222";
+    private static final String FORGED_TENANT = "99999999-9999-4999-8999-999999999999";
+
+    private static GatewayAuthFilter apiKeyFilter(int rateLimit) {
+        BareZenSecurityProperties security = new BareZenSecurityProperties();
+        security.setAuthenticationEnabled(true);
+        return new GatewayAuthFilter(security,
+                new GatewayJwtVerifier(new GatewayAuthProperties()),
+                key -> Mono.just("bz_live_ok".equals(key)
+                        ? java.util.Optional.of(new ApiKeyVerifier.Identity(
+                                java.util.UUID.fromString(API_KEY_TENANT),
+                                java.util.UUID.fromString(API_KEY_APPLICATION)))
+                        : java.util.Optional.empty()),
+                new ApiKeyRateLimiter(rateLimit));
+    }
 
     private static GatewayAuthFilter filter(boolean authenticationEnabled) {
         GatewayAuthProperties properties = new GatewayAuthProperties();
@@ -144,15 +161,7 @@ class GatewayAuthFilterTest {
             called.set(true);
             return Mono.empty();
         };
-        BareZenSecurityProperties security = new BareZenSecurityProperties();
-        security.setAuthenticationEnabled(true);
-        GatewayAuthFilter filter = new GatewayAuthFilter(security,
-                new GatewayJwtVerifier(new GatewayAuthProperties()),
-                key -> reactor.core.publisher.Mono.just("bz_live_ok".equals(key)
-                        ? java.util.Optional.of(new ApiKeyVerifier.Identity(
-                                java.util.UUID.randomUUID(), java.util.UUID.randomUUID()))
-                        : java.util.Optional.empty()),
-                new ApiKeyRateLimiter(120));
+        GatewayAuthFilter filter = apiKeyFilter(120);
         ServerWebExchange denied = MockServerWebExchange.from(
                 MockServerHttpRequest.get("/open-api/v1/me").build());
         filter.filter(denied, chain).block();
@@ -174,6 +183,68 @@ class GatewayAuthFilterTest {
     }
 
     @Test
+    void openApiStripsForgedCallerHeaders() {
+        AtomicReference<String> userId = new AtomicReference<>();
+        AtomicReference<String> roles = new AtomicReference<>();
+        AtomicReference<String> tenant = new AtomicReference<>();
+        GatewayFilterChain capture = exchange -> {
+            userId.set(exchange.getRequest().getHeaders().getFirst(GatewayAuthFilter.USER_HEADER));
+            roles.set(exchange.getRequest().getHeaders().getFirst(GatewayAuthFilter.ROLES_HEADER));
+            tenant.set(exchange.getRequest().getHeaders().getFirst("X-BareZen-Tenant-Id"));
+            return Mono.empty();
+        };
+        ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/open-api/v1/me")
+                        .header("X-Api-Key", "bz_live_ok")
+                        .header(GatewayAuthFilter.USER_HEADER, "forged-user")
+                        .header(GatewayAuthFilter.ROLES_HEADER, "PLATFORM_ADMIN")
+                        .header("X-BareZen-Tenant-Id", FORGED_TENANT)
+                        .build());
+
+        apiKeyFilter(120).filter(exchange, capture).block();
+
+        assertNull(userId.get());
+        assertNull(roles.get());
+        assertEquals(API_KEY_TENANT, tenant.get());
+    }
+
+    @Test
+    void openApiRateLimitReturnsTooManyRequests() {
+        GatewayAuthFilter filter = apiKeyFilter(1);
+        GatewayFilterChain chain = exchange -> Mono.empty();
+
+        ServerWebExchange first = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/open-api/v1/me")
+                        .header("X-Api-Key", "bz_live_ok").build());
+        filter.filter(first, chain).block();
+        ServerWebExchange second = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/open-api/v1/me")
+                        .header("X-Api-Key", "bz_live_ok").build());
+        filter.filter(second, chain).block();
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, second.getResponse().getStatusCode());
+        assertEquals("60", second.getResponse().getHeaders().getFirst("Retry-After"));
+    }
+
+    @Test
+    void expiredTokenIsRejected() {
+        AtomicBoolean called = new AtomicBoolean();
+        GatewayFilterChain chain = exchange -> {
+            called.set(true);
+            return Mono.empty();
+        };
+        ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/admin-api/v1/products")
+                        .header("Authorization", "Bearer " + tokenAt("user-1", -60, "PLATFORM_ADMIN"))
+                        .build());
+
+        filter(true).filter(exchange, chain).block();
+
+        assertFalse(called.get());
+        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+    }
+
+    @Test
     void invalidTokenIsRejected() {
         AtomicBoolean called = new AtomicBoolean();
         GatewayFilterChain chain = exchange -> {
@@ -192,10 +263,15 @@ class GatewayAuthFilterTest {
     }
 
     private static String token(String subject, String... roles) {
+        return tokenAt(subject, 600, roles);
+    }
+
+    private static String tokenAt(String subject, long secondsFromNow, String... roles) {
         try {
             String header = base64("{\"alg\":\"HS256\",\"typ\":\"JWT\"}");
             String claims = base64("{\"sub\":\"" + subject + "\",\"iss\":\"barezen-identity\","
-                    + "\"aud\":\"barezen-api\",\"exp\":" + (System.currentTimeMillis() / 1000 + 600)
+                    + "\"aud\":\"barezen-api\",\"exp\":"
+                    + (System.currentTimeMillis() / 1000 + secondsFromNow)
                     + ",\"roles\":[\"" + String.join("\",\"", roles) + "\"]}");
             String signingInput = header + "." + claims;
             Mac mac = Mac.getInstance(ALGORITHM);

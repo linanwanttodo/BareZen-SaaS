@@ -61,4 +61,13 @@ class CorsConfigurationTest {
         assertTrue(config.getAllowCredentials());
         assertEquals(3600L, config.getMaxAge());
     }
+
+    @Test
+    void openApiKeyAndPaginationHeadersAreAllowed() {
+        CorsConfiguration config = configurationOf("http://127.0.0.1:5173");
+
+        assertTrue(config.getAllowedHeaders().contains("X-Api-Key"));
+        assertTrue(config.getExposedHeaders().containsAll(
+                List.of("X-Total-Count", "X-Page", "X-Page-Size")));
+    }
 }
