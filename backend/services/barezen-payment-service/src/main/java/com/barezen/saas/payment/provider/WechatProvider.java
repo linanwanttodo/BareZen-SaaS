@@ -153,9 +153,9 @@ public class WechatProvider implements PaymentProvider {
     }
 
     /**
-     * 校验并解密支付通知，返回 out_trade_no；签名、解密或状态不合法时返回空。
+     * 校验并解密支付通知，返回订单号与实付金额；签名、解密或字段不合法时返回空。
      */
-    public Optional<String> parseNotify(Map<String, String> headers, String body) {
+    public Optional<PaymentNotification> parseNotify(Map<String, String> headers, String body) {
         if (apiV3Key.isBlank() || platformPublicKey.isBlank() || body == null) {
             return Optional.empty();
         }
@@ -184,8 +184,18 @@ public class WechatProvider implements PaymentProvider {
             if (!"SUCCESS".equals(payload.path("trade_state").asString(""))) {
                 return Optional.empty();
             }
+            if (!mchId.equals(payload.path("mchid").asString(""))
+                    || !appId.equals(payload.path("appid").asString(""))) {
+                log.warn("微信支付通知商户号或应用号不匹配");
+                return Optional.empty();
+            }
             String outTradeNo = payload.path("out_trade_no").asString("");
-            return outTradeNo.isBlank() ? Optional.empty() : Optional.of(outTradeNo);
+            long amount = payload.path("amount").path("total").asLong(0);
+            String currency = payload.path("amount").path("currency").asString("CNY");
+            if (outTradeNo.isBlank() || amount <= 0) {
+                return Optional.empty();
+            }
+            return Optional.of(new PaymentNotification(outTradeNo, amount, currency));
         } catch (RuntimeException exception) {
             log.warn("微信支付通知解密失败");
             return Optional.empty();

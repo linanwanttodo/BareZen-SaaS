@@ -128,9 +128,9 @@ public class AlipayProvider implements PaymentProvider {
     }
 
     /**
-     * 校验异步通知签名，返回 out_trade_no；签名或交易状态不合法时返回空。
+     * 校验异步通知签名与商户、金额字段，签名或字段不合法时返回空。
      */
-    public Optional<String> verifyNotify(Map<String, String> params) {
+    public Optional<PaymentNotification> verifyNotify(Map<String, String> params) {
         if (appId.isBlank() || privateKey.isBlank() || alipayPublicKey.isBlank()) {
             return Optional.empty();
         }
@@ -151,13 +151,28 @@ public class AlipayProvider implements PaymentProvider {
         if (!RsaSignatures.verify(RsaSignatures.publicKey(alipayPublicKey), content, signature)) {
             return Optional.empty();
         }
+        if (!appId.equals(params.get("app_id"))) {
+            log.warn("支付宝通知 app_id 不匹配");
+            return Optional.empty();
+        }
         String status = params.getOrDefault("trade_status", "");
         if (!"TRADE_SUCCESS".equals(status) && !"TRADE_FINISHED".equals(status)) {
             return Optional.empty();
         }
         String outTradeNo = params.get("out_trade_no");
-        return outTradeNo == null || outTradeNo.isBlank()
-                ? Optional.empty() : Optional.of(outTradeNo);
+        if (outTradeNo == null || outTradeNo.isBlank()) {
+            return Optional.empty();
+        }
+        long amount;
+        try {
+            amount = new java.math.BigDecimal(params.getOrDefault("total_amount", ""))
+                    .movePointRight(2).longValueExact();
+        } catch (NumberFormatException | ArithmeticException exception) {
+            log.warn("支付宝通知金额格式不合法");
+            return Optional.empty();
+        }
+        String currency = params.getOrDefault("currency", "CNY");
+        return Optional.of(new PaymentNotification(outTradeNo, amount, currency));
     }
 
     @Override

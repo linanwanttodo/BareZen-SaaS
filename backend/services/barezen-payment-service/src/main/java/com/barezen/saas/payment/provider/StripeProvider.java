@@ -6,6 +6,7 @@ import com.barezen.saas.payment.intent.PaymentIntentEntity;
 import com.barezen.saas.payment.refund.RefundEntity;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -38,6 +39,7 @@ public class StripeProvider implements PaymentProvider {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
+    private static final long WEBHOOK_TOLERANCE_SECONDS = 300;
 
     private final String secretKey;
     private final String webhookSecret;
@@ -80,6 +82,7 @@ public class StripeProvider implements PaymentProvider {
             byte[] response = restClient.post()
                     .uri("/v1/refunds")
                     .header("Authorization", "Bearer " + secretKey)
+                    .header("Idempotency-Key", refund.getId().toString())
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                     .body(form)
                     .retrieve()
@@ -185,9 +188,9 @@ public class StripeProvider implements PaymentProvider {
     }
 
     /**
-     * 校验 Stripe Webhook 签名，返回已完成的 Checkout Session ID。
+     * 校验 Stripe Webhook 签名，返回已完成的 Checkout Session 与实付金额。
      */
-    public Optional<String> parseWebhook(Map<String, String> headers, String body) {
+    public Optional<PaymentNotification> parseWebhook(Map<String, String> headers, String body) {
         if (webhookSecret.isBlank() || body == null) {
             return Optional.empty();
         }
@@ -213,6 +216,16 @@ public class StripeProvider implements PaymentProvider {
         if (timestamp == null || signature == null) {
             return Optional.empty();
         }
+        long signedAt;
+        try {
+            signedAt = Long.parseLong(timestamp);
+        } catch (NumberFormatException exception) {
+            return Optional.empty();
+        }
+        if (Math.abs(Instant.now().getEpochSecond() - signedAt) > WEBHOOK_TOLERANCE_SECONDS) {
+            log.warn("Stripe Webhook 时间戳超出容忍范围");
+            return Optional.empty();
+        }
         String expected = hmac(webhookSecret, timestamp + "." + body);
         if (!expected.equalsIgnoreCase(signature)) {
             return Optional.empty();
@@ -228,7 +241,12 @@ public class StripeProvider implements PaymentProvider {
                 return Optional.empty();
             }
             String id = object.path("id").asString("");
-            return id.isBlank() ? Optional.empty() : Optional.of(id);
+            long amount = object.path("amount_total").asLong(0);
+            String currency = object.path("currency").asString("");
+            if (id.isBlank() || amount <= 0 || currency.isBlank()) {
+                return Optional.empty();
+            }
+            return Optional.of(new PaymentNotification(id, amount, currency));
         } catch (RuntimeException exception) {
             return Optional.empty();
         }

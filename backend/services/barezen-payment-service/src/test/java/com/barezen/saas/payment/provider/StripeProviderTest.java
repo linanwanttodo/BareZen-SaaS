@@ -92,8 +92,38 @@ class StripeProviderTest {
     @Test
     void verifiesWebhookSignature() {
         String body = "{\"type\":\"checkout.session.completed\",\"data\":{\"object\":"
-                + "{\"id\":\"cs_test_1\",\"payment_status\":\"paid\"}}}";
-        String timestamp = "1700000000";
+                + "{\"id\":\"cs_test_1\",\"payment_status\":\"paid\","
+                + "\"amount_total\":1000,\"currency\":\"cny\"}}}";
+        String timestamp = String.valueOf(java.time.Instant.now().getEpochSecond());
+
+        assertEquals(Optional.of(new PaymentNotification("cs_test_1", 1000, "CNY")),
+                provider.parseWebhook(webhookHeaders(body, timestamp), body));
+    }
+
+    @Test
+    void rejectsStaleWebhookTimestamp() {
+        String body = "{\"type\":\"checkout.session.completed\",\"data\":{\"object\":"
+                + "{\"id\":\"cs_test_1\",\"payment_status\":\"paid\","
+                + "\"amount_total\":1000,\"currency\":\"cny\"}}}";
+        String timestamp = String.valueOf(
+                java.time.Instant.now().getEpochSecond() - 3600);
+
+        assertTrue(provider.parseWebhook(webhookHeaders(body, timestamp), body).isEmpty());
+    }
+
+    @Test
+    void rejectsTamperedWebhookBody() {
+        String body = "{\"type\":\"checkout.session.completed\",\"data\":{\"object\":"
+                + "{\"id\":\"cs_test_1\",\"payment_status\":\"paid\","
+                + "\"amount_total\":1000,\"currency\":\"cny\"}}}";
+        String timestamp = String.valueOf(java.time.Instant.now().getEpochSecond());
+        java.util.Map<String, String> headers = webhookHeaders(body, timestamp);
+
+        assertTrue(provider.parseWebhook(headers, body.replace("1000", "1"))
+                .isEmpty());
+    }
+
+    private static java.util.Map<String, String> webhookHeaders(String body, String timestamp) {
         String signature;
         try {
             javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
@@ -104,10 +134,7 @@ class StripeProviderTest {
         } catch (Exception exception) {
             throw new IllegalStateException(exception);
         }
-        java.util.Map<String, String> headers = java.util.Map.of("Stripe-Signature",
-                "t=" + timestamp + ",v1=" + signature);
-
-        assertEquals(Optional.of("cs_test_1"), provider.parseWebhook(headers, body));
+        return java.util.Map.of("Stripe-Signature", "t=" + timestamp + ",v1=" + signature);
     }
 
     @Test

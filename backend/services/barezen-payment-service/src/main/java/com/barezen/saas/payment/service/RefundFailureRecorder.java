@@ -33,12 +33,13 @@ public class RefundFailureRecorder {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void record(PaymentIntentEntity intent, long amount, String reason,
+    public void record(PaymentIntentEntity intent, UUID refundId, long amount, String reason,
                        String idempotencyKey, String error) {
         RefundEntity refund = refundRepository.findByIdempotencyKey(idempotencyKey)
                 .orElseGet(() -> {
                     RefundEntity created = new RefundEntity();
-                    created.setId(UUID.randomUUID());
+                    // 重试必须复用首次调用渠道时的退款号，避免渠道侧重复退款
+                    created.setId(refundId);
                     created.setPaymentIntentId(intent.getId());
                     created.setAmount(amount);
                     created.setReason(reason);

@@ -96,12 +96,33 @@ class ChannelProviderTest {
         AlipayProvider provider = new AlipayProvider("2021000000000000", privateKey, publicKey,
                 "https://example.com/notify", base + "/gateway.do");
         java.util.Map<String, String> params = new java.util.TreeMap<>();
+        params.put("app_id", "2021000000000000");
         params.put("out_trade_no", "intent-1");
+        params.put("total_amount", "99.00");
         params.put("trade_status", "TRADE_SUCCESS");
-        String content = "out_trade_no=intent-1&trade_status=TRADE_SUCCESS";
+        String content = "app_id=2021000000000000&out_trade_no=intent-1"
+                + "&total_amount=99.00&trade_status=TRADE_SUCCESS";
         params.put("sign", RsaSignatures.sign(RsaSignatures.privateKey(privateKey), content));
 
-        assertEquals(Optional.of("intent-1"), provider.verifyNotify(params));
+        assertEquals(Optional.of(new PaymentNotification("intent-1", 9900, "CNY")),
+                provider.verifyNotify(params));
+    }
+
+    @Test
+    void alipayRejectsNotificationForAnotherApp() throws Exception {
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        AlipayProvider provider = new AlipayProvider("2021000000000000", privateKey, publicKey,
+                "https://example.com/notify", base + "/gateway.do");
+        java.util.Map<String, String> params = new java.util.TreeMap<>();
+        params.put("app_id", "2021999999999999");
+        params.put("out_trade_no", "intent-1");
+        params.put("total_amount", "99.00");
+        params.put("trade_status", "TRADE_SUCCESS");
+        String content = "app_id=2021999999999999&out_trade_no=intent-1"
+                + "&total_amount=99.00&trade_status=TRADE_SUCCESS";
+        params.put("sign", RsaSignatures.sign(RsaSignatures.privateKey(privateKey), content));
+
+        assertTrue(provider.verifyNotify(params).isEmpty());
     }
 
     @Test
@@ -110,7 +131,9 @@ class ChannelProviderTest {
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
         WechatProvider provider = new WechatProvider("1900000001", "wx1", "SERIAL123",
                 privateKey, "https://example.com/notify", apiV3Key, publicKey, base);
-        String payload = "{\"out_trade_no\":\"intent-2\",\"trade_state\":\"SUCCESS\"}";
+        String payload = "{\"mchid\":\"1900000001\",\"appid\":\"wx1\","
+                + "\"out_trade_no\":\"intent-2\",\"trade_state\":\"SUCCESS\","
+                + "\"amount\":{\"total\":9900,\"currency\":\"CNY\"}}";
         javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,
                 new javax.crypto.spec.SecretKeySpec(apiV3Key.getBytes(StandardCharsets.UTF_8),
@@ -131,7 +154,8 @@ class ChannelProviderTest {
                 "Wechatpay-Nonce", nonce,
                 "Wechatpay-Signature", signature);
 
-        assertEquals(Optional.of("intent-2"), provider.parseNotify(headers, body));
+        assertEquals(Optional.of(new PaymentNotification("intent-2", 9900, "CNY")),
+                provider.parseNotify(headers, body));
     }
 
     @Test

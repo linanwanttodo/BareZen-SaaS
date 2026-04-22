@@ -32,11 +32,13 @@ class RefundFailureRecorderTest {
         intent.setTenantId(UUID.randomUUID());
         intent.setCustomerId(UUID.randomUUID());
         intent.setCurrency("CNY");
+        UUID refundId = UUID.randomUUID();
 
-        recorder.record(intent, 500, "测试", "key-1", "渠道退款失败");
+        recorder.record(intent, refundId, 500, "测试", "key-1", "渠道退款失败");
 
         ArgumentCaptor<RefundEntity> captor = ArgumentCaptor.forClass(RefundEntity.class);
         verify(repository).save(captor.capture());
+        assertEquals(refundId, captor.getValue().getId());
         assertEquals(RefundStatus.FAILED, captor.getValue().getStatus());
         assertEquals("渠道退款失败", captor.getValue().getLastError());
         assertEquals(500, captor.getValue().getAmount());

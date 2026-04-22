@@ -2,15 +2,18 @@ package com.barezen.saas.payment.provider;
 
 import com.barezen.saas.payment.intent.PaymentIntentEntity;
 import com.barezen.saas.payment.refund.RefundEntity;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
  * 本地手工支付渠道，仅用于开发和测试。
  *
  * <p>确认与退款都直接成功，不调用任何外部支付平台。
- * 生产环境必须替换为真实渠道实现，不能继续使用该渠道结算真实资金。</p>
+ * 生产 profile 通过 barezen.payments.manual.enabled=false 关闭该渠道。</p>
  */
 @Component("manual")
+@ConditionalOnProperty(prefix = "barezen.payments.manual", name = "enabled",
+        havingValue = "true", matchIfMissing = true)
 public class ManualPaymentProvider implements PaymentProvider {
 
     public static final String NAME = "manual";

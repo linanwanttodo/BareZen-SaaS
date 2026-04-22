@@ -7,6 +7,7 @@ import com.barezen.saas.payment.intent.PaymentIntentRepository;
 import com.barezen.saas.payment.intent.PaymentIntentStatus;
 import com.barezen.saas.payment.messaging.PaymentEventPublisher;
 import com.barezen.saas.payment.provider.PaymentInitiation;
+import com.barezen.saas.payment.provider.PaymentNotification;
 import com.barezen.saas.payment.provider.PaymentProvider;
 import com.barezen.saas.payment.provider.ProviderCheckout;
 import com.barezen.saas.payment.refund.RefundEntity;
@@ -34,8 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class PaymentService {
 
     private static final String DEFAULT_PROVIDER = "manual";
-    private static final java.util.Set<String> SUPPORTED_PROVIDERS =
-            java.util.Set.of("manual", "stripe", "alipay", "wechat");
     private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
 
     private final PaymentIntentRepository paymentIntentRepository;
@@ -69,7 +68,7 @@ public class PaymentService {
         String idempotencyKey = PaymentRules.requireIdempotencyKey(request.idempotencyKey());
         String provider = request.provider() == null || request.provider().isBlank()
                 ? DEFAULT_PROVIDER : request.provider().trim().toLowerCase(java.util.Locale.ROOT);
-        if (!SUPPORTED_PROVIDERS.contains(provider)) {
+        if (!paymentProviders.containsKey(provider)) {
             throw invalid("provider", "不支持的支付渠道");
         }
 
@@ -177,12 +176,16 @@ public class PaymentService {
      * 渠道异步通知确认。identifier 为渠道侧订单号或会话号。
      */
     @Transactional
-    public PaymentIntentView confirmByCallback(String provider, String identifier) {
+    public PaymentIntentView confirmByCallback(String provider, PaymentNotification notification) {
+        if (notification == null) {
+            throw invalid("notification", "渠道通知不能为空");
+        }
         String normalized = provider == null ? "" : provider.trim().toLowerCase(
                 java.util.Locale.ROOT);
         PaymentIntentEntity found = "stripe".equals(normalized)
-                ? paymentIntentRepository.findByProviderReference(identifier).orElse(null)
-                : findByIdentifier(identifier);
+                ? paymentIntentRepository.findByProviderReference(notification.reference())
+                        .orElse(null)
+                : findByIdentifier(notification.reference());
         if (found == null) {
             throw new BareZenException(CommonErrorCode.NOT_FOUND,
                     "支付意图不存在", Map.of("intent", "渠道通知对应的支付意图不存在"));
@@ -191,6 +194,12 @@ public class PaymentService {
         if (!intent.getProvider().equals(normalized)) {
             throw new BareZenException(CommonErrorCode.CONFLICT,
                     "支付渠道不匹配", Map.of("provider", "通知渠道与支付意图不一致"));
+        }
+        if (!intent.getCurrency().equalsIgnoreCase(notification.currency())
+                || intent.getAmount() != notification.amount()) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "回调金额与支付意图不一致",
+                    Map.of("amount", "渠道实付金额或币种与支付意图不一致"));
         }
         if (intent.getStatus() == PaymentIntentStatus.SUCCEEDED) {
             return toView(intent);
@@ -313,7 +322,8 @@ public class PaymentService {
         } catch (RuntimeException exception) {
             String message = exception instanceof BareZenException bareZen
                     ? bareZen.getMessage() : "渠道退款失败";
-            refundFailureRecorder.record(intent, amount, reason, idempotencyKey, message);
+            refundFailureRecorder.record(intent, refund.getId(), amount, reason,
+                    idempotencyKey, message);
             if (exception instanceof BareZenException bareZen) {
                 throw bareZen;
             }
