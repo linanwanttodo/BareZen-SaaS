@@ -90,6 +90,7 @@
 | 405 | `COMMON_METHOD_NOT_ALLOWED` | 路径存在但不支持该方法 |
 | 409 | `COMMON_CONFLICT` | 唯一键冲突、状态不允许当前操作 |
 | 415 | `COMMON_UNSUPPORTED_MEDIA_TYPE` | 请求体不是 JSON |
+| 429 | `COMMON_TOO_MANY_REQUESTS` | 开放 API 超出应用限流，响应带 `Retry-After: 60` |
 | 500 | `COMMON_INTERNAL_ERROR` | 未预期错误，响应不包含内部细节 |
 | 503 | `COMMON_SERVICE_UNAVAILABLE` | 依赖服务不可用 |
 
@@ -257,6 +258,8 @@
 
 1. 业务错误使用统一异常与错误码，不返回自定义裸 JSON。
 2. 依赖服务失败映射为 503，并保留可读消息；不把上游堆栈透传。
-3. 列表接口当前按固定上限返回，不静默截断已有明示；分页参数在补齐后会把上限写进响应。
+3. 列表接口统一支持 `page`（从 0 开始）与 `size`（默认 20，最大 100），响应头返回
+   `X-Total-Count`、`X-Page`、`X-Page-Size`；非法参数会被归零或截断，不返回 500。
+   开放 API 与管理端主要列表已支持分页，具体参数见各端点说明；明细聚合端点不分页。
 4. 业务响应带 `traceId`，与日志中的链路标识一致；网关自身生成的 401/404/503
    在未建立链路时 `traceId` 为 null。

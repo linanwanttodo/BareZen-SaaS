@@ -4,7 +4,7 @@
 
 BareZen-SaaS 是一个面向 SaaS 开发者的订阅、计费、支付、账单、用量与权益管理平台。
 它把第三方 SaaS 产品需要的订阅基础设施集中起来：产品与套餐、价格、客户、结账会话、订阅生命周期、
-支付、账单、用量计费、权益与配额、Webhook 事件和通知。
+支付、账单、用量计量与聚合、权益与配额、Webhook 事件和通知。
 
 设计理念是「极简、模块化、可组合」：每个业务领域由独立服务负责，服务之间只通过 HTTP 契约和事件契约协作，
 每个服务拥有自己的数据库，不跨服务直接访问数据。
@@ -67,7 +67,8 @@ scripts/          本地启动、停止、构建脚本
 
 ## 本地开发账号
 
-开发种子只写入 `identity_db`，生产配置不加载该目录：
+开发账号来自 `identity_db` 的种子；catalog、subscription、tenant、usage、entitlement、notification
+也各自有 dev 种子数据。生产配置不加载任何 `db/seed` 目录。
 
 ```text
 邮箱：admin@barezen.local
