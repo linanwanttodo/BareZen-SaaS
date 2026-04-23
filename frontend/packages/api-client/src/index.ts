@@ -10,6 +10,7 @@ import type {
   EntitlementCheckView,
   EntitlementView,
   FeatureView,
+  InvoiceLineView,
   InvoiceView,
   MeterView,
   NotificationMessageView,
@@ -447,6 +448,18 @@ export async function getInvoices(
   });
 }
 
+export async function getInvoice(
+  apiBase: string,
+  invoiceId: string,
+  accessToken?: string,
+): Promise<InvoiceView> {
+  return requestPlatformApi<InvoiceView>(
+    apiBase,
+    `/admin-api/v1/billing/invoices/${invoiceId}`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
 export async function createInvoice(
   apiBase: string,
   request: {
@@ -472,8 +485,8 @@ export async function addInvoiceLine(
   invoiceId: string,
   request: { description: string; quantity: number; unitAmount: number },
   accessToken?: string,
-): Promise<InvoiceView> {
-  return requestPlatformApi<InvoiceView>(
+): Promise<InvoiceLineView> {
+  return requestPlatformApi<InvoiceLineView>(
     apiBase,
     `/admin-api/v1/billing/invoices/${invoiceId}/lines`,
     { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },

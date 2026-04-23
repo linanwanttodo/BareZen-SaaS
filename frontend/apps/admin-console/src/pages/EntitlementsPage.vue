@@ -204,7 +204,7 @@ function formatTime(value: string): string {
           </tr>
         </tbody>
       </table>
-      <div v-if="entitlements.length > 0" class="pager">
+      <div v-if="entitlements.length > 0 || entitlementPage > 0" class="pager">
         <button type="button" :disabled="entitlementPage === 0" @click="changePage(-1)">
           上一页
         </button>

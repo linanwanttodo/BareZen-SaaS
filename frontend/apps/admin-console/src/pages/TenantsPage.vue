@@ -92,7 +92,11 @@ async function submit(): Promise<void> {
 async function openApplications(tenant: TenantView): Promise<void> {
   if (selectedTenant.value?.id !== tenant.id) {
     appPage.value = 0;
+    createdApiKey.value = "";
+    auditApplication.value = null;
+    audits.value = [];
   }
+  appError.value = "";
   selectedTenant.value = tenant;
   await loadApplications();
 }
@@ -262,7 +266,7 @@ onMounted(load);
         </tr>
       </tbody>
     </table>
-    <div v-if="tenants.length > 0" class="pager">
+    <div v-if="tenants.length > 0 || tenantPage > 0" class="pager">
       <button type="button" :disabled="tenantPage === 0" @click="changeTenantPage(-1)">
         上一页
       </button>
@@ -332,7 +336,7 @@ onMounted(load);
           </tr>
         </tbody>
       </table>
-      <div v-if="applications.length > 0" class="pager">
+      <div v-if="applications.length > 0 || appPage > 0" class="pager">
         <button type="button" :disabled="appPage === 0" @click="changeAppPage(-1)">
           上一页
         </button>

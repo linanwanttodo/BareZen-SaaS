@@ -258,7 +258,7 @@ onMounted(load);
         </tr>
       </tbody>
     </table>
-    <div v-if="products.length > 0" class="pager">
+    <div v-if="products.length > 0 || productPage > 0" class="pager">
       <button type="button" :disabled="productPage === 0" @click="changeProductPage(-1)">
         上一页
       </button>

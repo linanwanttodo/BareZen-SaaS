@@ -9,6 +9,7 @@ import {
   addInvoiceLine,
   createInvoice,
   finalizeInvoice,
+  getInvoice,
   getInvoices,
   markInvoicePaid,
   voidInvoice,
@@ -111,10 +112,11 @@ async function addLine(): Promise<void> {
     actionError.value = "单价必须大于 0";
     return;
   }
+  const invoiceId = selected.value.id;
   try {
-    selected.value = await addInvoiceLine(
+    await addInvoiceLine(
       apiBase,
-      selected.value.id,
+      invoiceId,
       {
         description: lineDescription.value.trim(),
         quantity: lineQuantity.value,
@@ -122,6 +124,7 @@ async function addLine(): Promise<void> {
       },
       token(),
     );
+    selected.value = await getInvoice(apiBase, invoiceId, token());
     await load();
   } catch (error) {
     actionError.value = error instanceof PlatformApiError ? error.message : "添加明细失败";
@@ -140,6 +143,10 @@ async function pay(): Promise<void> {
     return;
   }
   const amount = selected.value.total - selected.value.amountPaid;
+  if (amount <= 0) {
+    actionError.value = "该账单没有待付金额";
+    return;
+  }
   await run(() => markInvoicePaid(apiBase, selected.value!.id, amount, token()));
 }
 
@@ -226,7 +233,7 @@ function statusLabel(status: string): string {
         </tr>
       </tbody>
     </table>
-    <div v-if="invoices.length > 0" class="pager">
+    <div v-if="invoices.length > 0 || invoicePage > 0" class="pager">
       <button type="button" :disabled="invoicePage === 0" @click="changePage(-1)">
         上一页
       </button>
@@ -264,7 +271,7 @@ function statusLabel(status: string): string {
       <div class="actions">
         <button v-if="selected.status === 'DRAFT'" type="button" @click="finalize">finalize</button>
         <button
-          v-if="selected.status === 'OPEN' || selected.status === 'PAID'"
+          v-if="selected.status === 'OPEN' && selected.total > selected.amountPaid"
           type="button"
           @click="pay"
         >

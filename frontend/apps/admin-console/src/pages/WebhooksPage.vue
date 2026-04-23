@@ -37,6 +37,9 @@ function token(): string | undefined {
 async function loadEndpoints(): Promise<void> {
   errorMessage.value = "";
   state.value = "loading";
+  selected.value = null;
+  deliveries.value = [];
+  deliveryPage.value = 0;
   try {
     endpoints.value = await getWebhookEndpoints(apiBase, tenantId.value.trim(), token());
     state.value = "ready";
@@ -74,6 +77,7 @@ async function submitEndpoint(): Promise<void> {
 async function selectEndpoint(endpoint: WebhookEndpointView): Promise<void> {
   selected.value = endpoint;
   deliveryPage.value = 0;
+  deliveries.value = [];
   await loadDeliveries();
 }
 
@@ -227,7 +231,7 @@ function formatTime(value: string | null): string {
           </tr>
         </tbody>
       </table>
-      <div v-if="deliveries.length > 0" class="pager">
+      <div v-if="deliveries.length > 0 || deliveryPage > 0" class="pager">
         <button type="button" :disabled="deliveryPage === 0" @click="changeDeliveryPage(-1)">
           上一页
         </button>

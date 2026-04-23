@@ -198,7 +198,7 @@ function formatStatus(status: string): string {
           </tr>
         </tbody>
       </table>
-      <div v-if="subscriptions.length > 0" class="pager">
+      <div v-if="subscriptions.length > 0 || subscriptionPage > 0" class="pager">
         <button type="button" :disabled="subscriptionPage === 0" @click="changePage(-1)">
           上一页
         </button>

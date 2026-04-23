@@ -8,7 +8,7 @@
  */
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute } from "vue-router";
-import { getCheckoutSession, payCheckoutSession } from "@barezen/api-client";
+import { getCheckoutSession, getPlatformEnvironment, payCheckoutSession } from "@barezen/api-client";
 import type {
   CheckoutPayResponse,
   CheckoutPublicSessionView,
@@ -27,8 +27,10 @@ const completion = ref<CheckoutPayResponse | null>(null);
 const loadError = ref("");
 const payError = ref("");
 const paying = ref(false);
-const provider = ref("manual");
+const provider = ref("");
+const isDev = ref(false);
 const pendingPayload = ref("");
+const awaitingConfirmation = ref(false);
 let pollTimer: ReturnType<typeof setInterval> | undefined;
 
 const sessionId = computed(() => {
@@ -105,8 +107,12 @@ function applyLoadError(error: unknown) {
   pageState.value = "error";
 }
 
-async function pay() {
+async function pay(fromReturn = false) {
   if (!sessionId.value || !session.value || paying.value) {
+    return;
+  }
+  if (!provider.value) {
+    payError.value = "请选择支付渠道";
     return;
   }
   paying.value = true;
@@ -123,7 +129,13 @@ async function pay() {
     completion.value = result;
     if (result.status === "PENDING") {
       pendingPayload.value = result.clientPayload ?? "";
+      if (fromReturn || awaitingConfirmation.value) {
+        awaitingConfirmation.value = true;
+        startPolling();
+        return;
+      }
       if (provider.value === "wechat") {
+        awaitingConfirmation.value = true;
         startPolling();
         return;
       }
@@ -137,6 +149,7 @@ async function pay() {
     stopPolling();
     pageState.value = "completed";
   } catch (error) {
+    stopPolling();
     if (error instanceof PlatformApiError && error.code === "COMMON_CONFLICT") {
       loadError.value = error.message;
       pageState.value = "expired";
@@ -215,7 +228,28 @@ function formatDateTime(value: string): string {
   }).format(date);
 }
 
-onMounted(loadSession);
+onMounted(async () => {
+  try {
+    const environment = await getPlatformEnvironment(apiBase);
+    isDev.value = environment.environment === "dev";
+  } catch {
+    isDev.value = false;
+  }
+  const returnedProvider = route.query.provider;
+  if (typeof returnedProvider === "string"
+      && ["manual", "alipay", "wechat", "stripe"].includes(returnedProvider)) {
+    provider.value = returnedProvider;
+  }
+  if (!provider.value && isDev.value) {
+    provider.value = "manual";
+  }
+  await loadSession();
+  if (route.query.paid === "1" && pageState.value === "ready" && !paying.value) {
+    await pay(true);
+  }
+});
+
+onUnmounted(stopPolling);
 </script>
 
 <template>
@@ -290,7 +324,8 @@ onMounted(loadSession);
       <label class="checkout__channel">
         <span>支付渠道</span>
         <select v-model="provider">
-          <option value="manual">本地测试渠道</option>
+          <option value="" disabled>请选择支付渠道</option>
+          <option v-if="isDev" value="manual">本地测试渠道</option>
           <option value="alipay">支付宝</option>
           <option value="wechat">微信支付</option>
           <option value="stripe">Stripe</option>
@@ -300,10 +335,13 @@ onMounted(loadSession);
       <p v-if="pendingPayload" class="checkout__hint">
         微信支付二维码内容：<span class="checkout__payload">{{ pendingPayload }}</span>
       </p>
+      <p v-if="awaitingConfirmation" class="checkout__hint" role="status">
+        支付结果确认中，请稍候，不要关闭页面。
+      </p>
       <p v-if="payError" class="checkout__error" role="alert">{{ payError }}</p>
 
-      <button type="button" class="checkout__button" :disabled="paying" @click="pay">
-        {{ paying ? "正在支付..." : "确认支付" }}
+      <button type="button" class="checkout__button" :disabled="paying" @click="pay()">
+        {{ paying ? "正在支付..." : awaitingConfirmation ? "等待支付确认" : "确认支付" }}
       </button>
       <p class="checkout__hint">当前页面不收集卡号；支付由商户配置的渠道完成。</p>
     </div>

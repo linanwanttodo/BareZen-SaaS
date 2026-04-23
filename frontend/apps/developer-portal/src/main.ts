@@ -1,6 +1,8 @@
 import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
+import { refreshLogin } from "@barezen/api-client";
 import App from "./App.vue";
+import { clearSession, readSession, saveSession } from "./auth";
 import LoginPage from "./pages/LoginPage.vue";
 import WorkspacePage from "./pages/WorkspacePage.vue";
 import DocsPage from "./pages/DocsPage.vue";
@@ -20,6 +22,29 @@ const router = createRouter({
     { path: "/workspace", name: "workspace", component: WorkspacePage },
     { path: "/docs", name: "docs", component: DocsPage },
   ],
+});
+
+const apiBase = import.meta.env.VITE_API_BASE ?? "";
+
+router.beforeEach(async (to) => {
+  if (to.name === "login") {
+    return true;
+  }
+  const session = readSession();
+  if (!session || session.expiresAt - Date.now() > 120_000) {
+    return true;
+  }
+  if (session.refreshExpiresAt <= Date.now()) {
+    clearSession();
+    return { name: "login" };
+  }
+  try {
+    saveSession(await refreshLogin(apiBase, session.refreshToken));
+    return true;
+  } catch {
+    clearSession();
+    return { name: "login" };
+  }
 });
 
 createApp(App).use(router).mount("#app");

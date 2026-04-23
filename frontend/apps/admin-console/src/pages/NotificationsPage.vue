@@ -51,7 +51,8 @@ async function load(): Promise<void> {
     ]);
     templates.value = templateList;
     messages.value = messageList;
-    if (!templateCode.value && templateList.length > 0) {
+    if (templateList.length > 0
+        && !templateList.some((template) => template.code === messageTemplate.value)) {
       messageTemplate.value = templateList[0].code;
     }
     state.value = "ready";
@@ -205,7 +206,7 @@ function formatTime(value: string | null): string {
         </tbody>
       </table>
       <p v-else class="page-note">尚未创建模板。</p>
-      <div v-if="templates.length > 0" class="pager">
+      <div v-if="templates.length > 0 || templatePage > 0" class="pager">
         <button type="button" :disabled="templatePage === 0" @click="changeTemplatePage(-1)">
           上一页
         </button>
@@ -250,7 +251,7 @@ function formatTime(value: string | null): string {
         </tbody>
       </table>
       <p v-else class="page-note">暂无消息。</p>
-      <div v-if="messages.length > 0" class="pager">
+      <div v-if="messages.length > 0 || messagePage > 0" class="pager">
         <button type="button" :disabled="messagePage === 0" @click="changePage(-1)">
           上一页
         </button>

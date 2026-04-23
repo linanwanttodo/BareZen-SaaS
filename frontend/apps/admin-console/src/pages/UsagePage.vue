@@ -51,6 +51,9 @@ async function loadMeters(): Promise<void> {
     );
     if (!meters.value.some((meter) => meter.id === meterId.value)) {
       meterId.value = meters.value.length > 0 ? meters.value[0].id : "";
+      aggregate.value = null;
+      events.value = [];
+      eventPage.value = 0;
     }
     state.value = "ready";
   } catch (error) {
@@ -61,6 +64,10 @@ async function loadMeters(): Promise<void> {
 
 async function searchMeters(): Promise<void> {
   meterPage.value = 0;
+  meterId.value = "";
+  aggregate.value = null;
+  events.value = [];
+  eventPage.value = 0;
   await loadMeters();
 }
 
@@ -203,7 +210,7 @@ function formatTime(value: string): string {
         <button type="submit">查询最近 30 天</button>
       </form>
 
-      <div v-if="meters.length > 0" class="pager">
+      <div v-if="meters.length > 0 || meterPage > 0" class="pager">
         <button type="button" :disabled="meterPage === 0" @click="changeMeterPage(-1)">
           上一页
         </button>
@@ -238,7 +245,7 @@ function formatTime(value: string): string {
           </tr>
         </tbody>
       </table>
-      <div v-if="events.length > 0" class="pager">
+      <div v-if="events.length > 0 || eventPage > 0" class="pager">
         <button type="button" :disabled="eventPage === 0" @click="changeEventPage(-1)">
           上一页
         </button>

@@ -7,7 +7,7 @@
  */
 import { computed, onMounted, ref } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
-import { getPlatformEnvironment } from "@barezen/api-client";
+import { getPlatformEnvironment, logoutSession } from "@barezen/api-client";
 import type { PlatformEnvironmentResponse } from "@barezen/shared-types";
 import { StateBlock } from "@barezen/ui";
 import { clearSession, readSession } from "@/auth";
@@ -22,8 +22,14 @@ const session = ref(readSession());
 const isLoginPage = computed(() => route.name === "login");
 
 function logout(): void {
+  const current = session.value;
   clearSession();
   session.value = null;
+  if (current?.refreshToken) {
+    void logoutSession(apiBase, current.refreshToken).catch(() => {
+      // 服务不可用时本地会话仍然清除
+    });
+  }
   void router.replace("/login");
 }
 
@@ -37,6 +43,10 @@ async function load() {
     state.value = "error";
   }
 }
+
+router.afterEach(() => {
+  session.value = readSession();
+});
 
 onMounted(load);
 </script>
