@@ -9,7 +9,6 @@ import {
   addInvoiceLine,
   createInvoice,
   finalizeInvoice,
-  getInvoice,
   getInvoices,
   markInvoicePaid,
   voidInvoice,
@@ -114,7 +113,7 @@ async function addLine(): Promise<void> {
   }
   const invoiceId = selected.value.id;
   try {
-    await addInvoiceLine(
+    selected.value = await addInvoiceLine(
       apiBase,
       invoiceId,
       {
@@ -124,7 +123,6 @@ async function addLine(): Promise<void> {
       },
       token(),
     );
-    selected.value = await getInvoice(apiBase, invoiceId, token());
     await load();
   } catch (error) {
     actionError.value = error instanceof PlatformApiError ? error.message : "添加明细失败";
