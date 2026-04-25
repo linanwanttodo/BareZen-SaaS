@@ -130,7 +130,7 @@ public class BillingService {
      * 向草稿账单添加明细。
      */
     @Transactional
-    public InvoiceLineView addLine(UUID invoiceId, AddInvoiceLineRequest request) {
+    public InvoiceView addLine(UUID invoiceId, AddInvoiceLineRequest request) {
         InvoiceEntity invoice = requireInvoiceForUpdate(invoiceId);
         requireEditable(invoice);
         if (request == null) {
@@ -151,9 +151,16 @@ public class BillingService {
         line.setCreatedAt(Instant.now());
         invoiceLineRepository.save(line);
 
+        // 草稿阶段同步刷新合计，定稿时以此为基准生成正式账单
+        long subtotal = 0L;
+        for (InvoiceLineEntity item : linesOf(invoice.getId())) {
+            subtotal = BillingRules.addAmount(subtotal, item.getAmount());
+        }
+        invoice.setSubtotal(subtotal);
+        invoice.setTotal(subtotal);
         invoice.setUpdatedAt(Instant.now());
         invoiceRepository.save(invoice);
-        return toView(line);
+        return toView(invoice);
     }
 
     /**

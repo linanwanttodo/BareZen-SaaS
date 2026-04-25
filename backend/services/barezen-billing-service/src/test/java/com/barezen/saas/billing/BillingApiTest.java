@@ -145,20 +145,16 @@ class BillingApiTest {
                 lineBody("基础订阅", 3, 500L));
 
         assertEquals(200, response.statusCode(), response.body());
-        Map<String, Object> line = dataOf(response.body());
-        assertNotNull(line.get("id"));
-        assertEquals("基础订阅", line.get("description"));
-        assertEquals(3, line.get("quantity"));
-        assertEquals(500, line.get("unitAmount"));
-        assertEquals(1500, line.get("amount"));
-
-        HttpResponse<String> invoice = get(BASE + "/invoices/" + invoiceId);
-        Map<String, Object> data = dataOf(invoice.body());
-        assertEquals(0, data.get("subtotal"));
-        assertEquals(0, data.get("total"));
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals(invoiceId, data.get("id"));
+        assertEquals(1500, data.get("subtotal"));
+        assertEquals(1500, data.get("total"));
         List<Map<String, Object>> lines = dataListOf(mapValue(data, "lines"));
         assertEquals(1, lines.size());
         assertEquals(1500, lines.get(0).get("amount"));
+
+        HttpResponse<String> invoice = get(BASE + "/invoices/" + invoiceId);
+        assertEquals(1500, dataOf(invoice.body()).get("total"));
     }
 
     @Test
@@ -183,7 +179,9 @@ class BillingApiTest {
         String invoiceId = createInvoice(UUID.randomUUID(), UUID.randomUUID());
         HttpResponse<String> added = post(BASE + "/invoices/" + invoiceId + "/lines",
                 lineBody("待删除项目", 1, 800L));
-        String lineId = (String) dataOf(added.body()).get("id");
+        List<Map<String, Object>> lines =
+                dataListOf(mapValue(dataOf(added.body()), "lines"));
+        String lineId = (String) lines.get(0).get("id");
 
         HttpResponse<String> deleted = delete(BASE + "/invoices/" + invoiceId
                 + "/lines/" + lineId);

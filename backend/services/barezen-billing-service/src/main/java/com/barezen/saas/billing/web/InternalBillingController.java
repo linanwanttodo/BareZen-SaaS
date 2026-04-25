@@ -65,7 +65,7 @@ public class InternalBillingController {
     }
 
     @PostMapping("/invoices/{id}/lines")
-    public ApiResponse<InvoiceLineView> addLine(
+    public ApiResponse<InvoiceView> addLine(
             @PathVariable String id,
             @RequestBody(required = false) AddInvoiceLineRequest request) {
         return ApiResponse.ok(billingService.addLine(parseUuid(id, "账单 ID"), request));

@@ -47,7 +47,7 @@ public class OpenUsageController {
                     "计量项不存在", Map.of("meterId", "计量项不存在"));
         }
         return ApiResponse.ok(usageService.aggregate(meter, parseUuid(customerId),
-                Instant.parse(from), Instant.parse(to)));
+                parseInstant(from, "from"), parseInstant(to, "to")));
     }
 
     private static UUID parseUuid(String value) {
@@ -56,6 +56,15 @@ public class OpenUsageController {
         } catch (RuntimeException exception) {
             throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
                     "请求参数不合法", Map.of("id", "标识格式不正确"));
+        }
+    }
+
+    private static Instant parseInstant(String value, String field) {
+        try {
+            return Instant.parse(value);
+        } catch (RuntimeException exception) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "请求参数不合法", Map.of(field, "时间必须是 ISO-8601 格式"));
         }
     }
 }
