@@ -78,3 +78,4 @@
 | 69 | 69-gateway-profile-and-cors.md | fix: 修正网关生产环境判定与跨域配置 | b59079b | 已提交 |
 | 70 | 70-payment-callback-validation.md | fix: 校验支付回调金额并限制手工渠道 | 48f1992 | 已提交 |
 | 71 | 71-checkout-return-and-session.md | fix: 修正结账回跳与前端会话状态 | 29ee4a7 | 已提交 |
+| 72 | 72-manual-ack-and-publisher-confirm.md | feat: 消费手动确认与发布确认 | ebee5d5 | 已提交 |
