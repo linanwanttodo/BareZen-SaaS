@@ -45,8 +45,8 @@ spring:
     password: ${BAREZEN_RABBITMQ_PASSWORD:barezen_local_dev_2026}
     listener:
       simple:
-        # 处理成功自动确认，异常交给死信队列
-        acknowledge-mode: auto
+        # 消费者手动确认：成功 ack，重试耗尽或格式错误 reject 进入死信队列
+        acknowledge-mode: manual
         default-requeue-rejected: false
         auto-startup: ${BAREZEN_NOTIFICATION_EVENTS_ENABLED:true}
         prefetch: 10

@@ -1,8 +1,7 @@
 package com.barezen.saas.payment.outbox;
 
+import com.barezen.saas.common.messaging.ConfirmedEventPublisher;
 import com.barezen.saas.common.messaging.EnvelopeCodec;
-import com.barezen.saas.common.messaging.EventMessages;
-import com.barezen.saas.common.messaging.TopologyNames;
 import com.barezen.saas.contracts.event.EventEnvelope;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -46,10 +45,8 @@ public class PaymentOutboxDispatcher {
             try {
                 EventEnvelope envelope = EnvelopeCodec.decode(
                         event.getPayload().getBytes(StandardCharsets.UTF_8));
-                rabbitTemplate.convertAndSend(TopologyNames.EVENTS_EXCHANGE,
-                        envelope.eventType(), EventMessages.toMessage(envelope));
-                event.setPublishedAt(Instant.now());
-            } catch (RuntimeException exception) {
+                ConfirmedEventPublisher.publish(rabbitTemplate, envelope);
+                event.setPublishedAt(Instant.now());            } catch (RuntimeException exception) {
                 int attempts = event.getAttempts() + 1;
                 event.setAttempts(attempts);
                 if (attempts >= MAX_ATTEMPTS) {
