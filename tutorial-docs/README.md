@@ -104,6 +104,12 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 65 | [65-application-audit.md](65-application-audit.md) | 应用操作审计 | 已提交 |
 | 66 | [66-admin-notification-pagination.md](66-admin-notification-pagination.md) | 通知管理列表分页 | 已提交 |
 | 67 | [67-admin-webhook-pagination.md](67-admin-webhook-pagination.md) | Webhook 投递列表分页 | 已提交 |
+| 68 | [68-admin-list-pagination.md](68-admin-list-pagination.md) | 管理端列表分页 | 已提交 |
+| 69 | [69-gateway-profile-and-cors.md](69-gateway-profile-and-cors.md) | 网关生产环境判定与跨域配置修正 | 已提交 |
+| 70 | [70-payment-callback-validation.md](70-payment-callback-validation.md) | 支付回调金额校验与手工渠道限制 | 已提交 |
+| 71 | [71-checkout-return-and-session.md](71-checkout-return-and-session.md) | 结账回跳与前端会话状态修正 | 已提交 |
+| 72 | [72-manual-ack-and-publisher-confirm.md](72-manual-ack-and-publisher-confirm.md) | 消费手动确认与发布确认 | 已提交 |
+| 73 | [73-billing-and-confirmation.md](73-billing-and-confirmation.md) | 账单明细返回与破坏性操作确认 | 已提交 |
 
 ## 4. 教程结构
 
