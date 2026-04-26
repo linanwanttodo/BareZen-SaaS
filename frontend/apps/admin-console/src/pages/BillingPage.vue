@@ -35,6 +35,12 @@ function token(): string | undefined {
   return readSession()?.accessToken;
 }
 
+function confirmThen(action: () => Promise<void> | void, message: string): void {
+  if (window.confirm(message)) {
+    void action();
+  }
+}
+
 function isoNow(): string {
   return new Date().toISOString();
 }
@@ -279,7 +285,7 @@ function statusLabel(status: string): string {
           v-if="selected.status === 'DRAFT' || selected.status === 'OPEN'"
           type="button"
           class="danger"
-          @click="voidCurrent"
+          @click="confirmThen(voidCurrent, '作废该账单？作废后不可恢复。')"
         >
           作废
         </button>

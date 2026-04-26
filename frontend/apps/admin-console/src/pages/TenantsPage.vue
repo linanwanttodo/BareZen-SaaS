@@ -44,6 +44,12 @@ function token(): string | undefined {
   return readSession()?.accessToken;
 }
 
+function confirmThen(action: () => Promise<void> | void, message: string): void {
+  if (window.confirm(message)) {
+    void action();
+  }
+}
+
 async function load(): Promise<void> {
   state.value = "loading";
   try {
@@ -318,14 +324,18 @@ onMounted(load);
             <td data-label="状态">{{ application.status }}</td>
             <td data-label="创建时间">{{ formatTime(application.createdAt) }}</td>
             <td data-label="操作">
-              <button class="link-button" type="button" @click="rotate(application)">
+              <button
+                class="link-button"
+                type="button"
+                @click="confirmThen(() => rotate(application), '轮换该应用密钥？旧密钥立即失效。')"
+              >
                 轮换密钥
               </button>
               <button
                 v-if="application.status === 'ACTIVE'"
                 class="link-button"
                 type="button"
-                @click="disable(application)"
+                @click="confirmThen(() => disable(application), '停用该应用？停用后调用立即失败。')"
               >
                 停用
               </button>

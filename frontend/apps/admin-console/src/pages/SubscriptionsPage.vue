@@ -32,6 +32,12 @@ function token(): string | undefined {
   return readSession()?.accessToken;
 }
 
+function confirmThen(action: () => Promise<void> | void, message: string): void {
+  if (window.confirm(message)) {
+    void action();
+  }
+}
+
 async function search(): Promise<void> {
   actionError.value = "";
   state.value = "loading";
@@ -178,7 +184,13 @@ function formatStatus(status: string): string {
             <td data-label="操作" class="actions">
               <template v-if="item.status === 'ACTIVE' && !item.cancelAtPeriodEnd">
                 <button type="button" @click="cancel(item, true)">到期取消</button>
-                <button type="button" class="danger" @click="cancel(item, false)">立即取消</button>
+                <button
+                  type="button"
+                  class="danger"
+                  @click="confirmThen(() => cancel(item, false), '立即取消该订阅？取消后不再扣费。')"
+                >
+                  立即取消
+                </button>
               </template>
               <button
                 v-if="item.status === 'ACTIVE' && item.cancelAtPeriodEnd"

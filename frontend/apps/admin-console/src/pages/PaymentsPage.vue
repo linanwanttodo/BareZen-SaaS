@@ -32,6 +32,12 @@ function token(): string | undefined {
   return readSession()?.accessToken;
 }
 
+function confirmThen(action: () => Promise<void> | void, message: string): void {
+  if (window.confirm(message)) {
+    void action();
+  }
+}
+
 function newKey(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`;
 }
@@ -223,7 +229,7 @@ function formatStatus(status: string): string {
               v-else-if="intent.status === 'SUCCEEDED' || intent.status === 'PARTIALLY_REFUNDED'"
               type="button"
               class="danger"
-              @click="refund(intent)"
+              @click="confirmThen(() => refund(intent), `退款 ${formatAmount(intent.amount, intent.currency)}？该操作立即执行。`)"
             >
               退款
             </button>

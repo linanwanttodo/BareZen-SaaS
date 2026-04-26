@@ -34,6 +34,12 @@ function token(): string | undefined {
   return readSession()?.accessToken;
 }
 
+function confirmThen(action: () => Promise<void> | void, message: string): void {
+  if (window.confirm(message)) {
+    void action();
+  }
+}
+
 async function loadEndpoints(): Promise<void> {
   errorMessage.value = "";
   state.value = "loading";
@@ -190,7 +196,7 @@ function formatTime(value: string | null): string {
               v-if="endpoint.status === 'ACTIVE'"
               type="button"
               class="danger"
-              @click="disable(endpoint)"
+              @click="confirmThen(() => disable(endpoint), '停用该端点？停用后不再投递事件。')"
             >
               停用
             </button>
