@@ -79,3 +79,4 @@
 | 70 | 70-payment-callback-validation.md | fix: 校验支付回调金额并限制手工渠道 | 48f1992 | 已提交 |
 | 71 | 71-checkout-return-and-session.md | fix: 修正结账回跳与前端会话状态 | 29ee4a7 | 已提交 |
 | 72 | 72-manual-ack-and-publisher-confirm.md | feat: 消费手动确认与发布确认 | ebee5d5 | 已提交 |
+| 73 | 73-billing-and-confirmation.md | fix: 账单添加明细返回完整账单 | 058d1f1 | 已提交 |
