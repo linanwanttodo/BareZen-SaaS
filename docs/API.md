@@ -51,6 +51,10 @@
 | `/admin-api/v1/notifications/**` | notification-service |
 
 身份服务的用户与鉴权接口不对管理后台开放，只保留公开登录入口。
+身份服务的内部接口（`/internal-api/v1/identity`，仅内网）提供用户、角色、
+权限点与角色权限维护，以及用户最近登录记录查询。
+登录失败按邮箱锁定：10 分钟内失败 5 次锁定 15 分钟，阈值经
+`barezen.identity.login-guard.max-failures`、`window-seconds`、`lock-seconds` 调整。
 托管结账路由把 `/platform-api/v1/checkout/**` 重写到订阅服务的 `/internal-api/v1/checkout/**`。
 
 ## 4. 响应结构

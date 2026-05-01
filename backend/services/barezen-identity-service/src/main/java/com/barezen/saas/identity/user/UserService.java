@@ -6,6 +6,7 @@ import com.barezen.saas.identity.auth.IssuedRefreshToken;
 import com.barezen.saas.identity.auth.IssuedToken;
 import com.barezen.saas.identity.auth.JwtService;
 import com.barezen.saas.identity.auth.RefreshTokenService;
+import com.barezen.saas.identity.rbac.LoginGuardService;
 import com.barezen.saas.identity.web.CreateRoleRequest;
 import com.barezen.saas.identity.web.CreateUserRequest;
 import com.barezen.saas.identity.web.RoleView;
@@ -38,17 +39,20 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final LoginGuardService loginGuardService;
 
     public UserService(UserRepository userRepository,
                        RoleRepository roleRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
-                       RefreshTokenService refreshTokenService) {
+                       RefreshTokenService refreshTokenService,
+                       LoginGuardService loginGuardService) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
+        this.loginGuardService = loginGuardService;
     }
 
     /**
@@ -155,21 +159,36 @@ public class UserService {
 
     /**
      * 校验凭证并签发访问令牌与刷新令牌。邮箱不存在与密码错误使用同一错误码和文案。
+     * 登录尝试记录独立事务落库；同一邮箱窗口内失败达到上限后锁定。
      */
     @Transactional
     public TokenResponse login(String email, String password) {
+        loginGuardService.lockedSecondsRemaining(email)
+                .ifPresent(ignored -> {
+                    loginGuardService.record(email, null, false,
+                            LoginGuardService.REASON_LOCKED, null, null);
+                    throw LoginGuardService.locked();
+                });
+
         UserEntity user = userRepository.findByEmail(normalizeEmail(email)).orElse(null);
         if (user == null) {
             passwordEncoder.matches(password, DUMMY_PASSWORD_HASH);
+            loginGuardService.record(email, null, false,
+                    LoginGuardService.REASON_BAD_CREDENTIALS, null, null);
             throw invalidCredentials();
         }
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            loginGuardService.record(email, user.getId(), false,
+                    LoginGuardService.REASON_BAD_CREDENTIALS, null, null);
             throw invalidCredentials();
         }
         if (user.getStatus() != UserStatus.ACTIVE) {
+            loginGuardService.record(email, user.getId(), false,
+                    LoginGuardService.REASON_DISABLED, null, null);
             throw invalidCredentials();
         }
 
+        loginGuardService.record(email, user.getId(), true, null, null, null);
         return issueTokens(user);
     }
 
@@ -191,6 +210,19 @@ public class UserService {
     @Transactional
     public void logout(String refreshToken) {
         refreshTokenService.revoke(refreshToken);
+    }
+
+    /**
+     * 查询用户最近 30 天登录记录。
+     */
+    @Transactional(readOnly = true)
+    public List<com.barezen.saas.identity.rbac.LoginRecordEntity> recentLoginRecords(
+            UUID userId) {
+        requireId(userId, "userId");
+        if (userRepository.findById(userId).isEmpty()) {
+            throw userNotFound();
+        }
+        return loginGuardService.recentOfUser(userId);
     }
 
     private TokenResponse issueTokens(UserEntity user) {

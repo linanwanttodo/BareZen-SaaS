@@ -48,14 +48,26 @@
 3. 接收方必须校验签名与时间窗，拒绝过期请求。
 4. 失败投递按退避重试，超过上限进入 `EXHAUSTED` 或死信队列。
 
-## 7. 已知风险
+## 7. 权限与登录保护
 
-1. 本地开发使用仓库内固定密码与关闭的 Nacos 认证，只允许在隔离环境运行。
+1. 权限点、角色权限与登录记录由 identity 服务维护：
+   - `POST /internal-api/v1/identity/permissions` 创建权限点，编码全大写点分。
+   - `GET/POST /internal-api/v1/identity/roles/{code}/permissions` 查询或整体替换角色权限。
+   - `GET /internal-api/v1/identity/users/{id}/login-records` 查询最近登录记录。
+2. 同一邮箱 10 分钟内失败 5 次后锁定 15 分钟，锁定期间登录返回
+   `COMMON_UNAUTHORIZED`（文案与密码错误不同），阈值可经
+   `barezen.identity.login-guard.*` 配置调整。
+3. 登录尝试（成功、密码错误、锁定、禁用）都写入 `login_records`，
+   按邮箱而不是用户 ID 计数，未注册邮箱同样计数，避免用户名枚举。
+4. 手工支付渠道在生产 profile 默认关闭（`barezen.payments.manual.enabled=false`）。
+
+## 8. 已知风险
+
+1. 本地开发使用仓库外 `.env` 中的开发口令与关闭的 Nacos 认证，只允许在隔离环境运行。
 2. Webhook 仍允许 http，私网校验与连接解析之间存在 DNS 重绑定窗口。
 3. 内部接口没有统一租户过滤，安全依赖容器网络隔离。
-4. 没有速率限制、验证码与账号锁定。
-5. 支付渠道为本地实现；生产通知必须设置 `BAREZEN_NOTIFICATION_PROVIDER=smtp`，
-   logging 渠道在 prod profile 下不会装配。
+4. 没有验证码与基于 IP 的限流；登录锁定只按邮箱计数。
+5. 权限点尚未在网关或各服务的业务接口上强制校验，当前只完成数据与维护接口。
 
 ## 8. 报告问题
 

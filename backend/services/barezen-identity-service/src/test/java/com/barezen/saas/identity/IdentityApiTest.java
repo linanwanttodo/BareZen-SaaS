@@ -230,6 +230,78 @@ class IdentityApiTest {
     }
 
     @Test
+    void createsPermissionAndAssignsItToRole() throws Exception {
+        HttpResponse<String> role = post("/internal-api/v1/identity/roles",
+                MAPPER.writeValueAsString(Map.of("code", "SUPPORT", "name", "客服")));
+        assertEquals(200, role.statusCode(), role.body());
+
+        String code = "TEST.PERM." + UUID.randomUUID().toString().substring(0, 8)
+                .toUpperCase(java.util.Locale.ROOT);
+        HttpResponse<String> created = post("/internal-api/v1/identity/permissions",
+                MAPPER.writeValueAsString(Map.of("code", code, "name", "测试权限")));
+        assertEquals(200, created.statusCode(), created.body());
+        assertEquals(code, dataOf(created.body()).get("code"));
+
+        HttpResponse<String> duplicate = post("/internal-api/v1/identity/permissions",
+                MAPPER.writeValueAsString(Map.of("code", code, "name", "重复权限")));
+        assertEquals(409, duplicate.statusCode(), duplicate.body());
+
+        HttpResponse<String> assigned = post(
+                "/internal-api/v1/identity/roles/SUPPORT/permissions",
+                MAPPER.writeValueAsString(Map.of("permissions", List.of(code))));
+        assertEquals(200, assigned.statusCode(), assigned.body());
+        assertTrue(((List<?>) dataOf(assigned.body()).get("permissions")).contains(code));
+
+        HttpResponse<String> queried = get("/internal-api/v1/identity/roles/SUPPORT/permissions");
+        assertEquals(200, queried.statusCode(), queried.body());
+        assertTrue(((List<?>) dataOf(queried.body()).get("permissions")).contains(code));
+
+        HttpResponse<String> unknown = post(
+                "/internal-api/v1/identity/roles/SUPPORT/permissions",
+                MAPPER.writeValueAsString(Map.of("permissions", List.of("NO.SUCH.PERM"))));
+        assertEquals(400, unknown.statusCode(), unknown.body());
+
+        HttpResponse<String> missingRole = get(
+                "/internal-api/v1/identity/roles/NO_SUCH_ROLE/permissions");
+        assertEquals(404, missingRole.statusCode(), missingRole.body());
+    }
+
+    @Test
+    void recordsLoginAttemptsAndLocksAfterRepeatedFailures() throws Exception {
+        String email = uniqueEmail("lock");
+        assertEquals(200, post("/internal-api/v1/identity/users",
+                createUserBody(email, "Passw0rd!")).statusCode());
+
+        HttpResponse<String> ok = post("/platform-api/v1/auth/login",
+                credentialsBody(email, "Passw0rd!"));
+        assertEquals(200, ok.statusCode(), ok.body());
+        String userId = (String) dataOf(ok.body()).get("userId");
+
+        HttpResponse<String> records = get(
+                "/internal-api/v1/identity/users/" + userId + "/login-records");
+        assertEquals(200, records.statusCode(), records.body());
+        List<?> list = (List<?>) parse(records.body()).get("data");
+        assertEquals(1, list.size(), records.body());
+
+        for (int i = 0; i < 5; i++) {
+            HttpResponse<String> failed = post("/platform-api/v1/auth/login",
+                    credentialsBody(email, "wrong-" + i));
+            assertEquals(401, failed.statusCode(), failed.body());
+        }
+
+        HttpResponse<String> locked = post("/platform-api/v1/auth/login",
+                credentialsBody(email, "Passw0rd!"));
+        assertEquals(401, locked.statusCode(), locked.body());
+        assertEquals("登录尝试过多，请稍后再试", errorOf(locked.body()).get("message"));
+
+        HttpResponse<String> afterLock = get(
+                "/internal-api/v1/identity/users/" + userId + "/login-records");
+        List<?> afterList = (List<?>) parse(afterLock.body()).get("data");
+        // 成功 1 次 + 失败 5 次；锁定尝试按邮箱记录，userId 为空，不计入用户列表
+        assertEquals(6, afterList.size(), afterLock.body());
+    }
+
+    @Test
     void wrongPasswordAndUnknownEmailReturnSameUnauthorized() throws Exception {
         String email = uniqueEmail("wrong");
         String password = "Password1";

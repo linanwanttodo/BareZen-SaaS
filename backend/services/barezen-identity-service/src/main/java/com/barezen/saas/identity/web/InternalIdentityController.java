@@ -3,8 +3,14 @@ package com.barezen.saas.identity.web;
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.identity.rbac.CreatePermissionRequest;
+import com.barezen.saas.identity.rbac.LoginRecordEntity;
+import com.barezen.saas.identity.rbac.PermissionView;
+import com.barezen.saas.identity.rbac.RbacService;
+import com.barezen.saas.identity.rbac.RolePermissionView;
 import com.barezen.saas.identity.user.UserService;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,9 +32,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class InternalIdentityController {
 
     private final UserService userService;
+    private final RbacService rbacService;
 
-    public InternalIdentityController(UserService userService) {
+    public InternalIdentityController(UserService userService, RbacService rbacService) {
         this.userService = userService;
+        this.rbacService = rbacService;
     }
 
     @PostMapping("/users")
@@ -64,6 +72,41 @@ public class InternalIdentityController {
     @PostMapping("/authenticate")
     public ApiResponse<TokenResponse> authenticate(@Valid @RequestBody CredentialsRequest request) {
         return ApiResponse.ok(userService.login(request.email(), request.password()));
+    }
+
+    @GetMapping("/users/{id}/login-records")
+    public ApiResponse<List<LoginRecordEntity>> loginRecords(@PathVariable String id) {
+        return ApiResponse.ok(userService.recentLoginRecords(parseUserId(id)));
+    }
+
+    @PostMapping("/permissions")
+    public ApiResponse<PermissionView> createPermission(
+            @Valid @RequestBody CreatePermissionRequest request) {
+        return ApiResponse.ok(rbacService.createPermission(request));
+    }
+
+    @GetMapping("/permissions")
+    public ApiResponse<List<PermissionView>> listPermissions() {
+        return ApiResponse.ok(rbacService.listPermissions());
+    }
+
+    @GetMapping("/roles/{code}/permissions")
+    public ApiResponse<RolePermissionView> rolePermissions(@PathVariable String code) {
+        return ApiResponse.ok(rbacService.findRolePermissions(code));
+    }
+
+    @PostMapping("/roles/{code}/permissions")
+    public ApiResponse<RolePermissionView> assignPermissions(
+            @PathVariable String code,
+            @RequestBody AssignPermissionsRequest request) {
+        return ApiResponse.ok(rbacService.assignPermissions(code,
+                request == null ? List.of() : request.permissions()));
+    }
+
+    /**
+     * 角色权限分配请求。
+     */
+    public record AssignPermissionsRequest(List<String> permissions) {
     }
 
     private static UUID parseUserId(String rawId) {
