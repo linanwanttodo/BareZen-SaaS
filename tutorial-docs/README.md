@@ -110,6 +110,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 71 | [71-checkout-return-and-session.md](71-checkout-return-and-session.md) | 结账回跳与前端会话状态修正 | 已提交 |
 | 72 | [72-manual-ack-and-publisher-confirm.md](72-manual-ack-and-publisher-confirm.md) | 消费手动确认与发布确认 | 已提交 |
 | 73 | [73-billing-and-confirmation.md](73-billing-and-confirmation.md) | 账单明细返回与破坏性操作确认 | 已提交 |
+| 74 | [74-secrets-out-of-repo.md](74-secrets-out-of-repo.md) | 基础设施口令外置 | 已提交 |
 
 ## 4. 教程结构
 
