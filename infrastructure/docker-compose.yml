@@ -11,7 +11,7 @@ services:
     profiles: ["infra"]
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: PASSlocal-dev-2026
+      POSTGRES_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
       POSTGRES_DB: postgres
     ports:
       - "127.0.0.1:5432:5432"
@@ -50,7 +50,7 @@ services:
     profiles: ["infra"]
     environment:
       RABBITMQ_DEFAULT_USER: barezen
-      RABBITMQ_DEFAULT_PASS: PASSlocal-dev-2026
+      RABBITMQ_DEFAULT_PASS: ${BAREZEN_RABBITMQ_PASSWORD:?set in .env}
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
@@ -74,7 +74,7 @@ services:
       MODE: standalone
       # Nacos 3.1.1 即使关闭认证也必须提供这三个变量，否则容器启动失败
       NACOS_AUTH_ENABLE: "false"
-      NACOS_AUTH_TOKEN: "YmFyZXplbi1sb2NhbC1kZXYtc2VjcmV0LTIwMjYtMDE="
+      NACOS_AUTH_TOKEN: "${BAREZEN_NACOS_AUTH_TOKEN:?set in .env}"
       NACOS_AUTH_IDENTITY_KEY: "barezenLocalKey"
       NACOS_AUTH_IDENTITY_VALUE: "barezenLocalValue"
       JVM_XMS: "256m"
@@ -115,7 +115,7 @@ services:
     profiles: ["infra"]
     environment:
       GF_SECURITY_ADMIN_USER: barezen
-      GF_SECURITY_ADMIN_PASSWORD: PASSlocal-dev-2026
+      GF_SECURITY_ADMIN_PASSWORD: ${BAREZEN_GRAFANA_ADMIN_PASSWORD:?set in .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
     ports:
       - "127.0.0.1:3000:3000"
@@ -162,7 +162,7 @@ services:
       BAREZEN_ENTITLEMENT_URI: "http://entitlement-service:8080"
       BAREZEN_WEBHOOK_URI: "http://webhook-service:8080"
       BAREZEN_NOTIFICATION_URI: "http://notification-service:8080"
-      BAREZEN_GATEWAY_JWT_SECRET: "barezen-identity-dev-only-signing-key-0123456789"
+      BAREZEN_GATEWAY_JWT_SECRET: ${BAREZEN_JWT_SECRET:?set in .env}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -194,8 +194,8 @@ services:
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-identity-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/identity_db
       BAREZEN_DB_USERNAME: identity_user
-      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
-      BAREZEN_IDENTITY_JWT_SECRET: "barezen-identity-dev-only-signing-key-0123456789"
+      BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
+      BAREZEN_IDENTITY_JWT_SECRET: ${BAREZEN_JWT_SECRET:?set in .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -225,7 +225,7 @@ services:
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-tenant-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/tenant_db
       BAREZEN_DB_USERNAME: tenant_user
-      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -255,7 +255,7 @@ services:
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-catalog-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/catalog_db
       BAREZEN_DB_USERNAME: catalog_user
-      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -285,13 +285,13 @@ services:
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-subscription-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/subscription_db
       BAREZEN_DB_USERNAME: subscription_user
-      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
       BAREZEN_CATALOG_URI: "http://catalog-service:8080"
       BAREZEN_PAYMENT_URI: "http://payment-service:8080"
       BAREZEN_RABBITMQ_HOST: rabbitmq
       BAREZEN_RABBITMQ_PORT: "5672"
       BAREZEN_RABBITMQ_USERNAME: barezen
-      BAREZEN_RABBITMQ_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_RABBITMQ_PASSWORD: ${BAREZEN_RABBITMQ_PASSWORD:?set in .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -323,11 +323,11 @@ services:
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-payment-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/payment_db
       BAREZEN_DB_USERNAME: payment_user
-      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
       BAREZEN_RABBITMQ_HOST: rabbitmq
       BAREZEN_RABBITMQ_PORT: "5672"
       BAREZEN_RABBITMQ_USERNAME: barezen
-      BAREZEN_RABBITMQ_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_RABBITMQ_PASSWORD: ${BAREZEN_RABBITMQ_PASSWORD:?set in .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -359,12 +359,12 @@ services:
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-billing-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/billing_db
       BAREZEN_DB_USERNAME: billing_user
-      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
       BAREZEN_CATALOG_URI: "http://catalog-service:8080"
       BAREZEN_RABBITMQ_HOST: rabbitmq
       BAREZEN_RABBITMQ_PORT: "5672"
       BAREZEN_RABBITMQ_USERNAME: barezen
-      BAREZEN_RABBITMQ_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_RABBITMQ_PASSWORD: ${BAREZEN_RABBITMQ_PASSWORD:?set in .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -396,7 +396,7 @@ services:
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-usage-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/usage_db
       BAREZEN_DB_USERNAME: usage_user
-      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -426,11 +426,11 @@ services:
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-entitlement-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/entitlement_db
       BAREZEN_DB_USERNAME: entitlement_user
-      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
       BAREZEN_RABBITMQ_HOST: rabbitmq
       BAREZEN_RABBITMQ_PORT: "5672"
       BAREZEN_RABBITMQ_USERNAME: barezen
-      BAREZEN_RABBITMQ_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_RABBITMQ_PASSWORD: ${BAREZEN_RABBITMQ_PASSWORD:?set in .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -462,11 +462,11 @@ services:
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-webhook-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/webhook_db
       BAREZEN_DB_USERNAME: webhook_user
-      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
       BAREZEN_RABBITMQ_HOST: rabbitmq
       BAREZEN_RABBITMQ_PORT: "5672"
       BAREZEN_RABBITMQ_USERNAME: barezen
-      BAREZEN_RABBITMQ_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_RABBITMQ_PASSWORD: ${BAREZEN_RABBITMQ_PASSWORD:?set in .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -498,11 +498,11 @@ services:
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-notification-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/notification_db
       BAREZEN_DB_USERNAME: notification_user
-      BAREZEN_DB_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
       BAREZEN_RABBITMQ_HOST: rabbitmq
       BAREZEN_RABBITMQ_PORT: "5672"
       BAREZEN_RABBITMQ_USERNAME: barezen
-      BAREZEN_RABBITMQ_PASSWORD: PASSlocal-dev-2026
+      BAREZEN_RABBITMQ_PASSWORD: ${BAREZEN_RABBITMQ_PASSWORD:?set in .env}
       BAREZEN_SUBSCRIPTION_URI: "http://subscription-service:8080"
     depends_on:
       postgres:

@@ -1,3 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+
+# BareZen-SaaS 数据库初始化
+# 为 10 个业务服务创建独立逻辑库和独立用户
+# 脚本只在数据卷首次初始化时执行一次：库不存在的判断由入口脚本保证
+# 角色创建使用 IF NOT EXISTS，重复执行不会报错
+# 不创建 service_metadata 表
+# 数据库口令由环境变量 BAREZEN_DB_PASSWORD 提供，不写入仓库
+
+: "${BAREZEN_DB_PASSWORD:?BAREZEN_DB_PASSWORD 未设置}"
+
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<SQL
 -- BareZen-SaaS 数据库初始化
 -- 为 10 个业务服务创建独立逻辑库和独立用户
 -- 脚本只在数据卷首次初始化时执行一次：库不存在的判断由入口脚本保证
@@ -9,7 +22,7 @@ CREATE DATABASE identity_db;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'identity_user') THEN
-        CREATE ROLE identity_user LOGIN PASSWORD 'PASSlocal-dev-2026';
+        CREATE ROLE identity_user LOGIN PASSWORD '$BAREZEN_DB_PASSWORD';
     END IF;
 END
 $$;
@@ -21,7 +34,7 @@ CREATE DATABASE tenant_db;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'tenant_user') THEN
-        CREATE ROLE tenant_user LOGIN PASSWORD 'PASSlocal-dev-2026';
+        CREATE ROLE tenant_user LOGIN PASSWORD '$BAREZEN_DB_PASSWORD';
     END IF;
 END
 $$;
@@ -33,7 +46,7 @@ CREATE DATABASE catalog_db;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'catalog_user') THEN
-        CREATE ROLE catalog_user LOGIN PASSWORD 'PASSlocal-dev-2026';
+        CREATE ROLE catalog_user LOGIN PASSWORD '$BAREZEN_DB_PASSWORD';
     END IF;
 END
 $$;
@@ -45,7 +58,7 @@ CREATE DATABASE subscription_db;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'subscription_user') THEN
-        CREATE ROLE subscription_user LOGIN PASSWORD 'PASSlocal-dev-2026';
+        CREATE ROLE subscription_user LOGIN PASSWORD '$BAREZEN_DB_PASSWORD';
     END IF;
 END
 $$;
@@ -57,7 +70,7 @@ CREATE DATABASE payment_db;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'payment_user') THEN
-        CREATE ROLE payment_user LOGIN PASSWORD 'PASSlocal-dev-2026';
+        CREATE ROLE payment_user LOGIN PASSWORD '$BAREZEN_DB_PASSWORD';
     END IF;
 END
 $$;
@@ -69,7 +82,7 @@ CREATE DATABASE billing_db;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'billing_user') THEN
-        CREATE ROLE billing_user LOGIN PASSWORD 'PASSlocal-dev-2026';
+        CREATE ROLE billing_user LOGIN PASSWORD '$BAREZEN_DB_PASSWORD';
     END IF;
 END
 $$;
@@ -81,7 +94,7 @@ CREATE DATABASE usage_db;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'usage_user') THEN
-        CREATE ROLE usage_user LOGIN PASSWORD 'PASSlocal-dev-2026';
+        CREATE ROLE usage_user LOGIN PASSWORD '$BAREZEN_DB_PASSWORD';
     END IF;
 END
 $$;
@@ -93,7 +106,7 @@ CREATE DATABASE entitlement_db;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'entitlement_user') THEN
-        CREATE ROLE entitlement_user LOGIN PASSWORD 'PASSlocal-dev-2026';
+        CREATE ROLE entitlement_user LOGIN PASSWORD '$BAREZEN_DB_PASSWORD';
     END IF;
 END
 $$;
@@ -105,7 +118,7 @@ CREATE DATABASE webhook_db;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'webhook_user') THEN
-        CREATE ROLE webhook_user LOGIN PASSWORD 'PASSlocal-dev-2026';
+        CREATE ROLE webhook_user LOGIN PASSWORD '$BAREZEN_DB_PASSWORD';
     END IF;
 END
 $$;
@@ -117,9 +130,11 @@ CREATE DATABASE notification_db;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'notification_user') THEN
-        CREATE ROLE notification_user LOGIN PASSWORD 'PASSlocal-dev-2026';
+        CREATE ROLE notification_user LOGIN PASSWORD '$BAREZEN_DB_PASSWORD';
     END IF;
 END
 $$;
 GRANT ALL PRIVILEGES ON DATABASE notification_db TO notification_user;
 ALTER DATABASE notification_db OWNER TO notification_user;
+
+SQL
