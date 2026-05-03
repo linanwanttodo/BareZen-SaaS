@@ -9,9 +9,10 @@ CREATE TABLE permissions (
 );
 
 CREATE TABLE role_permissions (
+    id uuid PRIMARY KEY,
     role_id uuid NOT NULL REFERENCES roles (id),
     permission_id uuid NOT NULL REFERENCES permissions (id),
-    PRIMARY KEY (role_id, permission_id)
+    UNIQUE (role_id, permission_id)
 );
 
 CREATE TABLE login_records (
