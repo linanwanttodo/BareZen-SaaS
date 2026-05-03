@@ -246,7 +246,7 @@
 | GET | `/open-api/v1/entitlements?customerId=` | 查询当前租户权益 |
 
 开放 API 使用应用 API Key，创建应用时返回一次明文，之后只显示前缀。
-列表接口支持 `page`、`size`，响应头返回 `X-Total-Count`、`X-Page`、`X-Page-Size`。
+开放 API 列表接口支持 `page`、`size`，响应头返回 `X-Total-Count`、`X-Page`、`X-Page-Size`。
 
 ### 托管结账
 
@@ -262,8 +262,14 @@
 
 1. 业务错误使用统一异常与错误码，不返回自定义裸 JSON。
 2. 依赖服务失败映射为 503，并保留可读消息；不把上游堆栈透传。
-3. 列表接口统一支持 `page`（从 0 开始）与 `size`（默认 20，最大 100），响应头返回
+3. 已分页的列表接口支持 `page`（从 0 开始）与 `size`（默认 20，最大 100），响应头返回
    `X-Total-Count`、`X-Page`、`X-Page-Size`；非法参数会被归零或截断，不返回 500。
-   开放 API 与管理端主要列表已支持分页，具体参数见各端点说明；明细聚合端点不分页。
+   覆盖范围：开放 API 全部列表，管理端租户、租户应用、产品、套餐、价格、订阅、支付、
+   账单、计量项、用量事件、权益、通知模板、通知消息、Webhook 投递。
+   **未分页**（传 `page`/`size` 会被忽略，返回全量且无响应头）：租户成员
+   `GET /admin-api/v1/tenants/{id}/members`、应用审计
+   `GET /admin-api/v1/tenants/{id}/applications/{appId}/audit`、产品特性
+   `GET /admin-api/v1/entitlements/features` 与套餐特性
+   `GET /admin-api/v1/entitlements/plans/{planId}/features`，以及各明细聚合端点。
 4. 业务响应带 `traceId`，与日志中的链路标识一致；网关自身生成的 401/404/503
    在未建立链路时 `traceId` 为 null。

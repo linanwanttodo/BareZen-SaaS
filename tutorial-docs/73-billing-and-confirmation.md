@@ -80,6 +80,8 @@
 
     total=405  failures=0  errors=0
 
+（含身份模块第 75 步之前为 20 个测试；本步提交时全量为 405。）
+
 前端：
 
     admin-console build 通过

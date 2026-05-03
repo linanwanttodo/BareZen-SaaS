@@ -189,13 +189,13 @@ Stripe 退款同时增加：
 
 ## 9. 预期输出
 
-支付模块 43 个测试通过：
+支付模块 44 个测试通过：
 
-    tests=43
+    tests=44
     failures=0
     errors=0
 
-全量 `./mvnw verify` 为 BUILD SUCCESS，403 个测试通过。
+全量 `./mvnw verify` 为 BUILD SUCCESS，405 个测试通过。
 
 ## 10. 手工验证
 

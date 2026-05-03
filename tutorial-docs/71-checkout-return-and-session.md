@@ -131,15 +131,13 @@ Vue 中子组件的 `mounted` 先于父组件执行。原外壳在 `App.onMounte
 
 ### 7.1 添加明细
 
-后端 `POST /invoices/{id}/lines` 返回的是 `InvoiceLineView`，
-前端类型却声明为 `InvoiceView`，页面把明细赋给 `selected`，
-随后按明细 ID 在账单列表中查找失败，详情面板被置空。
+本步提交时的初步修正是前端把 `addInvoiceLine` 类型改为明细视图并在添加后按账单 ID 重拉。
+随后第 73 步（058d1f1、d94b4d3）把契约反转并固定为最终形态：
+**后端 `POST /invoices/{id}/lines` 直接返回添加后的完整账单 `InvoiceView`，
+并在草稿阶段实时重算合计**；前端 `addInvoiceLine` 返回 `Promise<InvoiceView>`，
+页面把返回值直接赋给选中的账单，不再额外请求。
 
-修正：
-
-1. `addInvoiceLine` 返回类型改为 `InvoiceLineView`。
-2. 新增 `getInvoice` 客户端函数。
-3. 添加成功后按账单 ID 重新拉取账单，再刷新列表。
+按当前代码复现时以此为准，不要按本步的中间状态实现；最终契约见第 73 步教程。
 
 ### 7.2 记录付款
 
@@ -209,7 +207,7 @@ API 客户端测试：
 后端全量：
 
     ./mvnw verify
-    total tests=403 failures=0 errors=0
+    total tests=405 failures=0 errors=0
 
 ## 13. 手工验证
 
