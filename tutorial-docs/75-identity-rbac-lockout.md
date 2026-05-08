@@ -166,3 +166,18 @@ dev 种子新增 `V4__rbac_seed.sql`：
 ## 11. 对应提交
 
     9b36789 feat: 身份服务权限点与登录锁定
+    a80f341 fix: 角色权限关联表补充主键列
+
+补充说明：首次提交的 V3 迁移把 `role_permissions` 定义为
+`PRIMARY KEY (role_id, permission_id)`，实体却使用代理主键 `id`，
+容器部署时 JPA 插入报「column id does not exist」。a80f341 把表改为
+`id uuid PRIMARY KEY` 加 `UNIQUE (role_id, permission_id)`，与实体一致。
+已有本地环境需要删除 `identity_db` 重建（Flyway 会重新执行全部迁移与种子）：
+
+    docker compose --profile infra --profile backend \
+      -f infrastructure/docker-compose.yml --env-file infrastructure/.env stop identity-service
+    docker exec barezen-postgres psql -U postgres \
+      -c "drop database identity_db with (force)" \
+      -c "create database identity_db owner identity_user"
+    docker compose --profile infra --profile backend \
+      -f infrastructure/docker-compose.yml --env-file infrastructure/.env up -d identity-service
