@@ -9,11 +9,12 @@ import org.springframework.stereotype.Component;
  * 本地手工支付渠道，仅用于开发和测试。
  *
  * <p>确认与退款都直接成功，不调用任何外部支付平台。
- * 生产 profile 通过 barezen.payments.manual.enabled=false 关闭该渠道。</p>
+ * 渠道默认关闭（fail-closed），只有 dev profile 显式开启；任何环境
+ * 漏配开关时都不可用，而不是意外可用。</p>
  */
 @Component("manual")
 @ConditionalOnProperty(prefix = "barezen.payments.manual", name = "enabled",
-        havingValue = "true", matchIfMissing = true)
+        havingValue = "true", matchIfMissing = false)
 public class ManualPaymentProvider implements PaymentProvider {
 
     public static final String NAME = "manual";

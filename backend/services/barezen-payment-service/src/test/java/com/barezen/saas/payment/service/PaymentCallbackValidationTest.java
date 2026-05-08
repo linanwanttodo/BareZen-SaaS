@@ -69,7 +69,8 @@ class PaymentCallbackValidationTest {
     void rejectsCallbackWithLowerAmount() {
         BareZenException exception = assertThrows(BareZenException.class,
                 () -> service.confirmByCallback("alipay",
-                        new PaymentNotification(intent.getId().toString(), 1, "CNY")));
+                        new PaymentNotification(intent.getId().toString(), 1,
+                                PaymentNotification.PLACEHOLDER_CURRENCY)));
 
         assertEquals(CommonErrorCode.CONFLICT, exception.errorCode());
         assertEquals(PaymentIntentStatus.REQUIRES_CONFIRMATION, intent.getStatus());
@@ -79,11 +80,23 @@ class PaymentCallbackValidationTest {
 
     @Test
     void rejectsCallbackWithDifferentCurrency() {
-        assertThrows(BareZenException.class, () -> service.confirmByCallback("alipay",
-                new PaymentNotification(intent.getId().toString(), 9900, "USD")));
+        BareZenException exception = assertThrows(BareZenException.class,
+                () -> service.confirmByCallback("alipay",
+                        new PaymentNotification(intent.getId().toString(), 9900, "USD")));
 
+        assertEquals(CommonErrorCode.CONFLICT, exception.errorCode());
         assertEquals(PaymentIntentStatus.REQUIRES_CONFIRMATION, intent.getStatus());
         verify(publisher, never()).publishIntentSucceeded(any());
+    }
+
+    @Test
+    void acceptsCallbackWithPlaceholderCurrency() {
+        service.confirmByCallback("alipay",
+                new PaymentNotification(intent.getId().toString(), 9900,
+                        PaymentNotification.PLACEHOLDER_CURRENCY));
+
+        assertEquals(PaymentIntentStatus.SUCCEEDED, intent.getStatus());
+        verify(publisher).publishIntentSucceeded(intent);
     }
 
     @Test

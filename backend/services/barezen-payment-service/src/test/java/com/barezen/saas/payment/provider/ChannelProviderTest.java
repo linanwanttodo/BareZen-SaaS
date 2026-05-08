@@ -104,7 +104,8 @@ class ChannelProviderTest {
                 + "&total_amount=99.00&trade_status=TRADE_SUCCESS";
         params.put("sign", RsaSignatures.sign(RsaSignatures.privateKey(privateKey), content));
 
-        assertEquals(Optional.of(new PaymentNotification("intent-1", 9900, "CNY")),
+        assertEquals(Optional.of(new PaymentNotification("intent-1", 9900,
+                        PaymentNotification.PLACEHOLDER_CURRENCY)),
                 provider.verifyNotify(params));
     }
 

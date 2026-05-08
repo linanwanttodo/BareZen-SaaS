@@ -171,8 +171,13 @@ public class AlipayProvider implements PaymentProvider {
             log.warn("支付宝通知金额格式不合法");
             return Optional.empty();
         }
-        String currency = params.getOrDefault("currency", "CNY");
-        return Optional.of(new PaymentNotification(outTradeNo, amount, currency));
+        if (amount <= 0) {
+            log.warn("支付宝通知金额必须大于 0");
+            return Optional.empty();
+        }
+        // 异步通知不携带币种，使用占位值让业务层跳过币种比对
+        return Optional.of(new PaymentNotification(outTradeNo, amount,
+                PaymentNotification.PLACEHOLDER_CURRENCY));
     }
 
     @Override

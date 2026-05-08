@@ -1,7 +1,10 @@
-# 本地开发：认证关闭，仅限本机使用
+# 本地开发：认证关闭，仅限本机使用；手工支付渠道仅在此开启
 barezen:
   security:
     authentication-enabled: false
+  payments:
+    manual:
+      enabled: true
 
 logging:
   level:

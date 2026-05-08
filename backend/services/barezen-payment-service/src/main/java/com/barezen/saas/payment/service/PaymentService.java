@@ -174,6 +174,9 @@ public class PaymentService {
 
     /**
      * 渠道异步通知确认。identifier 为渠道侧订单号或会话号。
+     *
+     * <p>通知币种仅在渠道报文实际携带时可信（Stripe、微信）；
+     * 支付宝异步通知不含币种，此时通知币种为占位值，不做币种比对。</p>
      */
     @Transactional
     public PaymentIntentView confirmByCallback(String provider, PaymentNotification notification) {
@@ -196,10 +199,15 @@ public class PaymentService {
                     "支付渠道不匹配", Map.of("provider", "通知渠道与支付意图不一致"));
         }
         if (!intent.getCurrency().equalsIgnoreCase(notification.currency())
-                || intent.getAmount() != notification.amount()) {
+                && !notification.isCurrencyPlaceholder()) {
             throw new BareZenException(CommonErrorCode.CONFLICT,
                     "回调金额与支付意图不一致",
-                    Map.of("amount", "渠道实付金额或币种与支付意图不一致"));
+                    Map.of("currency", "渠道实付币种与支付意图不一致"));
+        }
+        if (intent.getAmount() != notification.amount()) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "回调金额与支付意图不一致",
+                    Map.of("amount", "渠道实付金额与支付意图不一致"));
         }
         if (intent.getStatus() == PaymentIntentStatus.SUCCEEDED) {
             return toView(intent);
