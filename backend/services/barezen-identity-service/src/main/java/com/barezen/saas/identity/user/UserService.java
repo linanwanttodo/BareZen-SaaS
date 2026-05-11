@@ -7,6 +7,7 @@ import com.barezen.saas.identity.auth.IssuedToken;
 import com.barezen.saas.identity.auth.JwtService;
 import com.barezen.saas.identity.auth.RefreshTokenService;
 import com.barezen.saas.identity.rbac.LoginGuardService;
+import com.barezen.saas.identity.rbac.RbacService;
 import com.barezen.saas.identity.web.CreateRoleRequest;
 import com.barezen.saas.identity.web.CreateUserRequest;
 import com.barezen.saas.identity.web.RoleView;
@@ -40,19 +41,22 @@ public class UserService {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final LoginGuardService loginGuardService;
+    private final RbacService rbacService;
 
     public UserService(UserRepository userRepository,
                        RoleRepository roleRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        RefreshTokenService refreshTokenService,
-                       LoginGuardService loginGuardService) {
+                       LoginGuardService loginGuardService,
+                       RbacService rbacService) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.loginGuardService = loginGuardService;
+        this.rbacService = rbacService;
     }
 
     /**
@@ -227,7 +231,9 @@ public class UserService {
 
     private TokenResponse issueTokens(UserEntity user) {
         List<String> roles = roleCodes(user);
-        IssuedToken accessToken = jwtService.issue(user.getId(), roles);
+        List<String> permissions = rbacService.permissionsOfRoles(roles)
+                .stream().sorted().toList();
+        IssuedToken accessToken = jwtService.issue(user.getId(), roles, permissions);
         IssuedRefreshToken refreshToken = refreshTokenService.issue(user.getId());
         return new TokenResponse(accessToken.accessToken(), refreshToken.token(),
                 TokenResponse.BEARER, accessToken.expiresInSeconds(),

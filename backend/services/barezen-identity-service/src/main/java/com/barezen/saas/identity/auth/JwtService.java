@@ -74,12 +74,15 @@ public class JwtService {
     /**
      * 为指定用户签发访问令牌。
      *
-     * @param userId 用户 ID
-     * @param roles  角色编码
+     * @param userId      用户 ID
+     * @param roles       角色编码
+     * @param permissions 权限点编码，来自角色权限关联
      */
-    public IssuedToken issue(UUID userId, List<String> roles) {
+    public IssuedToken issue(UUID userId, List<String> roles, List<String> permissions) {
         Objects.requireNonNull(userId, "userId");
         List<String> safeRoles = roles == null ? List.of() : List.copyOf(roles);
+        List<String> safePermissions = permissions == null ? List.of()
+                : permissions.stream().distinct().sorted().toList();
         Instant issuedAt = clock.instant();
         Instant expiresAt = issuedAt.plus(accessTokenTtl);
 
@@ -94,6 +97,7 @@ public class JwtService {
         claims.put("iat", issuedAt.getEpochSecond());
         claims.put("exp", expiresAt.getEpochSecond());
         claims.put("roles", safeRoles);
+        claims.put("perms", safePermissions);
 
         String signingInput = encodeJson(header) + "." + encodeJson(claims);
         String token = signingInput + "." + Base64.getUrlEncoder().withoutPadding()
@@ -136,6 +140,7 @@ public class JwtService {
         long issuedAtSeconds = requiredNumber(claims, "iat");
         long expiresAtSeconds = requiredNumber(claims, "exp");
         List<String> roles = requiredRoles(claims);
+        List<String> permissions = requiredPermissions(claims);
 
         if (!issuer.equals(tokenIssuer) || !audience.equals(tokenAudience)) {
             throw unauthorized();
@@ -146,7 +151,7 @@ public class JwtService {
         }
 
         return new JwtClaims(subject, tokenIssuer, tokenAudience,
-                Instant.ofEpochSecond(issuedAtSeconds), expiresAt, roles);
+                Instant.ofEpochSecond(issuedAtSeconds), expiresAt, roles, permissions);
     }
 
     private Map<String, Object> readJson(String encoded) {
@@ -213,6 +218,25 @@ public class JwtService {
             roles.add(role);
         }
         return List.copyOf(roles);
+    }
+
+    private List<String> requiredPermissions(Map<String, Object> claims) {
+        // perms 声明缺省视为空集合，兼容旧令牌；存在但格式错误视为未认证
+        Object value = claims.get("perms");
+        if (value == null) {
+            return List.of();
+        }
+        if (!(value instanceof List<?> rawPermissions)) {
+            throw unauthorized();
+        }
+        List<String> permissions = new ArrayList<>(rawPermissions.size());
+        for (Object rawPermission : rawPermissions) {
+            if (!(rawPermission instanceof String permission) || permission.isBlank()) {
+                throw unauthorized();
+            }
+            permissions.add(permission);
+        }
+        return List.copyOf(permissions);
     }
 
     private static String requireText(String value, String message) {

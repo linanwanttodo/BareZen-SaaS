@@ -32,7 +32,7 @@ class JwtServiceTest {
         JwtService jwtService = newService(SECRET, clock);
         UUID userId = UUID.randomUUID();
 
-        IssuedToken issued = jwtService.issue(userId, List.of("ADMIN", "USER"));
+        IssuedToken issued = jwtService.issue(userId, List.of("ADMIN", "USER"), List.of("TENANT.READ"));
 
         assertNotNull(issued.accessToken());
         assertEquals(900, issued.expiresInSeconds());
@@ -49,7 +49,7 @@ class JwtServiceTest {
     @Test
     void rejectsExpiredToken() {
         Clock issuedClock = Clock.fixed(FIXED_NOW, ZoneOffset.UTC);
-        IssuedToken issued = newService(SECRET, issuedClock).issue(UUID.randomUUID(), List.of("ADMIN"));
+        IssuedToken issued = newService(SECRET, issuedClock).issue(UUID.randomUUID(), List.of("ADMIN"), List.of());
 
         Clock laterClock = Clock.offset(issuedClock, Duration.ofMinutes(16));
         JwtService parser = newService(SECRET, laterClock);
@@ -62,7 +62,7 @@ class JwtServiceTest {
     @Test
     void rejectsTokenSignedWithAnotherSecret() {
         Clock clock = Clock.fixed(FIXED_NOW, ZoneOffset.UTC);
-        IssuedToken issued = newService(SECRET, clock).issue(UUID.randomUUID(), List.of("ADMIN"));
+        IssuedToken issued = newService(SECRET, clock).issue(UUID.randomUUID(), List.of("ADMIN"), List.of());
         JwtService parser = newService(OTHER_SECRET, clock);
 
         BareZenException exception = assertThrows(BareZenException.class,
@@ -74,7 +74,7 @@ class JwtServiceTest {
     void rejectsTamperedPayload() {
         Clock clock = Clock.fixed(FIXED_NOW, ZoneOffset.UTC);
         JwtService jwtService = newService(SECRET, clock);
-        IssuedToken issued = jwtService.issue(UUID.randomUUID(), List.of("ADMIN"));
+        IssuedToken issued = jwtService.issue(UUID.randomUUID(), List.of("ADMIN"), List.of());
         String[] parts = issued.accessToken().split("\\.");
         char firstPayloadChar = parts[1].charAt(0);
         char flippedChar = firstPayloadChar == 'A' ? 'B' : 'A';

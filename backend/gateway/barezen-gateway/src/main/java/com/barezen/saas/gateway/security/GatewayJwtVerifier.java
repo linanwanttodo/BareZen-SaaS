@@ -79,7 +79,10 @@ public class GatewayJwtVerifier {
             List<String> roles = claims.get("roles") instanceof List<?> raw
                     ? raw.stream().map(String::valueOf).toList()
                     : List.of();
-            return Optional.of(new Caller(subject, roles));
+            List<String> permissions = claims.get("perms") instanceof List<?> rawPerms
+                    ? rawPerms.stream().map(String::valueOf).toList()
+                    : List.of();
+            return Optional.of(new Caller(subject, roles, permissions));
         } catch (RuntimeException exception) {
             return Optional.empty();
         }
@@ -124,6 +127,6 @@ public class GatewayJwtVerifier {
     /**
      * 已认证调用者。
      */
-    public record Caller(String userId, List<String> roles) {
+    public record Caller(String userId, List<String> roles, List<String> permissions) {
     }
 }

@@ -28,6 +28,7 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
 
     static final String USER_HEADER = "X-BareZen-User-Id";
     static final String ROLES_HEADER = "X-BareZen-Roles";
+    static final String PERMISSIONS_HEADER = "X-BareZen-Permissions";
 
     private static final List<String> PROTECTED_PREFIXES = List.of(
             "/admin-api/", "/console-api/",
@@ -75,8 +76,11 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                         .request(builder -> builder.headers(headers -> {
                             headers.remove(USER_HEADER);
                             headers.remove(ROLES_HEADER);
+                            headers.remove(PERMISSIONS_HEADER);
                             headers.set(USER_HEADER, caller.userId());
                             headers.set(ROLES_HEADER, String.join(",", caller.roles()));
+                            headers.set(PERMISSIONS_HEADER,
+                                    String.join(",", caller.permissions()));
                         }))
                         .build())
                 .map(chain::filter)
@@ -98,6 +102,7 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                                 .request(builder -> builder.headers(headers -> {
                                     headers.remove(USER_HEADER);
                                     headers.remove(ROLES_HEADER);
+                                    headers.remove(PERMISSIONS_HEADER);
                                     headers.remove("X-BareZen-Tenant-Id");
                                     headers.remove("X-BareZen-Application-Id");
                                     headers.set("X-BareZen-Tenant-Id",
@@ -142,13 +147,15 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
 
     private static ServerWebExchange stripCallerHeaders(ServerWebExchange exchange) {
         if (exchange.getRequest().getHeaders().getFirst(USER_HEADER) == null
-                && exchange.getRequest().getHeaders().getFirst(ROLES_HEADER) == null) {
+                && exchange.getRequest().getHeaders().getFirst(ROLES_HEADER) == null
+                && exchange.getRequest().getHeaders().getFirst(PERMISSIONS_HEADER) == null) {
             return exchange;
         }
         return exchange.mutate()
                 .request(builder -> builder.headers(headers -> {
                     headers.remove(USER_HEADER);
                     headers.remove(ROLES_HEADER);
+                    headers.remove(PERMISSIONS_HEADER);
                 }))
                 .build();
     }

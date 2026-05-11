@@ -29,7 +29,12 @@ class SystemControllerTest {
     }
 
     private static HttpStatus status(SystemController controller, String roles) {
-        ResponseEntity<?> response = controller.services(roles).block();
+        return status(controller, roles, null);
+    }
+
+    private static HttpStatus status(SystemController controller, String roles,
+                                     String permissions) {
+        ResponseEntity<?> response = controller.services(roles, permissions).block();
         return HttpStatus.valueOf(response.getStatusCode().value());
     }
 
@@ -47,7 +52,29 @@ class SystemControllerTest {
     @Test
     void prodWithDevProfileAllowsPlatformAdmin() {
         assertEquals(HttpStatus.OK,
-                status(controller(new String[]{"prod", "dev"}, true), "PLATFORM_ADMIN"));
+                status(controller(new String[]{"prod", "dev"}, true),
+                        "PLATFORM_ADMIN", "PLATFORM.SYSTEM.READ"));
+    }
+
+    @Test
+    void prodRejectsPlatformAdminWithoutPermission() {
+        assertEquals(HttpStatus.FORBIDDEN,
+                status(controller(new String[]{"prod", "dev"}, true),
+                        "PLATFORM_ADMIN", null));
+    }
+
+    @Test
+    void prodRejectsUnrelatedPermission() {
+        assertEquals(HttpStatus.FORBIDDEN,
+                status(controller(new String[]{"prod", "dev"}, true),
+                        "PLATFORM_ADMIN", "TENANT.READ"));
+    }
+
+    @Test
+    void prodForgedPermissionHeaderWithoutAdminRoleIsRejected() {
+        assertEquals(HttpStatus.FORBIDDEN,
+                status(controller(new String[]{"prod", "dev"}, true),
+                        null, "PLATFORM.SYSTEM.READ"));
     }
 
     @Test

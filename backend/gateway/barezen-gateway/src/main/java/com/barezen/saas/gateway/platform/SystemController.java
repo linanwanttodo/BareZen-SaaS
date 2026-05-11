@@ -29,6 +29,7 @@ public class SystemController {
 
     private static final String DEV_PROFILE = "dev";
     private static final String PLATFORM_ADMIN_ROLE = "PLATFORM_ADMIN";
+    private static final String VIEW_SERVICES_PERMISSION = "PLATFORM.SYSTEM.READ";
 
     private final ServiceStatusProbe statusProbe;
     private final Environment environment;
@@ -53,8 +54,9 @@ public class SystemController {
      */
     @GetMapping("/services")
     public Mono<ResponseEntity<ApiResponse<ServiceStatusResponse>>> services(
-            @RequestHeader(value = "X-BareZen-Roles", required = false) String roles) {
-        return allowedToViewServices(roles)
+            @RequestHeader(value = "X-BareZen-Roles", required = false) String roles,
+            @RequestHeader(value = "X-BareZen-Permissions", required = false) String permissions) {
+        return allowedToViewServices(roles, permissions)
                 .flatMap(allowed -> {
                     if (!allowed) {
                         return Mono.just(ResponseEntity.status(403)
@@ -83,9 +85,9 @@ public class SystemController {
     }
 
     /**
-     * dev 环境开放；非 dev 需要网关校验通过后的管理员角色。
+     * dev 环境开放；非 dev 需要 PLATFORM_ADMIN 角色且持有平台状态查看权限。
      */
-    private Mono<Boolean> allowedToViewServices(String roles) {
+    private Mono<Boolean> allowedToViewServices(String roles, String permissions) {
         if (isDevProfile()) {
             return Mono.just(true);
         }
@@ -95,7 +97,14 @@ public class SystemController {
         boolean admin = List.of(roles.split(",")).stream()
                 .map(String::trim)
                 .anyMatch(PLATFORM_ADMIN_ROLE::equalsIgnoreCase);
-        return Mono.just(admin);
+        if (!admin) {
+            return Mono.just(false);
+        }
+        boolean permitted = permissions != null && !permissions.isBlank()
+                && List.of(permissions.split(",")).stream()
+                        .map(String::trim)
+                        .anyMatch(VIEW_SERVICES_PERMISSION::equalsIgnoreCase);
+        return Mono.just(permitted);
     }
 
     /**
