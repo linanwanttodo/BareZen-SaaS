@@ -112,6 +112,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 73 | [73-billing-and-confirmation.md](73-billing-and-confirmation.md) | 账单明细返回与破坏性操作确认 | 已提交 |
 | 74 | [74-secrets-out-of-repo.md](74-secrets-out-of-repo.md) | 基础设施口令外置 | 已提交 |
 | 75 | [75-identity-rbac-lockout.md](75-identity-rbac-lockout.md) | 权限点、角色权限与登录锁定 | 已提交 |
+| 76 | [76-review-followups.md](76-review-followups.md) | 复核发现修复（支付币种、续期竞态、轮询上限） | 已提交 |
 
 ## 4. 教程结构
 

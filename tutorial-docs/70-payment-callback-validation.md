@@ -12,6 +12,14 @@
 微信 `parseNotify` 解密后只取 `out_trade_no`。Stripe `parseWebhook` 校验签名后只取 Session ID。
 
 业务层 `confirmByCallback(provider, identifier)` 直接按引用找到支付意图并置为成功。
+后续修正（b6f0472）把币种校验拆成两条规则：
+
+1. 渠道报文实际携带币种（Stripe、微信）：币种不一致返回 409。
+2. 渠道不携带币种（支付宝）：通知使用占位值 `*`，跳过币种比对，只比对金额。
+
+同时手工渠道改为 fail-closed：`matchIfMissing=false`，只有 dev profile 的
+`application-dev.yml` 显式设置 `barezen.payments.manual.enabled: true`。
+任何环境漏配开关时手工渠道不可用，而不是意外可用。
 
 攻击路径：
 
@@ -47,7 +55,8 @@
 2. `app_id` 必须等于本平台配置的应用 ID。
 3. `trade_status` 为 `TRADE_SUCCESS` 或 `TRADE_FINISHED`。
 4. `total_amount` 能解析为最小货币单位，金额大于 0。
-5. 币种取 `currency`，缺省 `CNY`。
+5. 币种不参与比较：支付宝异步通知不携带币种，通知使用占位值 `*`，
+   业务层跳过币种比对，只比对金额。
 
 ### 2.2 微信支付
 
@@ -189,13 +198,13 @@ Stripe 退款同时增加：
 
 ## 9. 预期输出
 
-支付模块 44 个测试通过：
+支付模块 45 个测试通过（含后续 b6f0472 新增的占位币种用例）：
 
-    tests=44
+    tests=45
     failures=0
     errors=0
 
-全量 `./mvnw verify` 为 BUILD SUCCESS，405 个测试通过。
+全量 `./mvnw verify` 为 BUILD SUCCESS，408 个测试通过。
 
 ## 10. 手工验证
 
