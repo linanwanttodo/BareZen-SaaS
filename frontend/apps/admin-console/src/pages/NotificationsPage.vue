@@ -34,7 +34,7 @@ const templateCode = ref("");
 const templateSubject = ref("");
 const templateBody = ref("");
 const recipient = ref("demo-customer@barezen.local");
-const messageTemplate = ref("welcome-email");
+const messageTemplate = ref("");
 
 function token(): string | undefined {
   return readSession()?.accessToken;
@@ -51,8 +51,7 @@ async function load(): Promise<void> {
     ]);
     templates.value = templateList;
     messages.value = messageList;
-    if (templateList.length > 0
-        && !templateList.some((template) => template.code === messageTemplate.value)) {
+    if (!messageTemplate.value && templateList.length > 0) {
       messageTemplate.value = templateList[0].code;
     }
     state.value = "ready";

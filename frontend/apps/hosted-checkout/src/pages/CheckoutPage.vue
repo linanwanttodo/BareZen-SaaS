@@ -31,7 +31,10 @@ const provider = ref("");
 const isDev = ref(false);
 const pendingPayload = ref("");
 const awaitingConfirmation = ref(false);
+const POLL_INTERVAL_MS = 3000;
+const POLL_MAX_ATTEMPTS = 100;
 let pollTimer: ReturnType<typeof setInterval> | undefined;
+let pollAttempts = 0;
 
 const sessionId = computed(() => {
   const raw = route.params.sessionId;
@@ -163,9 +166,17 @@ async function pay(fromReturn = false) {
 
 function startPolling(): void {
   stopPolling();
+  pollAttempts = 0;
   pollTimer = setInterval(() => {
+    pollAttempts += 1;
+    if (pollAttempts >= POLL_MAX_ATTEMPTS) {
+      stopPolling();
+      awaitingConfirmation.value = false;
+      payError.value = "确认支付超时，请稍后回到本页面重试。";
+      return;
+    }
     void pay();
-  }, 3000);
+  }, POLL_INTERVAL_MS);
 }
 
 function stopPolling(): void {

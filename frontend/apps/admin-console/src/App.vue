@@ -6,9 +6,9 @@
  */
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
-import { getPlatformEnvironment, logoutSession, refreshLogin } from "@barezen/api-client";
+import { getPlatformEnvironment, logoutSession } from "@barezen/api-client";
 import type { PlatformEnvironmentResponse } from "@barezen/shared-types";
-import { clearSession, readSession, saveSession } from "@/auth";
+import { clearSession, ensureRefreshed, readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const environment = ref<PlatformEnvironmentResponse | null>(null);
@@ -17,7 +17,6 @@ const router = useRouter();
 const session = ref(readSession());
 const isLoginPage = computed(() => route.name === "login");
 let refreshTimer: ReturnType<typeof setInterval> | undefined;
-let refreshing = false;
 
 function logout(): void {
   const current = session.value;
@@ -43,27 +42,11 @@ async function loadEnvironment(): Promise<void> {
 }
 
 async function refreshIfNeeded(): Promise<void> {
-  const current = session.value;
-  if (!current || refreshing || current.expiresAt - Date.now() > 120_000) {
-    return;
-  }
-  if (current.refreshExpiresAt <= Date.now()) {
-    clearSession();
+  await ensureRefreshed(apiBase, () => {
     session.value = null;
     void router.replace("/login");
-    return;
-  }
-  refreshing = true;
-  try {
-    const response = await refreshLogin(apiBase, current.refreshToken);
-    session.value = saveSession(response);
-  } catch {
-    clearSession();
-    session.value = null;
-    void router.replace("/login");
-  } finally {
-    refreshing = false;
-  }
+  });
+  session.value = readSession();
 }
 
 router.afterEach(() => {

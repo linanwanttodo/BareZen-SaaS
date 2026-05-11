@@ -1,6 +1,39 @@
 import type { LoginResponse } from "@barezen/shared-types";
+import { refreshLogin } from "@barezen/api-client";
 
 const STORAGE_KEY = "barezen.admin.session";
+
+// 全局唯一的续期 Promise：路由守卫与外壳定时器共享，
+// 避免两个调用方并发用同一个单次刷新令牌，导致其中一方 401 被登出。
+let refreshPromise: Promise<void> | null = null;
+
+/**
+ * 需要续期时发起全局唯一的一次刷新。
+ * 已有进行中的续期直接复用；完成或失败后 Promise 清空。
+ */
+export function ensureRefreshed(
+  apiBase: string,
+  onInvalid: () => void,
+): Promise<void> {
+  const session = readSession();
+  if (!session || session.expiresAt - Date.now() > 120_000) {
+    return Promise.resolve();
+  }
+  if (!refreshPromise) {
+    refreshPromise = refreshLogin(apiBase, session.refreshToken)
+      .then((response) => {
+        saveSession(response);
+      })
+      .catch(() => {
+        clearSession();
+        onInvalid();
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
 
 export interface AdminSession {
   accessToken: string;
