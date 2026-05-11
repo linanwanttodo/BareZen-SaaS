@@ -86,3 +86,4 @@
 | 76 | 76-review-followups.md | fix: 回调币种占位与手工渠道默认关闭 | b6f0472 | 已提交 |
 | 76b | （同 76 教程） | fix: 会话续期去重与轮询上限 | d81dce3 | 已提交 |
 | 76c | （文档修正） | docs: 修正测试计数与分页范围说明 | b259ef2 | 已提交 |
+| 77 | 77-permission-enforcement.md | feat: JWT 携带权限点并网关传递 | 0bd213c | 已提交 |
