@@ -5,7 +5,9 @@
 
 ## 1. 数据模型
 
-新增迁移 `V2__price_versions.sql`：
+新增迁移 `V3__price_versions.sql`（编号 V2 已被开发种子
+`V2__catalog_seed.sql` 占用，Flyway 将 `db/migration` 与 `db/seed`
+放在同一版本号空间）：
 
     ALTER TABLE prices DROP CONSTRAINT prices_plan_id_currency_type_key;
     CREATE INDEX idx_prices_plan_active ON prices (plan_id, currency, type)
