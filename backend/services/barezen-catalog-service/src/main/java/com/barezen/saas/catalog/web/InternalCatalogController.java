@@ -101,6 +101,23 @@ public class InternalCatalogController {
         return paged(catalogService.listPrices(parseUuid(planId, "套餐 ID"), page, size));
     }
 
+    @PostMapping("/plans/{planId}/prices/{priceId}/archive")
+    @RequiresPermission("CATALOG.WRITE")
+    public ApiResponse<PriceView> archivePrice(@PathVariable String planId,
+                                               @PathVariable String priceId) {
+        return ApiResponse.ok(catalogService.archivePrice(
+                parseUuid(planId, "套餐 ID"), parseUuid(priceId, "价格 ID")));
+    }
+
+    @GetMapping("/plans/{planId}/active-price")
+    @RequiresPermission("CATALOG.READ")
+    public ApiResponse<PriceView> findActivePrice(@PathVariable String planId,
+                                                  @RequestParam String currency,
+                                                  @RequestParam String type) {
+        return ApiResponse.ok(catalogService.findActivePrice(
+                parseUuid(planId, "套餐 ID"), currency, type));
+    }
+
     @GetMapping("/checkout-detail")
     @RequiresPermission("CATALOG.READ")
     public ApiResponse<CheckoutDetailView> checkoutDetail(@RequestParam String planId,

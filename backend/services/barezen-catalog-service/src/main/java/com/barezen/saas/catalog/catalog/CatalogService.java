@@ -177,7 +177,8 @@ public class CatalogService {
             throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
                     "请求参数不合法", Map.of("type", "套餐价格必须使用 RECURRING 类型"));
         }
-        if (priceRepository.existsByPlanIdAndCurrencyAndType(planId, currency, type)) {
+        if (priceRepository.existsByPlanIdAndCurrencyAndTypeAndStatus(
+                planId, currency, type, PriceStatus.ACTIVE)) {
             throw priceConflict();
         }
 
@@ -206,6 +207,43 @@ public class CatalogService {
         requirePlan(planId);
         return priceRepository.findByPlanIdOrderByCreatedAtAsc(planId, pageRequest(page, size))
                 .map(CatalogService::toView);
+    }
+
+    /**
+     * 归档价格。只有 ACTIVE 价格可以归档；归档保留历史，不删除数据。
+     * 同套餐同币种同类型随后可以创建新的生效价格。
+     */
+    @Transactional
+    public PriceView archivePrice(UUID planId, UUID priceId) {
+        requirePlan(planId);
+        PriceEntity price = requirePrice(priceId);
+        if (!price.getPlanId().equals(planId)) {
+            throw new BareZenException(CommonErrorCode.NOT_FOUND,
+                    "价格不存在", Map.of("priceId", "价格不属于该套餐"));
+        }
+        if (price.getStatus() != PriceStatus.ACTIVE) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "只有生效价格可以归档", Map.of("status", "当前价格不是 ACTIVE 状态"));
+        }
+        price.setStatus(PriceStatus.ARCHIVED);
+        priceRepository.save(price);
+        return toView(price);
+    }
+
+    /**
+     * 查询当前生效价格。归档价格不参与结账。
+     */
+    @Transactional(readOnly = true)
+    public PriceView findActivePrice(UUID planId, String currency, String type) {
+        requirePlan(planId);
+        PriceType priceType = CatalogRules.parsePriceType(type);
+        return priceRepository
+                .findFirstByPlanIdAndCurrencyAndTypeAndStatusOrderByCreatedAtDesc(
+                        planId, CatalogRules.requireCurrency(currency), priceType,
+                        PriceStatus.ACTIVE)
+                .map(CatalogService::toView)
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
+                        "生效价格不存在", Map.of("price", "该套餐没有对应的生效价格")));
     }
 
     /**

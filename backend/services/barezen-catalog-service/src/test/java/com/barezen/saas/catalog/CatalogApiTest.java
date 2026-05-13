@@ -238,6 +238,57 @@ class CatalogApiTest {
     }
 
     @Test
+    void archivesPriceAndAllowsNewVersion() throws Exception {
+        String planId = createPlan("Version Product");
+        String oldPriceId = createPrice(planId, "CNY", 9900L);
+
+        HttpResponse<String> archived = post(
+                BASE + "/plans/" + planId + "/prices/" + oldPriceId + "/archive", "");
+
+        assertEquals(200, archived.statusCode(), archived.body());
+        assertEquals("ARCHIVED", dataOf(archived.body()).get("status"));
+
+        HttpResponse<String> recreated = post(BASE + "/plans/" + planId + "/prices",
+                priceBody("CNY", 12800, "RECURRING"));
+        assertEquals(200, recreated.statusCode(), recreated.body());
+
+        HttpResponse<String> list = get(BASE + "/plans/" + planId + "/prices");
+        List<Map<String, Object>> prices = dataListOf(list.body());
+        assertEquals(2, prices.size(), list.body());
+        assertEquals("ARCHIVED", prices.get(0).get("status"));
+        assertEquals("ACTIVE", prices.get(1).get("status"));
+    }
+
+    @Test
+    void duplicateActivePriceConflictsButArchivedDoesNot() throws Exception {
+        String planId = createPlan("Conflict Product");
+        createPrice(planId, "CNY", 9900L);
+
+        HttpResponse<String> duplicate = post(BASE + "/plans/" + planId + "/prices",
+                priceBody("CNY", 500, "RECURRING"));
+        assertEquals(409, duplicate.statusCode(), duplicate.body());
+
+        HttpResponse<String> active = get(BASE + "/plans/" + planId + "/active-price"
+                + "?currency=CNY&type=RECURRING");
+        assertEquals(200, active.statusCode(), active.body());
+        assertEquals(9900, dataOf(active.body()).get("unitAmount"));
+    }
+
+    @Test
+    void archiveTwiceReturnsConflict() throws Exception {
+        String planId = createPlan("Archive Product");
+        String priceId = createPrice(planId, "CNY", 9900L);
+        assertEquals(200, post(BASE + "/plans/" + planId + "/prices/" + priceId
+                + "/archive", "").statusCode());
+
+        HttpResponse<String> again = post(BASE + "/plans/" + planId + "/prices/"
+                + priceId + "/archive", "");
+
+        assertEquals(409, again.statusCode(), again.body());
+        assertEquals("COMMON_CONFLICT", errorOf(again.body()).get("code"));
+    }
+
+    @Test
     void invalidAmountReturnsInvalidArgument() throws Exception {
         String planId = createPlan("Invalid Amount Product");
 

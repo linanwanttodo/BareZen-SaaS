@@ -6,19 +6,18 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.UUID;
 
 /**
  * 价格实体。
  *
- * <p>{@code planId} 只按 ID 引用套餐。金额以最小货币单位（分）存储。</p>
+ * <p>{@code planId} 只按 ID 引用套餐。金额以最小货币单位（分）存储。
+ * 价格支持版本历史：同一套餐、币种与类型可以存在多条记录，
+ * 同一组合只允许一条 ACTIVE 价格，约束由部分索引与业务校验保证。</p>
  */
 @Entity
-@Table(name = "prices", uniqueConstraints = @UniqueConstraint(
-        name = "uk_prices_plan_currency_type",
-        columnNames = {"plan_id", "currency", "type"}))
+@Table(name = "prices")
 public class PriceEntity {
 
     @Id
