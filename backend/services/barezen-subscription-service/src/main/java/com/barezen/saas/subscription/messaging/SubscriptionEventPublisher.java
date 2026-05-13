@@ -27,6 +27,8 @@ public class SubscriptionEventPublisher {
     public static final String EVENT_RESUMED = "subscription.subscription.resumed";
     public static final String EVENT_RENEWED = "subscription.subscription.renewed";
     public static final String EVENT_PAST_DUE = "subscription.subscription.past_due";
+    public static final String EVENT_PAUSED = "subscription.subscription.paused";
+    public static final String EVENT_EXPIRED = "subscription.subscription.expired";
 
     private static final String PRODUCER = "barezen-subscription-service";
     private static final String AGGREGATE_TYPE = "subscription";

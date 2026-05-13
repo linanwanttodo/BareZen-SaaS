@@ -126,6 +126,32 @@ public class InternalSubscriptionController {
                 parseUuid(id, "订阅 ID")));
     }
 
+    @PostMapping("/subscriptions/{id}/pause")
+    @RequiresPermission("SUBSCRIPTION.WRITE")
+    public ApiResponse<SubscriptionView> pauseSubscription(@PathVariable String id) {
+        return ApiResponse.ok(subscriptionService.pauseSubscription(
+                parseUuid(id, "订阅 ID")));
+    }
+
+    @PostMapping("/subscriptions/{id}/resume-pause")
+    @RequiresPermission("SUBSCRIPTION.WRITE")
+    public ApiResponse<SubscriptionView> resumePausedSubscription(@PathVariable String id) {
+        return ApiResponse.ok(subscriptionService.resumePausedSubscription(
+                parseUuid(id, "订阅 ID")));
+    }
+
+    @PostMapping("/subscriptions/{id}/process-due")
+    public ApiResponse<SubscriptionView> processDue(@PathVariable String id) {
+        return ApiResponse.ok(subscriptionService.processDueSubscription(
+                parseUuid(id, "订阅 ID")));
+    }
+
+    @PostMapping("/subscriptions/{id}/expire")
+    public ApiResponse<SubscriptionView> expire(@PathVariable String id) {
+        return ApiResponse.ok(subscriptionService.expireSubscription(
+                parseUuid(id, "订阅 ID")));
+    }
+
     private static UUID parseUuid(String rawId, String fieldLabel) {
         try {
             return UUID.fromString(rawId);

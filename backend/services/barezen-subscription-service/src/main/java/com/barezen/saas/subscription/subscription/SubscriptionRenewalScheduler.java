@@ -9,10 +9,10 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * 订阅周期到期处理。
+ * 订阅周期到期与过期处理。
  *
- * <p>按固定间隔扫描到期的 ACTIVE 订阅，逐条在独立事务中处理：
- * 计划取消的转为 CANCELED，其余进入 PAST_DUE，等待新的结账或人工处理。</p>
+ * <p>按固定间隔扫描到期的 ACTIVE/TRIALING 订阅：计划取消的转为 CANCELED，
+ * 其余进入 PAST_DUE；超过宽限期的 PAST_DUE 订阅进入 EXPIRED。</p>
  */
 @Component
 public class SubscriptionRenewalScheduler {
@@ -20,9 +20,16 @@ public class SubscriptionRenewalScheduler {
     private static final Logger log = LoggerFactory.getLogger(SubscriptionRenewalScheduler.class);
 
     private final SubscriptionService subscriptionService;
+    private final java.time.Duration gracePeriod;
 
-    public SubscriptionRenewalScheduler(SubscriptionService subscriptionService) {
+    public SubscriptionRenewalScheduler(
+            SubscriptionService subscriptionService,
+            @org.springframework.beans.factory.annotation.Value(
+                    "${barezen.subscription.expire-grace-days:14}")
+            long graceDays) {
         this.subscriptionService = subscriptionService;
+        this.gracePeriod = java.time.Duration.ofDays(
+                graceDays <= 0 ? 14 : graceDays);
     }
 
     @Scheduled(fixedDelayString = "${barezen.subscription.due-check-interval-ms:60000}",
@@ -35,6 +42,14 @@ public class SubscriptionRenewalScheduler {
                     subscriptionService.processDueSubscription(subscriptionId);
                 } catch (RuntimeException exception) {
                     log.error("订阅到期处理失败: subscriptionId={}", subscriptionId, exception);
+                }
+            }
+            List<UUID> expirable = subscriptionService.findExpirableSubscriptionIds(gracePeriod);
+            for (UUID subscriptionId : expirable) {
+                try {
+                    subscriptionService.expireSubscription(subscriptionId);
+                } catch (RuntimeException exception) {
+                    log.error("订阅过期处理失败: subscriptionId={}", subscriptionId, exception);
                 }
             }
         } catch (RuntimeException exception) {

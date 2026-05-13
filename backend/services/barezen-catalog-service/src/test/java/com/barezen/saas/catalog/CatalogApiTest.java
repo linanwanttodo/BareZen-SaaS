@@ -289,6 +289,24 @@ class CatalogApiTest {
     }
 
     @Test
+    void archiveUnknownPriceReturnsNotFound() throws Exception {
+        String planId = createPlan("Unknown Price Product");
+
+        HttpResponse<String> missingPrice = post(BASE + "/plans/" + planId
+                + "/prices/" + UUID.randomUUID() + "/archive", "");
+        assertEquals(404, missingPrice.statusCode(), missingPrice.body());
+
+        HttpResponse<String> missingPlan = post(BASE + "/plans/" + UUID.randomUUID()
+                + "/prices/" + UUID.randomUUID() + "/archive", "");
+        assertEquals(404, missingPlan.statusCode(), missingPlan.body());
+
+        HttpResponse<String> noActivePrice = get(BASE + "/plans/" + planId
+                + "/active-price?currency=CNY&type=RECURRING");
+        assertEquals(404, noActivePrice.statusCode(), noActivePrice.body());
+        assertEquals("COMMON_NOT_FOUND", errorOf(noActivePrice.body()).get("code"));
+    }
+
+    @Test
     void invalidAmountReturnsInvalidArgument() throws Exception {
         String planId = createPlan("Invalid Amount Product");
 

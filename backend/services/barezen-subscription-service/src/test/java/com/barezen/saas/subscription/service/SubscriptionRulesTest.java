@@ -92,16 +92,66 @@ class SubscriptionRulesTest {
     @Test
     void onlyActiveSubscriptionCanBeCanceledOrResumed() {
         assertTrue(SubscriptionRules.canScheduleCancel(SubscriptionStatus.ACTIVE));
+        assertTrue(SubscriptionRules.canScheduleCancel(SubscriptionStatus.TRIALING));
         assertFalse(SubscriptionRules.canScheduleCancel(SubscriptionStatus.CANCELED));
         assertFalse(SubscriptionRules.canScheduleCancel(SubscriptionStatus.INCOMPLETE));
+        assertFalse(SubscriptionRules.canScheduleCancel(SubscriptionStatus.PAUSED));
 
         assertTrue(SubscriptionRules.canCancelNow(SubscriptionStatus.ACTIVE));
+        assertTrue(SubscriptionRules.canCancelNow(SubscriptionStatus.TRIALING));
         assertFalse(SubscriptionRules.canCancelNow(SubscriptionStatus.CANCELED));
+        assertFalse(SubscriptionRules.canCancelNow(SubscriptionStatus.EXPIRED));
 
         assertTrue(SubscriptionRules.canResume(SubscriptionStatus.ACTIVE, true));
         assertFalse(SubscriptionRules.canResume(SubscriptionStatus.ACTIVE, false));
         assertFalse(SubscriptionRules.canResume(SubscriptionStatus.CANCELED, true));
         assertFalse(SubscriptionRules.canResume(SubscriptionStatus.INCOMPLETE, true));
+    }
+
+    @Test
+    void pauseAndResumeRulesMatchStateMachine() {
+        assertTrue(SubscriptionRules.canPause(SubscriptionStatus.ACTIVE));
+        assertFalse(SubscriptionRules.canPause(SubscriptionStatus.TRIALING),
+                "试用期不允许暂停，避免试用无限延长");
+        assertFalse(SubscriptionRules.canPause(SubscriptionStatus.PAUSED));
+        assertFalse(SubscriptionRules.canPause(SubscriptionStatus.PAST_DUE));
+        assertFalse(SubscriptionRules.canPause(SubscriptionStatus.EXPIRED));
+        assertFalse(SubscriptionRules.canPause(SubscriptionStatus.CANCELED));
+
+        assertTrue(SubscriptionRules.canResumeFromPause(SubscriptionStatus.PAUSED));
+        assertFalse(SubscriptionRules.canResumeFromPause(SubscriptionStatus.ACTIVE));
+        assertFalse(SubscriptionRules.canResumeFromPause(SubscriptionStatus.EXPIRED));
+    }
+
+    @Test
+    void everyStatusHasExplicitTransitionExpectation() {
+        // 白盒枚举全覆盖：新增状态时必须同步更新本表，防止漏配转移规则
+        for (SubscriptionStatus status : SubscriptionStatus.values()) {
+            switch (status) {
+                case ACTIVE -> {
+                    assertTrue(SubscriptionRules.canCancelNow(status));
+                    assertTrue(SubscriptionRules.canScheduleCancel(status));
+                    assertTrue(SubscriptionRules.canPause(status));
+                    assertFalse(SubscriptionRules.canResumeFromPause(status));
+                }
+                case TRIALING -> {
+                    assertTrue(SubscriptionRules.canCancelNow(status));
+                    assertTrue(SubscriptionRules.canScheduleCancel(status));
+                    assertFalse(SubscriptionRules.canPause(status));
+                }
+                case PAUSED -> {
+                    assertTrue(SubscriptionRules.canResumeFromPause(status));
+                    assertFalse(SubscriptionRules.canCancelNow(status));
+                    assertFalse(SubscriptionRules.canPause(status));
+                }
+                case INCOMPLETE, PAST_DUE, EXPIRED, CANCELED -> {
+                    assertFalse(SubscriptionRules.canCancelNow(status));
+                    assertFalse(SubscriptionRules.canScheduleCancel(status));
+                    assertFalse(SubscriptionRules.canPause(status));
+                    assertFalse(SubscriptionRules.canResumeFromPause(status));
+                }
+            }
+        }
     }
 
     @Test

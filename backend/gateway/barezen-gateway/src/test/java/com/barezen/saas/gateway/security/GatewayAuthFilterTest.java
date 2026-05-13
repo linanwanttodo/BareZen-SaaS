@@ -262,6 +262,46 @@ class GatewayAuthFilterTest {
         assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
     }
 
+    @Test
+    void validTokenPassesPermissionsHeader() {
+        AtomicReference<String> permissions = new AtomicReference<>();
+        GatewayFilterChain chain = exchange -> {
+            permissions.set(exchange.getRequest().getHeaders()
+                    .getFirst(GatewayAuthFilter.PERMISSIONS_HEADER));
+            return Mono.empty();
+        };
+        ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/admin-api/v1/products")
+                        .header("Authorization", "Bearer " + tokenWithPermissions(
+                                "user-1", "ADMIN", "TENANT.READ", "TENANT.WRITE"))
+                        .header(GatewayAuthFilter.PERMISSIONS_HEADER, "FORGED.PERM")
+                        .build());
+
+        filter(true).filter(exchange, chain).block();
+
+        assertEquals("TENANT.READ,TENANT.WRITE", permissions.get());
+    }
+
+    private static String tokenWithPermissions(String subject, String role,
+                                               String... permissions) {
+        try {
+            String header = base64("{\"alg\":\"HS256\",\"typ\":\"JWT\"}");
+            String claims = base64("{\"sub\":\"" + subject + "\",\"iss\":\"barezen-identity\","
+                    + "\"aud\":\"barezen-api\",\"exp\":"
+                    + (System.currentTimeMillis() / 1000 + 600)
+                    + ",\"roles\":[\"" + role + "\"],\"perms\":[\""
+                    + String.join("\",\"", permissions) + "\"]}");
+            String signingInput = header + "." + claims;
+            Mac mac = Mac.getInstance(ALGORITHM);
+            mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), ALGORITHM));
+            String signature = Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(mac.doFinal(signingInput.getBytes(StandardCharsets.US_ASCII)));
+            return signingInput + "." + signature;
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
     private static String token(String subject, String... roles) {
         return tokenAt(subject, 600, roles);
     }

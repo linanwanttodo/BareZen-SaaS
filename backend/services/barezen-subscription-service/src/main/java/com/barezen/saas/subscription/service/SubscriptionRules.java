@@ -164,17 +164,33 @@ public final class SubscriptionRules {
     }
 
     /**
-     * 只有 ACTIVE 订阅可以计划在周期结束时取消。
+     * 只有 ACTIVE 或 TRIALING 订阅可以计划在周期结束时取消。
      */
     public static boolean canScheduleCancel(SubscriptionStatus status) {
+        return status == SubscriptionStatus.ACTIVE
+                || status == SubscriptionStatus.TRIALING;
+    }
+
+    /**
+     * 只有 ACTIVE 或 TRIALING 订阅可以立即取消。
+     */
+    public static boolean canCancelNow(SubscriptionStatus status) {
+        return status == SubscriptionStatus.ACTIVE
+                || status == SubscriptionStatus.TRIALING;
+    }
+
+    /**
+     * 只有 ACTIVE 订阅可以暂停。试用中不允许暂停，避免试用无限延长。
+     */
+    public static boolean canPause(SubscriptionStatus status) {
         return status == SubscriptionStatus.ACTIVE;
     }
 
     /**
-     * 只有 ACTIVE 订阅可以立即取消。
+     * 只有 PAUSED 订阅可以恢复运行。
      */
-    public static boolean canCancelNow(SubscriptionStatus status) {
-        return status == SubscriptionStatus.ACTIVE;
+    public static boolean canResumeFromPause(SubscriptionStatus status) {
+        return status == SubscriptionStatus.PAUSED;
     }
 
     /**

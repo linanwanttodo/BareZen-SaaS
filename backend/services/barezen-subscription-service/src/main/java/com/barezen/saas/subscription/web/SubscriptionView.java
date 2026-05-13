@@ -18,5 +18,6 @@ public record SubscriptionView(
         boolean cancelAtPeriodEnd,
         Instant createdAt,
         Instant updatedAt,
-        Instant canceledAt) {
+        Instant canceledAt,
+        Instant pausedAt) {
 }

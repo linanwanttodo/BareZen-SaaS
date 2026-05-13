@@ -26,6 +26,9 @@ public interface SubscriptionRepository extends JpaRepository<SubscriptionEntity
             findTop50ByStatusAndCurrentPeriodEndLessThanEqualOrderByCurrentPeriodEndAsc(
                     SubscriptionStatus status, Instant now);
 
+    List<SubscriptionEntity> findTop50ByStatusAndUpdatedAtLessThanEqualOrderByUpdatedAtAsc(
+            SubscriptionStatus status, Instant cutoff);
+
     /**
      * 悲观写锁读取订阅，周期到期处理时串行化同一订阅。
      */

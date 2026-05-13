@@ -179,7 +179,7 @@ public class CheckoutService {
 
         CompleteCheckoutSessionRequest completeRequest = new CompleteCheckoutSessionRequest(
                 paymentReferenceOf(request, intent), detail.billingInterval(),
-                detail.intervalCount());
+                detail.intervalCount(), false);
         SubscriptionView subscription = expired
                 ? subscriptionService.completePaidCheckoutSession(sessionId, completeRequest)
                 : subscriptionService.completeCheckoutSession(sessionId, completeRequest);

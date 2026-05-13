@@ -207,7 +207,8 @@ public class SubscriptionService {
         subscription.setCustomerId(session.getCustomerId());
         subscription.setPlanId(session.getPlanId());
         subscription.setPriceId(session.getPriceId());
-        subscription.setStatus(SubscriptionStatus.ACTIVE);
+        subscription.setStatus(request.isTrial()
+                ? SubscriptionStatus.TRIALING : SubscriptionStatus.ACTIVE);
         subscription.setCurrentPeriodStart(now);
         subscription.setCurrentPeriodEnd(
                 SubscriptionRules.periodEnd(now, billingInterval, intervalCount));
@@ -222,9 +223,11 @@ public class SubscriptionService {
         checkoutSessionRepository.save(session);
 
         appendEvent(subscription.getId(), SubscriptionEventType.CREATED,
-                checkoutSessionDetail(session.getId()));
+                checkoutSessionDetail(session.getId())
+                        + (request.isTrial() ? ";trial=true" : ""));
         subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_CREATED,
-                subscription, checkoutSessionDetail(session.getId()));
+                subscription, checkoutSessionDetail(session.getId())
+                        + (request.isTrial() ? ";trial=true" : ""));
         return toView(subscription);
     }
 
@@ -344,6 +347,69 @@ public class SubscriptionService {
     }
 
     /**
+     * 暂停订阅。只有 ACTIVE 订阅可以暂停；暂停期间周期冻结，
+     * 恢复时以暂停时长顺延周期。试用中不允许暂停，避免试用无限延长。
+     */
+    @Transactional
+    public SubscriptionView pauseSubscription(UUID subscriptionId) {
+        SubscriptionEntity subscription = subscriptionRepository
+                .findByIdForUpdate(requireId(subscriptionId, "subscriptionId"))
+                .orElseThrow(SubscriptionService::subscriptionNotFound);
+        if (subscription.getStatus() == SubscriptionStatus.PAUSED) {
+            return toView(subscription);
+        }
+        if (!SubscriptionRules.canPause(subscription.getStatus())) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "当前订阅不能暂停",
+                    Map.of("status", "只有 ACTIVE 订阅可以暂停"));
+        }
+        Instant now = Instant.now();
+        subscription.setStatus(SubscriptionStatus.PAUSED);
+        subscription.setPausedAt(now);
+        subscription.setUpdatedAt(now);
+        subscriptionRepository.save(subscription);
+        appendEvent(subscription.getId(), SubscriptionEventType.PAUSED,
+                "periodEnd=" + subscription.getCurrentPeriodEnd());
+        subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_PAUSED,
+                subscription, "periodEnd=" + subscription.getCurrentPeriodEnd());
+        return toView(subscription);
+    }
+
+    /**
+     * 从暂停恢复订阅。周期起点顺延暂停时长，保证计费周期完整。
+     */
+    @Transactional
+    public SubscriptionView resumePausedSubscription(UUID subscriptionId) {
+        SubscriptionEntity subscription = subscriptionRepository
+                .findByIdForUpdate(requireId(subscriptionId, "subscriptionId"))
+                .orElseThrow(SubscriptionService::subscriptionNotFound);
+        if (subscription.getStatus() != SubscriptionStatus.PAUSED) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "当前订阅不在暂停状态",
+                    Map.of("status", "只有 PAUSED 订阅可以恢复"));
+        }
+        Instant now = Instant.now();
+        Duration paused = subscription.getPausedAt() == null
+                ? Duration.ZERO : Duration.between(subscription.getPausedAt(), now);
+        if (subscription.getCurrentPeriodStart() != null
+                && subscription.getCurrentPeriodEnd() != null) {
+            subscription.setCurrentPeriodStart(
+                    subscription.getCurrentPeriodStart().plus(paused));
+            subscription.setCurrentPeriodEnd(
+                    subscription.getCurrentPeriodEnd().plus(paused));
+        }
+        subscription.setStatus(SubscriptionStatus.ACTIVE);
+        subscription.setPausedAt(null);
+        subscription.setUpdatedAt(now);
+        subscriptionRepository.save(subscription);
+        appendEvent(subscription.getId(), SubscriptionEventType.RESUMED,
+                "fromPause;pausedSeconds=" + paused.getSeconds());
+        subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_RESUMED,
+                subscription, "fromPause;pausedSeconds=" + paused.getSeconds());
+        return toView(subscription);
+    }
+
+    /**
      * 续费订阅：以当前周期长度为新周期，状态恢复为 ACTIVE。
      */
     @Transactional
@@ -388,20 +454,28 @@ public class SubscriptionService {
     }
 
     /**
-     * 列出已到周期结束时间的 ACTIVE 订阅，供定时任务处理。
+     * 列出已到周期结束时间的 ACTIVE 或 TRIALING 订阅，供定时任务处理。
      */
     @Transactional(readOnly = true)
     public List<UUID> findDueSubscriptionIds() {
-        return subscriptionRepository
+        Instant now = Instant.now();
+        List<UUID> ids = new java.util.ArrayList<>();
+        ids.addAll(subscriptionRepository
                 .findTop50ByStatusAndCurrentPeriodEndLessThanEqualOrderByCurrentPeriodEndAsc(
-                        SubscriptionStatus.ACTIVE, Instant.now())
-                .stream()
-                .map(SubscriptionEntity::getId)
-                .toList();
+                        SubscriptionStatus.ACTIVE, now)
+                .stream().map(SubscriptionEntity::getId).toList());
+        ids.addAll(subscriptionRepository
+                .findTop50ByStatusAndCurrentPeriodEndLessThanEqualOrderByCurrentPeriodEndAsc(
+                        SubscriptionStatus.TRIALING, now)
+                .stream().map(SubscriptionEntity::getId).toList());
+        return ids;
     }
 
     /**
-     * 处理单条到期订阅：已计划取消的转为 CANCELED，其余进入 PAST_DUE。
+     * 处理单条到期订阅。
+     *
+     * <p>ACTIVE 已计划取消的转为 CANCELED，其余进入 PAST_DUE；
+     * TRIALING 试用到期进入 PAST_DUE（试用无续费扣款，直接待处理）。</p>
      */
     @Transactional
     public SubscriptionView processDueSubscription(UUID subscriptionId) {
@@ -409,12 +483,14 @@ public class SubscriptionService {
                 .findByIdForUpdate(requireId(subscriptionId, "subscriptionId"))
                 .orElseThrow(SubscriptionService::subscriptionNotFound);
         Instant now = Instant.now();
-        if (subscription.getStatus() != SubscriptionStatus.ACTIVE
-                || subscription.getCurrentPeriodEnd().isAfter(now)) {
+        boolean activeOrTrialing = subscription.getStatus() == SubscriptionStatus.ACTIVE
+                || subscription.getStatus() == SubscriptionStatus.TRIALING;
+        if (!activeOrTrialing || subscription.getCurrentPeriodEnd().isAfter(now)) {
             return toView(subscription);
         }
 
-        if (subscription.isCancelAtPeriodEnd()) {
+        if (subscription.getStatus() == SubscriptionStatus.ACTIVE
+                && subscription.isCancelAtPeriodEnd()) {
             subscription.setStatus(SubscriptionStatus.CANCELED);
             subscription.setCancelAtPeriodEnd(false);
             subscription.setCanceledAt(now);
@@ -423,15 +499,49 @@ public class SubscriptionService {
             appendEvent(subscription.getId(), SubscriptionEventType.CANCELED, "periodEnded");
             subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_CANCELED,
                     subscription, "periodEnded");
-        } else {
-            subscription.setStatus(SubscriptionStatus.PAST_DUE);
-            subscription.setUpdatedAt(now);
-            subscriptionRepository.save(subscription);
-            appendEvent(subscription.getId(), SubscriptionEventType.PAST_DUE,
-                    "periodEnd=" + subscription.getCurrentPeriodEnd());
-            subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_PAST_DUE,
-                    subscription, "periodEnd=" + subscription.getCurrentPeriodEnd());
+            return toView(subscription);
         }
+
+        subscription.setStatus(SubscriptionStatus.PAST_DUE);
+        subscription.setUpdatedAt(now);
+        subscriptionRepository.save(subscription);
+        appendEvent(subscription.getId(), SubscriptionEventType.PAST_DUE,
+                "periodEnd=" + subscription.getCurrentPeriodEnd());
+        subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_PAST_DUE,
+                subscription, "periodEnd=" + subscription.getCurrentPeriodEnd());
+        return toView(subscription);
+    }
+
+    /**
+     * 将超过宽限期的 PAST_DUE 订阅标记为 EXPIRED。
+     */
+    @Transactional(readOnly = true)
+    public List<UUID> findExpirableSubscriptionIds(Duration gracePeriod) {
+        Instant cutoff = Instant.now().minus(gracePeriod);
+        return subscriptionRepository
+                .findTop50ByStatusAndUpdatedAtLessThanEqualOrderByUpdatedAtAsc(
+                        SubscriptionStatus.PAST_DUE, cutoff)
+                .stream().map(SubscriptionEntity::getId).toList();
+    }
+
+    /**
+     * 过期单条订阅：PAST_DUE 超过宽限期后进入 EXPIRED。
+     */
+    @Transactional
+    public SubscriptionView expireSubscription(UUID subscriptionId) {
+        SubscriptionEntity subscription = subscriptionRepository
+                .findByIdForUpdate(requireId(subscriptionId, "subscriptionId"))
+                .orElseThrow(SubscriptionService::subscriptionNotFound);
+        if (subscription.getStatus() != SubscriptionStatus.PAST_DUE) {
+            return toView(subscription);
+        }
+        Instant now = Instant.now();
+        subscription.setStatus(SubscriptionStatus.EXPIRED);
+        subscription.setUpdatedAt(now);
+        subscriptionRepository.save(subscription);
+        appendEvent(subscription.getId(), SubscriptionEventType.EXPIRED, "gracePeriodEnded");
+        subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_EXPIRED,
+                subscription, "gracePeriodEnded");
         return toView(subscription);
     }
 
@@ -510,7 +620,7 @@ public class SubscriptionService {
                 subscription.getStatus().name(), subscription.getCurrentPeriodStart(),
                 subscription.getCurrentPeriodEnd(), subscription.isCancelAtPeriodEnd(),
                 subscription.getCreatedAt(), subscription.getUpdatedAt(),
-                subscription.getCanceledAt());
+                subscription.getCanceledAt(), subscription.getPausedAt());
     }
 
     private static BareZenException invalid(String field, String hint) {

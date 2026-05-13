@@ -3,10 +3,13 @@ package com.barezen.saas.subscription;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.barezen.saas.subscription.checkout.CheckoutSessionEntity;
 import com.barezen.saas.subscription.checkout.CheckoutSessionRepository;
+import com.barezen.saas.subscription.subscription.SubscriptionEntity;
+import com.barezen.saas.subscription.subscription.SubscriptionRepository;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -65,6 +68,9 @@ class SubscriptionApiTest {
 
     @Autowired
     private CheckoutSessionRepository checkoutSessionRepository;
+
+    @Autowired
+    private SubscriptionRepository subscriptionRepository;
 
     @Test
     void createsCustomerAndReturnsActiveView() throws Exception {
@@ -287,6 +293,129 @@ class SubscriptionApiTest {
         Map<String, Object> data = dataOf(response.body());
         assertEquals("ACTIVE", data.get("status"));
         assertFalse((Boolean) data.get("cancelAtPeriodEnd"));
+    }
+
+    @Test
+    void pausesAndResumesSubscriptionWithPeriodShift() throws Exception {
+        Fixture fixture = newSubscription();
+        Map<String, Object> before = fixture.subscription();
+        Instant periodEnd = Instant.parse((String) before.get("currentPeriodEnd"));
+
+        HttpResponse<String> paused = post(BASE + "/subscriptions/"
+                + fixture.subscriptionId() + "/pause", "");
+        assertEquals(200, paused.statusCode(), paused.body());
+        assertEquals("PAUSED", dataOf(paused.body()).get("status"));
+        assertNotNull(dataOf(paused.body()).get("pausedAt"));
+
+        HttpResponse<String> again = post(BASE + "/subscriptions/"
+                + fixture.subscriptionId() + "/pause", "");
+        assertEquals(200, again.statusCode(), again.body());
+
+        HttpResponse<String> resumed = post(BASE + "/subscriptions/"
+                + fixture.subscriptionId() + "/resume-pause", "");
+        assertEquals(200, resumed.statusCode(), resumed.body());
+        Map<String, Object> after = dataOf(resumed.body());
+        assertEquals("ACTIVE", after.get("status"));
+        assertNull(after.get("pausedAt"));
+        assertTrue(Instant.parse((String) after.get("currentPeriodEnd"))
+                .isAfter(periodEnd));
+
+        HttpResponse<String> pausedView = get(BASE + "/subscriptions/"
+                + fixture.subscriptionId());
+        assertEquals("ACTIVE", dataOf(pausedView.body()).get("status"));
+    }
+
+    @Test
+    void pausingTrialingSubscriptionReturnsConflict() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "Trial Customer");
+        String sessionId = createCheckoutSession(tenantId, customerId);
+        HttpResponse<String> completed = post(BASE + "/checkout-sessions/" + sessionId
+                        + "/complete",
+                MAPPER.writeValueAsString(Map.of(
+                        "paymentReference", "pay_" + UUID.randomUUID(),
+                        "billingInterval", "MONTH",
+                        "intervalCount", 1,
+                        "trial", true)));
+        assertEquals(200, completed.statusCode(), completed.body());
+        assertEquals("TRIALING", dataOf(completed.body()).get("status"));
+        String subscriptionId = (String) dataOf(completed.body()).get("id");
+
+        HttpResponse<String> paused = post(BASE + "/subscriptions/"
+                + subscriptionId + "/pause", "");
+        assertEquals(409, paused.statusCode(), paused.body());
+
+        HttpResponse<String> canceled = post(BASE + "/subscriptions/"
+                + subscriptionId + "/cancel",
+                MAPPER.writeValueAsString(Map.of("atPeriodEnd", false)));
+        assertEquals(200, canceled.statusCode(), canceled.body());
+    }
+
+    @Test
+    void expiringPastDueSubscriptionAfterGrace() throws Exception {
+        Fixture active = newSubscription();
+        SubscriptionEntity subscription = subscriptionRepository
+                .findById(UUID.fromString(active.subscriptionId())).orElseThrow();
+        subscription.setCurrentPeriodEnd(Instant.now().minusSeconds(60));
+        subscriptionRepository.save(subscription);
+
+        HttpResponse<String> due = post(BASE + "/subscriptions/"
+                + active.subscriptionId() + "/process-due", "");
+        assertEquals(200, due.statusCode(), due.body());
+        assertEquals("PAST_DUE", dataOf(due.body()).get("status"));
+
+        HttpResponse<String> expired = post(BASE + "/subscriptions/"
+                + active.subscriptionId() + "/expire", "");
+        assertEquals(200, expired.statusCode(), expired.body());
+        assertEquals("EXPIRED", dataOf(expired.body()).get("status"));
+
+        HttpResponse<String> secondExpire = post(BASE + "/subscriptions/"
+                + active.subscriptionId() + "/expire", "");
+        assertEquals("EXPIRED", dataOf(secondExpire.body()).get("status"));
+    }
+
+    @Test
+    void pauseAndResumeRejectWrongStates() throws Exception {
+        Fixture fixture = newSubscription();
+
+        HttpResponse<String> resumeNotPaused = post(BASE + "/subscriptions/"
+                + fixture.subscriptionId() + "/resume-pause", "");
+        assertEquals(409, resumeNotPaused.statusCode(), resumeNotPaused.body());
+
+        assertEquals(200, post(BASE + "/subscriptions/"
+                + fixture.subscriptionId() + "/cancel",
+                MAPPER.writeValueAsString(Map.of("atPeriodEnd", false))).statusCode());
+
+        HttpResponse<String> pauseCanceled = post(BASE + "/subscriptions/"
+                + fixture.subscriptionId() + "/pause", "");
+        assertEquals(409, pauseCanceled.statusCode(), pauseCanceled.body());
+    }
+
+    @Test
+    void trialingSubscriptionBecomesPastDueWhenPeriodEnds() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "Trial Due Customer");
+        String sessionId = createCheckoutSession(tenantId, customerId);
+        HttpResponse<String> completed = post(BASE + "/checkout-sessions/" + sessionId
+                        + "/complete",
+                MAPPER.writeValueAsString(Map.of(
+                        "paymentReference", "pay_" + UUID.randomUUID(),
+                        "billingInterval", "MONTH",
+                        "intervalCount", 1,
+                        "trial", true)));
+        assertEquals(200, completed.statusCode(), completed.body());
+        String subscriptionId = (String) dataOf(completed.body()).get("id");
+
+        SubscriptionEntity subscription = subscriptionRepository
+                .findById(UUID.fromString(subscriptionId)).orElseThrow();
+        subscription.setCurrentPeriodEnd(Instant.now().minusSeconds(60));
+        subscriptionRepository.save(subscription);
+
+        HttpResponse<String> due = post(BASE + "/subscriptions/"
+                + subscriptionId + "/process-due", "");
+
+        assertEquals(200, due.statusCode(), due.body());
+        assertEquals("PAST_DUE", dataOf(due.body()).get("status"));
     }
 
     @Test

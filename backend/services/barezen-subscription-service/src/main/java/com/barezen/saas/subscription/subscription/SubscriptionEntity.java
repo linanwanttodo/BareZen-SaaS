@@ -54,6 +54,12 @@ public class SubscriptionEntity {
     @Column(name = "canceled_at")
     private Instant canceledAt;
 
+    /**
+     * 暂停时间点，恢复时用于顺延周期。非暂停状态为 null。
+     */
+    @Column(name = "paused_at")
+    private Instant pausedAt;
+
     public UUID getId() {
         return id;
     }
@@ -148,5 +154,13 @@ public class SubscriptionEntity {
 
     public void setCanceledAt(Instant canceledAt) {
         this.canceledAt = canceledAt;
+    }
+
+    public Instant getPausedAt() {
+        return pausedAt;
+    }
+
+    public void setPausedAt(Instant pausedAt) {
+        this.pausedAt = pausedAt;
     }
 }
