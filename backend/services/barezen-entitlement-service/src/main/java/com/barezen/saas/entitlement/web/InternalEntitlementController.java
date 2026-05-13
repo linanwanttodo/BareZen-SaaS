@@ -1,6 +1,7 @@
 package com.barezen.saas.entitlement.web;
 
 import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
 import com.barezen.saas.entitlement.service.EntitlementService;
@@ -36,22 +37,26 @@ public class InternalEntitlementController {
     }
 
     @PostMapping("/features")
+    @RequiresPermission("ENTITLEMENT.WRITE")
     public ApiResponse<FeatureView> createFeature(
             @RequestBody(required = false) CreateFeatureRequest request) {
         return ApiResponse.ok(entitlementService.createFeature(request));
     }
 
     @GetMapping("/features")
+    @RequiresPermission("ENTITLEMENT.READ")
     public ApiResponse<List<FeatureView>> listFeatures() {
         return ApiResponse.ok(entitlementService.listFeatures());
     }
 
     @GetMapping("/features/{code}")
+    @RequiresPermission("ENTITLEMENT.READ")
     public ApiResponse<FeatureView> findFeature(@PathVariable String code) {
         return ApiResponse.ok(entitlementService.findFeature(code));
     }
 
     @PostMapping("/plans/{planId}/features")
+    @RequiresPermission("ENTITLEMENT.WRITE")
     public ApiResponse<PlanFeatureView> bindPlanFeature(
             @PathVariable String planId,
             @RequestBody(required = false) CreatePlanFeatureRequest request) {
@@ -60,18 +65,21 @@ public class InternalEntitlementController {
     }
 
     @GetMapping("/plans/{planId}/features")
+    @RequiresPermission("ENTITLEMENT.READ")
     public ApiResponse<List<PlanFeatureView>> listPlanFeatures(@PathVariable String planId) {
         return ApiResponse.ok(entitlementService.listPlanFeatures(
                 parseUuid(planId, "planId", "套餐 ID")));
     }
 
     @PostMapping("/entitlements/grant")
+    @RequiresPermission("ENTITLEMENT.WRITE")
     public ApiResponse<EntitlementView> grant(
             @RequestBody(required = false) GrantEntitlementRequest request) {
         return ApiResponse.ok(entitlementService.grant(request));
     }
 
     @GetMapping("/entitlements")
+    @RequiresPermission("ENTITLEMENT.READ")
     public ResponseEntity<ApiResponse<List<EntitlementView>>> listEntitlements(
             @RequestParam(required = false) String customerId,
             @RequestParam(defaultValue = "0") int page,
@@ -86,12 +94,14 @@ public class InternalEntitlementController {
     }
 
     @PostMapping("/entitlements/check")
+    @RequiresPermission("ENTITLEMENT.READ")
     public ApiResponse<EntitlementCheckView> check(
             @RequestBody(required = false) CheckEntitlementRequest request) {
         return ApiResponse.ok(entitlementService.check(request));
     }
 
     @PostMapping("/entitlements/consume")
+    @RequiresPermission("ENTITLEMENT.WRITE")
     public ApiResponse<EntitlementCheckView> consume(
             @RequestBody(required = false) ConsumeEntitlementRequest request) {
         return ApiResponse.ok(entitlementService.consume(request));

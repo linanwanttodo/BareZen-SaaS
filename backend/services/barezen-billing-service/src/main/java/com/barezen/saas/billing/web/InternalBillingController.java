@@ -1,6 +1,7 @@
 package com.barezen.saas.billing.web;
 
 import com.barezen.saas.billing.service.BillingService;
+import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
@@ -35,17 +36,20 @@ public class InternalBillingController {
     }
 
     @PostMapping("/invoices")
+    @RequiresPermission("BILLING.WRITE")
     public ApiResponse<InvoiceView> createInvoice(
             @RequestBody(required = false) CreateInvoiceRequest request) {
         return ApiResponse.ok(billingService.createInvoice(request));
     }
 
     @GetMapping("/invoices/{id}")
+    @RequiresPermission("BILLING.READ")
     public ApiResponse<InvoiceView> findInvoiceById(@PathVariable String id) {
         return ApiResponse.ok(billingService.findInvoiceById(parseUuid(id, "账单 ID")));
     }
 
     @GetMapping(value = "/invoices", params = "customerId")
+    @RequiresPermission("BILLING.READ")
     public ResponseEntity<ApiResponse<List<InvoiceView>>> listInvoicesByCustomer(
             @RequestParam String customerId,
             @RequestParam(defaultValue = "0") int page,
@@ -60,11 +64,13 @@ public class InternalBillingController {
     }
 
     @GetMapping(value = "/invoices", params = "number")
+    @RequiresPermission("BILLING.READ")
     public ApiResponse<InvoiceView> findInvoiceByNumber(@RequestParam String number) {
         return ApiResponse.ok(billingService.findInvoiceByNumber(number));
     }
 
     @PostMapping("/invoices/{id}/lines")
+    @RequiresPermission("BILLING.WRITE")
     public ApiResponse<InvoiceView> addLine(
             @PathVariable String id,
             @RequestBody(required = false) AddInvoiceLineRequest request) {
@@ -72,6 +78,7 @@ public class InternalBillingController {
     }
 
     @DeleteMapping("/invoices/{id}/lines/{lineId}")
+    @RequiresPermission("BILLING.WRITE")
     public ApiResponse<Void> deleteLine(@PathVariable String id,
                                         @PathVariable String lineId) {
         billingService.deleteLine(parseUuid(id, "账单 ID"),
@@ -80,11 +87,13 @@ public class InternalBillingController {
     }
 
     @PostMapping("/invoices/{id}/finalize")
+    @RequiresPermission("BILLING.WRITE")
     public ApiResponse<InvoiceView> finalizeInvoice(@PathVariable String id) {
         return ApiResponse.ok(billingService.finalizeInvoice(parseUuid(id, "账单 ID")));
     }
 
     @PostMapping("/invoices/{id}/mark-paid")
+    @RequiresPermission("BILLING.WRITE")
     public ApiResponse<InvoiceView> markPaid(
             @PathVariable String id,
             @RequestBody(required = false) MarkInvoicePaidRequest request) {
@@ -92,6 +101,7 @@ public class InternalBillingController {
     }
 
     @PostMapping("/invoices/{id}/void")
+    @RequiresPermission("BILLING.WRITE")
     public ApiResponse<InvoiceView> voidInvoice(@PathVariable String id) {
         return ApiResponse.ok(billingService.voidInvoice(parseUuid(id, "账单 ID")));
     }

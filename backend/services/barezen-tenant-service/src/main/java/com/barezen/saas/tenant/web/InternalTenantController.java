@@ -3,6 +3,7 @@ package com.barezen.saas.tenant.web;
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.tenant.tenant.TenantService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -36,21 +37,25 @@ public class InternalTenantController {
     }
 
     @PostMapping
+    @RequiresPermission("TENANT.WRITE")
     public ApiResponse<TenantView> createTenant(@Valid @RequestBody CreateTenantRequest request) {
         return ApiResponse.ok(tenantService.createTenant(request));
     }
 
     @GetMapping("/{id}")
+    @RequiresPermission("TENANT.READ")
     public ApiResponse<TenantView> findById(@PathVariable String id) {
         return ApiResponse.ok(tenantService.findById(parseTenantId(id)));
     }
 
     @GetMapping(params = "slug")
+    @RequiresPermission("TENANT.READ")
     public ApiResponse<TenantView> findBySlug(@RequestParam String slug) {
         return ApiResponse.ok(tenantService.findBySlug(slug));
     }
 
     @GetMapping
+    @RequiresPermission("TENANT.READ")
     public ResponseEntity<ApiResponse<List<TenantView>>> listTenants(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -63,17 +68,20 @@ public class InternalTenantController {
     }
 
     @PostMapping("/{id}/members")
+    @RequiresPermission("TENANT.WRITE")
     public ApiResponse<MemberView> addMember(@PathVariable String id,
                                              @Valid @RequestBody AddMemberRequest request) {
         return ApiResponse.ok(tenantService.addMember(parseTenantId(id), request));
     }
 
     @GetMapping("/{id}/members")
+    @RequiresPermission("TENANT.READ")
     public ApiResponse<List<MemberView>> listMembers(@PathVariable String id) {
         return ApiResponse.ok(tenantService.listMembers(parseTenantId(id)));
     }
 
     @PostMapping("/{id}/applications/{applicationId}/rotate-key")
+    @RequiresPermission("TENANT.WRITE")
     public ApiResponse<ApplicationView> rotateApiKey(
             @PathVariable String id, @PathVariable String applicationId,
             @RequestHeader(value = "X-BareZen-User-Id", required = false) String actor) {
@@ -82,6 +90,7 @@ public class InternalTenantController {
     }
 
     @PostMapping("/{id}/applications/{applicationId}/disable")
+    @RequiresPermission("TENANT.WRITE")
     public ApiResponse<ApplicationView> disableApplication(
             @PathVariable String id, @PathVariable String applicationId,
             @RequestHeader(value = "X-BareZen-User-Id", required = false) String actor) {
@@ -90,6 +99,7 @@ public class InternalTenantController {
     }
 
     @GetMapping("/applications/verify")
+    @RequiresPermission("TENANT.READ")
     public ApiResponse<ApplicationView> verifyApiKey(
             @RequestHeader(value = "X-Api-Key", required = false) String apiKey) {
         return ApiResponse.ok(tenantService.verifyApiKey(apiKey)
@@ -99,6 +109,7 @@ public class InternalTenantController {
     }
 
     @PostMapping("/{id}/applications")
+    @RequiresPermission("TENANT.WRITE")
     public ApiResponse<ApplicationView> createApplication(
             @PathVariable String id, @Valid @RequestBody CreateApplicationRequest request,
             @RequestHeader(value = "X-BareZen-User-Id", required = false) String actor) {
@@ -107,6 +118,7 @@ public class InternalTenantController {
     }
 
     @GetMapping("/{id}/applications")
+    @RequiresPermission("TENANT.READ")
     public ResponseEntity<ApiResponse<List<ApplicationView>>> listApplications(
             @PathVariable String id,
             @RequestParam(defaultValue = "0") int page,
@@ -120,6 +132,7 @@ public class InternalTenantController {
     }
 
     @GetMapping("/{id}/applications/{applicationId}/audit")
+    @RequiresPermission("TENANT.READ")
     public ApiResponse<java.util.List<ApplicationAuditView>> listAudit(
             @PathVariable String id, @PathVariable String applicationId) {
         return ApiResponse.ok(tenantService.listAudit(parseTenantId(id),

@@ -1,6 +1,7 @@
 package com.barezen.saas.subscription.web;
 
 import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
 import com.barezen.saas.subscription.service.SubscriptionService;
@@ -35,17 +36,20 @@ public class InternalSubscriptionController {
     }
 
     @PostMapping("/customers")
+    @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<CustomerView> createCustomer(
             @Valid @RequestBody CreateCustomerRequest request) {
         return ApiResponse.ok(subscriptionService.createCustomer(request));
     }
 
     @GetMapping("/customers/{id}")
+    @RequiresPermission("SUBSCRIPTION.READ")
     public ApiResponse<CustomerView> findCustomerById(@PathVariable String id) {
         return ApiResponse.ok(subscriptionService.findCustomerById(parseUuid(id, "客户 ID")));
     }
 
     @GetMapping(value = "/customers", params = {"email", "tenantId"})
+    @RequiresPermission("SUBSCRIPTION.READ")
     public ApiResponse<CustomerView> findCustomerByEmail(@RequestParam String email,
                                                          @RequestParam String tenantId) {
         return ApiResponse.ok(subscriptionService.findCustomerByEmail(
@@ -53,18 +57,21 @@ public class InternalSubscriptionController {
     }
 
     @PostMapping("/checkout-sessions")
+    @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<CheckoutSessionView> createCheckoutSession(
             @Valid @RequestBody CreateCheckoutSessionRequest request) {
         return ApiResponse.ok(subscriptionService.createCheckoutSession(request));
     }
 
     @GetMapping("/checkout-sessions/{id}")
+    @RequiresPermission("SUBSCRIPTION.READ")
     public ApiResponse<CheckoutSessionView> findCheckoutSessionById(@PathVariable String id) {
         return ApiResponse.ok(subscriptionService.findCheckoutSessionById(
                 parseUuid(id, "结账会话 ID")));
     }
 
     @PostMapping("/checkout-sessions/{id}/complete")
+    @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<SubscriptionView> completeCheckoutSession(
             @PathVariable String id,
             @Valid @RequestBody CompleteCheckoutSessionRequest request) {
@@ -73,12 +80,14 @@ public class InternalSubscriptionController {
     }
 
     @GetMapping("/subscriptions/{id}")
+    @RequiresPermission("SUBSCRIPTION.READ")
     public ApiResponse<SubscriptionView> findSubscriptionById(@PathVariable String id) {
         return ApiResponse.ok(subscriptionService.findSubscriptionById(
                 parseUuid(id, "订阅 ID")));
     }
 
     @GetMapping("/subscriptions")
+    @RequiresPermission("SUBSCRIPTION.READ")
     public ResponseEntity<ApiResponse<List<SubscriptionView>>> listSubscriptionsByCustomer(
             @RequestParam String customerId,
             @RequestParam(defaultValue = "0") int page,
@@ -93,6 +102,7 @@ public class InternalSubscriptionController {
     }
 
     @PostMapping("/subscriptions/{id}/cancel")
+    @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<SubscriptionView> cancelSubscription(
             @PathVariable String id,
             @Valid @RequestBody CancelSubscriptionRequest request) {
@@ -101,6 +111,7 @@ public class InternalSubscriptionController {
     }
 
     @PostMapping("/subscriptions/{id}/renew")
+    @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<SubscriptionView> renewSubscription(
             @PathVariable String id,
             @RequestBody(required = false) RenewSubscriptionRequest request) {
@@ -109,6 +120,7 @@ public class InternalSubscriptionController {
     }
 
     @PostMapping("/subscriptions/{id}/resume")
+    @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<SubscriptionView> resumeSubscription(@PathVariable String id) {
         return ApiResponse.ok(subscriptionService.resumeSubscription(
                 parseUuid(id, "订阅 ID")));

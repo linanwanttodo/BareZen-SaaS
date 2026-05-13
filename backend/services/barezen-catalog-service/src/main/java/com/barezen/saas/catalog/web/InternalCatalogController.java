@@ -1,6 +1,7 @@
 package com.barezen.saas.catalog.web;
 
 import com.barezen.saas.catalog.catalog.CatalogService;
+import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
@@ -35,17 +36,20 @@ public class InternalCatalogController {
     }
 
     @PostMapping("/products")
+    @RequiresPermission("CATALOG.WRITE")
     public ApiResponse<ProductView> createProduct(
             @Valid @RequestBody CreateProductRequest request) {
         return ApiResponse.ok(catalogService.createProduct(request));
     }
 
     @GetMapping(value = "/products", params = "code")
+    @RequiresPermission("CATALOG.READ")
     public ApiResponse<ProductView> findProductByCode(@RequestParam String code) {
         return ApiResponse.ok(catalogService.findProductByCode(code));
     }
 
     @GetMapping("/products")
+    @RequiresPermission("CATALOG.READ")
     public ResponseEntity<ApiResponse<List<ProductView>>> listProducts(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -54,22 +58,26 @@ public class InternalCatalogController {
     }
 
     @GetMapping("/products/{id}")
+    @RequiresPermission("CATALOG.READ")
     public ApiResponse<ProductView> findProductById(@PathVariable String id) {
         return ApiResponse.ok(catalogService.findProductById(parseUuid(id, "产品 ID")));
     }
 
     @GetMapping("/products/{id}/detail")
+    @RequiresPermission("CATALOG.READ")
     public ApiResponse<ProductDetailView> productDetail(@PathVariable String id) {
         return ApiResponse.ok(catalogService.productDetail(parseUuid(id, "产品 ID")));
     }
 
     @PostMapping("/products/{productId}/plans")
+    @RequiresPermission("CATALOG.WRITE")
     public ApiResponse<PlanView> createPlan(@PathVariable String productId,
                                             @Valid @RequestBody CreatePlanRequest request) {
         return ApiResponse.ok(catalogService.createPlan(parseUuid(productId, "产品 ID"), request));
     }
 
     @GetMapping("/products/{productId}/plans")
+    @RequiresPermission("CATALOG.READ")
     public ResponseEntity<ApiResponse<List<PlanView>>> listPlans(
             @PathVariable String productId,
             @RequestParam(defaultValue = "0") int page,
@@ -78,12 +86,14 @@ public class InternalCatalogController {
     }
 
     @PostMapping("/plans/{planId}/prices")
+    @RequiresPermission("CATALOG.WRITE")
     public ApiResponse<PriceView> createPrice(@PathVariable String planId,
                                               @Valid @RequestBody CreatePriceRequest request) {
         return ApiResponse.ok(catalogService.createPrice(parseUuid(planId, "套餐 ID"), request));
     }
 
     @GetMapping("/plans/{planId}/prices")
+    @RequiresPermission("CATALOG.READ")
     public ResponseEntity<ApiResponse<List<PriceView>>> listPrices(
             @PathVariable String planId,
             @RequestParam(defaultValue = "0") int page,
@@ -92,6 +102,7 @@ public class InternalCatalogController {
     }
 
     @GetMapping("/checkout-detail")
+    @RequiresPermission("CATALOG.READ")
     public ApiResponse<CheckoutDetailView> checkoutDetail(@RequestParam String planId,
                                                           @RequestParam String priceId) {
         return ApiResponse.ok(catalogService.checkoutDetail(

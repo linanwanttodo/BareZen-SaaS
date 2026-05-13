@@ -1,6 +1,7 @@
 package com.barezen.saas.usage.web;
 
 import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
 import com.barezen.saas.usage.service.UsageService;
@@ -38,17 +39,20 @@ public class InternalUsageController {
     }
 
     @PostMapping("/meters")
+    @RequiresPermission("USAGE.WRITE")
     public ApiResponse<MeterView> createMeter(
             @RequestBody(required = false) CreateMeterRequest request) {
         return ApiResponse.ok(usageService.createMeter(request));
     }
 
     @GetMapping("/meters/{id}")
+    @RequiresPermission("USAGE.READ")
     public ApiResponse<MeterView> findMeter(@PathVariable String id) {
         return ApiResponse.ok(usageService.findMeter(parseUuid(id, "id", "计量项 ID")));
     }
 
     @GetMapping("/meters")
+    @RequiresPermission("USAGE.READ")
     public ResponseEntity<ApiResponse<List<MeterView>>> listMeters(
             @RequestParam(required = false) String tenantId,
             @RequestParam(defaultValue = "0") int page,
@@ -59,12 +63,14 @@ public class InternalUsageController {
     }
 
     @PostMapping("/events")
+    @RequiresPermission("USAGE.WRITE")
     public ApiResponse<UsageEventView> recordEvent(
             @RequestBody(required = false) CreateUsageEventRequest request) {
         return ApiResponse.ok(usageService.recordEvent(request));
     }
 
     @GetMapping("/events")
+    @RequiresPermission("USAGE.READ")
     public ResponseEntity<ApiResponse<List<UsageEventView>>> listEvents(
             @RequestParam(required = false) String meterId,
             @RequestParam(required = false) String customerId,
@@ -82,6 +88,7 @@ public class InternalUsageController {
     }
 
     @GetMapping("/aggregate")
+    @RequiresPermission("USAGE.READ")
     public ApiResponse<UsageAggregateView> aggregate(
             @RequestParam(required = false) String meterId,
             @RequestParam(required = false) String customerId,

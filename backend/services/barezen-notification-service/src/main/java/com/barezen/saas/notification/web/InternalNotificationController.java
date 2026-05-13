@@ -1,6 +1,7 @@
 package com.barezen.saas.notification.web;
 
 import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
 import com.barezen.saas.notification.service.NotificationService;
@@ -33,12 +34,14 @@ public class InternalNotificationController {
     }
 
     @PostMapping("/templates")
+    @RequiresPermission("NOTIFICATION.WRITE")
     public ApiResponse<TemplateView> createTemplate(
             @RequestBody(required = false) CreateTemplateRequest request) {
         return ApiResponse.ok(notificationService.createTemplate(request));
     }
 
     @GetMapping("/templates")
+    @RequiresPermission("NOTIFICATION.READ")
     public org.springframework.http.ResponseEntity<ApiResponse<List<TemplateView>>> listTemplates(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -52,17 +55,20 @@ public class InternalNotificationController {
     }
 
     @GetMapping("/templates/{code}")
+    @RequiresPermission("NOTIFICATION.READ")
     public ApiResponse<TemplateView> findTemplate(@PathVariable String code) {
         return ApiResponse.ok(notificationService.findTemplate(code));
     }
 
     @PostMapping("/messages")
+    @RequiresPermission("NOTIFICATION.WRITE")
     public ApiResponse<MessageView> createMessage(
             @RequestBody(required = false) CreateMessageRequest request) {
         return ApiResponse.ok(notificationService.createMessage(request));
     }
 
     @GetMapping("/messages")
+    @RequiresPermission("NOTIFICATION.READ")
     public org.springframework.http.ResponseEntity<ApiResponse<List<MessageView>>> listMessages(
             @RequestParam(required = false) String tenantId,
             @RequestParam(defaultValue = "0") int page,
@@ -78,12 +84,14 @@ public class InternalNotificationController {
     }
 
     @GetMapping("/messages/{id}")
+    @RequiresPermission("NOTIFICATION.READ")
     public ApiResponse<MessageView> findMessage(@PathVariable String id) {
         return ApiResponse.ok(notificationService.findMessage(
                 parseUuid(id, "messageId", "消息 ID")));
     }
 
     @PostMapping("/messages/{id}/send")
+    @RequiresPermission("NOTIFICATION.WRITE")
     public ApiResponse<MessageView> sendMessage(@PathVariable String id) {
         return ApiResponse.ok(notificationService.sendMessage(
                 parseUuid(id, "messageId", "消息 ID")));

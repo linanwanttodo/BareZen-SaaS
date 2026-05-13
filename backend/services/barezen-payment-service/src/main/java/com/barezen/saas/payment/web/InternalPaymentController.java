@@ -1,6 +1,7 @@
 package com.barezen.saas.payment.web;
 
 import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
 import com.barezen.saas.payment.provider.AlipayProvider;
@@ -53,23 +54,27 @@ public class InternalPaymentController {
     }
 
     @PostMapping("/intents")
+    @RequiresPermission("PAYMENT.WRITE")
     public ApiResponse<PaymentIntentView> createIntent(
             @Valid @RequestBody CreatePaymentIntentRequest request) {
         return ApiResponse.ok(paymentService.createIntent(request));
     }
 
     @GetMapping("/intents/{id}")
+    @RequiresPermission("PAYMENT.READ")
     public ApiResponse<PaymentIntentView> findIntentById(@PathVariable String id) {
         return ApiResponse.ok(paymentService.findIntentById(parseUuid(id, "支付意图 ID")));
     }
 
     @GetMapping(value = "/intents", params = "idempotencyKey")
+    @RequiresPermission("PAYMENT.READ")
     public ApiResponse<PaymentIntentView> findIntentByIdempotencyKey(
             @RequestParam String idempotencyKey) {
         return ApiResponse.ok(paymentService.findIntentByIdempotencyKey(idempotencyKey));
     }
 
     @GetMapping(value = "/intents", params = "customerId")
+    @RequiresPermission("PAYMENT.READ")
     public ResponseEntity<ApiResponse<List<PaymentIntentView>>> listIntentsByCustomer(
             @RequestParam String customerId,
             @RequestParam(defaultValue = "0") int page,
@@ -84,6 +89,7 @@ public class InternalPaymentController {
     }
 
     @PostMapping("/intents/{id}/initiate")
+    @RequiresPermission("PAYMENT.WRITE")
     public ApiResponse<PaymentIntentView> initiateIntent(
             @PathVariable String id,
             @RequestBody(required = false) InitiatePaymentRequest request) {
@@ -92,11 +98,13 @@ public class InternalPaymentController {
     }
 
     @PostMapping("/intents/{id}/sync")
+    @RequiresPermission("PAYMENT.WRITE")
     public ApiResponse<PaymentIntentView> syncIntent(@PathVariable String id) {
         return ApiResponse.ok(paymentService.syncIntent(parseUuid(id, "paymentIntentId")));
     }
 
     @PostMapping("/intents/{id}/confirm")
+    @RequiresPermission("PAYMENT.WRITE")
     public ApiResponse<PaymentIntentView> confirmIntent(
             @PathVariable String id,
             @RequestBody(required = false) ConfirmPaymentIntentRequest request) {
@@ -105,6 +113,7 @@ public class InternalPaymentController {
     }
 
     @PostMapping("/intents/{id}/refunds")
+    @RequiresPermission("PAYMENT.REFUND")
     public ApiResponse<RefundView> createRefund(
             @PathVariable String id,
             @Valid @RequestBody CreateRefundRequest request) {
@@ -155,11 +164,13 @@ public class InternalPaymentController {
     }
 
     @PostMapping("/refunds/{id}/retry")
+    @RequiresPermission("PAYMENT.REFUND")
     public ApiResponse<RefundView> retryRefund(@PathVariable String id) {
         return ApiResponse.ok(refundRetryService.retry(parseUuid(id, "refundId")));
     }
 
     @GetMapping("/refunds/{id}")
+    @RequiresPermission("PAYMENT.READ")
     public ApiResponse<RefundView> findRefundById(@PathVariable String id) {
         return ApiResponse.ok(paymentService.findRefundById(parseUuid(id, "退款 ID")));
     }
