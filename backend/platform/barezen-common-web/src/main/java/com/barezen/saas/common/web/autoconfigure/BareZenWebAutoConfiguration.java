@@ -2,12 +2,13 @@ package com.barezen.saas.common.web.autoconfigure;
 
 import com.barezen.saas.common.web.error.GlobalExceptionHandler;
 import com.barezen.saas.common.web.security.PermissionInterceptor;
+import com.barezen.saas.common.web.security.PermissionInterceptorConfiguration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
-import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.context.annotation.Import;
 
 /**
  * 统一 Web 基础设施自动配置。
@@ -17,6 +18,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  */
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@Import(PermissionInterceptorConfiguration.class)
 public class BareZenWebAutoConfiguration {
 
     @Bean
@@ -27,19 +29,9 @@ public class BareZenWebAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public PermissionInterceptor barezenPermissionInterceptor() {
-        return new PermissionInterceptor(false);
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    public WebMvcConfigurer barezenPermissionInterceptorConfigurer(
-            PermissionInterceptor permissionInterceptor) {
-        return new WebMvcConfigurer() {
-            @Override
-            public void addInterceptors(InterceptorRegistry registry) {
-                registry.addInterceptor(permissionInterceptor);
-            }
-        };
+    public PermissionInterceptor barezenPermissionInterceptor(
+            @Value("${barezen.security.authentication-enabled:false}")
+            boolean authenticationEnabled) {
+        return new PermissionInterceptor(authenticationEnabled);
     }
 }
