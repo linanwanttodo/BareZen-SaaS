@@ -115,6 +115,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 76 | [76-review-followups.md](76-review-followups.md) | 复核发现修复（支付币种、续期竞态、轮询上限） | 已提交 |
 | 77 | [77-permission-enforcement.md](77-permission-enforcement.md) | JWT 携带权限点与网关强制校验 | 已提交 |
 | 78 | [78-service-permission-annotations.md](78-service-permission-annotations.md) | 内部接口按权限点校验 | 已提交 |
+| 79 | [79-price-version-history.md](79-price-version-history.md) | 价格支持版本历史 | 已提交 |
 
 ## 4. 教程结构
 
