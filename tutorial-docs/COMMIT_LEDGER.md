@@ -87,3 +87,4 @@
 | 76b | （同 76 教程） | fix: 会话续期去重与轮询上限 | d81dce3 | 已提交 |
 | 76c | （文档修正） | docs: 修正测试计数与分页范围说明 | b259ef2 | 已提交 |
 | 77 | 77-permission-enforcement.md | feat: JWT 携带权限点并网关传递 | 0bd213c | 已提交 |
+| 78 | 78-service-permission-annotations.md | feat: 内部接口按权限点校验 | 7d88177 | 已提交 |
