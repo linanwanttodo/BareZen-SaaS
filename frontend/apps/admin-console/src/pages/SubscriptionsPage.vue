@@ -9,7 +9,9 @@ import {
   cancelSubscription,
   getCustomerByEmail,
   getSubscriptions,
+  pauseSubscription,
   renewSubscription,
+  resumePausedSubscription,
   resumeSubscription,
 } from "@barezen/api-client";
 import type { CustomerView, SubscriptionView } from "@barezen/shared-types";
@@ -121,6 +123,26 @@ async function resume(subscription: SubscriptionView): Promise<void> {
   }
 }
 
+async function pause(subscription: SubscriptionView): Promise<void> {
+  actionError.value = "";
+  try {
+    const updated = await pauseSubscription(apiBase, subscription.id, token());
+    replace(updated);
+  } catch (error) {
+    actionError.value = error instanceof PlatformApiError ? error.message : "暂停失败";
+  }
+}
+
+async function resumePause(subscription: SubscriptionView): Promise<void> {
+  actionError.value = "";
+  try {
+    const updated = await resumePausedSubscription(apiBase, subscription.id, token());
+    replace(updated);
+  } catch (error) {
+    actionError.value = error instanceof PlatformApiError ? error.message : "恢复失败";
+  }
+}
+
 function replace(updated: SubscriptionView): void {
   subscriptions.value = subscriptions.value.map((item) =>
     item.id === updated.id ? updated : item,
@@ -132,14 +154,31 @@ function formatTime(value: string): string {
 }
 
 function formatStatus(status: string): string {
-  return status === "ACTIVE" ? "生效中" : status === "CANCELED" ? "已取消" : status;
+  switch (status) {
+    case "ACTIVE":
+      return "生效中";
+    case "TRIALING":
+      return "试用中";
+    case "PAUSED":
+      return "已暂停";
+    case "PAST_DUE":
+      return "已逾期";
+    case "EXPIRED":
+      return "已过期";
+    case "CANCELED":
+      return "已取消";
+    case "INCOMPLETE":
+      return "未完成";
+    default:
+      return status;
+  }
 }
 </script>
 
 <template>
   <section>
     <h1 class="page-title">订阅</h1>
-    <p class="page-note">按客户邮箱查询订阅，支持到期取消、立即取消与恢复。</p>
+    <p class="page-note">按客户邮箱查询订阅，支持到期取消、立即取消、暂停恢复与续费。</p>
 
     <form class="search-form" @submit.prevent="search">
       <label>
@@ -198,6 +237,20 @@ function formatStatus(status: string): string {
                 @click="resume(item)"
               >
                 恢复订阅
+              </button>
+              <button
+                v-if="item.status === 'ACTIVE'"
+                type="button"
+                @click="pause(item)"
+              >
+                暂停
+              </button>
+              <button
+                v-if="item.status === 'PAUSED'"
+                type="button"
+                @click="resumePause(item)"
+              >
+                恢复运行
               </button>
               <button
                 v-if="item.status === 'ACTIVE' || item.status === 'PAST_DUE'"

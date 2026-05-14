@@ -369,6 +369,30 @@ export async function resumeSubscription(
   );
 }
 
+export async function pauseSubscription(
+  apiBase: string,
+  subscriptionId: string,
+  accessToken?: string,
+): Promise<SubscriptionView> {
+  return requestPlatformApi<SubscriptionView>(
+    apiBase,
+    `/admin-api/v1/subscriptions/subscriptions/${subscriptionId}/pause`,
+    { method: "POST", headers: authHeaders(accessToken) },
+  );
+}
+
+export async function resumePausedSubscription(
+  apiBase: string,
+  subscriptionId: string,
+  accessToken?: string,
+): Promise<SubscriptionView> {
+  return requestPlatformApi<SubscriptionView>(
+    apiBase,
+    `/admin-api/v1/subscriptions/subscriptions/${subscriptionId}/resume-pause`,
+    { method: "POST", headers: authHeaders(accessToken) },
+  );
+}
+
 export async function getPaymentIntents(
   apiBase: string,
   customerId: string,

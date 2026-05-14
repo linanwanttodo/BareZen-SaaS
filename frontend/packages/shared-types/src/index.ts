@@ -214,6 +214,7 @@ export interface SubscriptionView {
   createdAt: string;
   updatedAt: string;
   canceledAt: string | null;
+  pausedAt?: string | null;
 }
 
 export interface PaymentIntentView {
