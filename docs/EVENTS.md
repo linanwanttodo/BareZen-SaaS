@@ -90,7 +90,9 @@
 | `subscription.subscription.canceled` | 立即取消或周期末执行取消 |
 | `subscription.subscription.resumed` | 撤销周期末取消 |
 | `subscription.subscription.renewed` | 支付后顺延周期 |
-| `subscription.subscription.past_due` | 周期结束未续费 |
+| `subscription.subscription.past_due` | 周期结束未续费（含试用到期） |
+| `subscription.subscription.paused` | ACTIVE 订阅暂停，周期冻结 |
+| `subscription.subscription.expired` | PAST_DUE 超过宽限期（默认 14 天） |
 
 `data` 字段：
 

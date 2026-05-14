@@ -149,12 +149,16 @@
 | GET | `/admin-api/v1/subscriptions/customers?tenantId=&email=` | 按邮箱查询 |
 | POST | `/admin-api/v1/subscriptions/checkout-sessions` | 创建结账会话 |
 | GET | `/admin-api/v1/subscriptions/checkout-sessions/{id}` | 会话详情 |
-| POST | `/admin-api/v1/subscriptions/checkout-sessions/{id}/complete` | 完成会话并创建订阅 |
+| POST | `/admin-api/v1/subscriptions/checkout-sessions/{id}/complete` | 完成会话并创建订阅（`trial: true` 时以 TRIALING 创建） |
 | GET | `/admin-api/v1/subscriptions/subscriptions/{id}` | 订阅详情 |
 | GET | `/admin-api/v1/subscriptions/subscriptions?customerId=` | 客户订阅列表 |
 | POST | `/admin-api/v1/subscriptions/subscriptions/{id}/cancel` | 取消订阅 |
 | POST | `/admin-api/v1/subscriptions/subscriptions/{id}/resume` | 撤销周期末取消 |
 | POST | `/admin-api/v1/subscriptions/subscriptions/{id}/renew` | 续费并顺延周期 |
+| POST | `/admin-api/v1/subscriptions/subscriptions/{id}/pause` | 暂停订阅（仅 ACTIVE） |
+| POST | `/admin-api/v1/subscriptions/subscriptions/{id}/resume-pause` | 从暂停恢复，周期顺延 |
+| POST | `/admin-api/v1/subscriptions/subscriptions/{id}/process-due` | 处理到期订阅（调度器用） |
+| POST | `/admin-api/v1/subscriptions/subscriptions/{id}/expire` | 标记过期订阅（调度器用） |
 
 ### 支付
 
