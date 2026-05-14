@@ -89,3 +89,5 @@
 | 77 | 77-permission-enforcement.md | feat: JWT 携带权限点并网关传递 | 0bd213c | 已提交 |
 | 78 | 78-service-permission-annotations.md | feat: 内部接口按权限点校验 | 7d88177 | 已提交 |
 | 79 | 79-price-version-history.md | feat: 价格支持版本历史 | 5c89c77 | 已提交 |
+| 80 | 80-subscription-lifecycle-and-interceptor-fix.md | feat: 订阅试用暂停过期状态与测试 | 8c96503 | 已提交 |
+| 80b | （同 80 教程） | fix: 注册权限拦截器并补充集成测试 | 1922842 | 已提交 |

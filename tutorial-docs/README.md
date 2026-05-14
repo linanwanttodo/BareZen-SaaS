@@ -116,6 +116,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 77 | [77-permission-enforcement.md](77-permission-enforcement.md) | JWT 携带权限点与网关强制校验 | 已提交 |
 | 78 | [78-service-permission-annotations.md](78-service-permission-annotations.md) | 内部接口按权限点校验 | 已提交 |
 | 79 | [79-price-version-history.md](79-price-version-history.md) | 价格支持版本历史 | 已提交 |
+| 80 | [80-subscription-lifecycle-and-interceptor-fix.md](80-subscription-lifecycle-and-interceptor-fix.md) | 订阅试用暂停过期与权限拦截器注册修复 | 已提交 |
 
 ## 4. 教程结构
 
