@@ -300,6 +300,90 @@ class UsageApiTest {
         assertTrue(detailsOf(errorOf(response.body())).containsKey("from"));
     }
 
+    @Test
+    void voidingEventDropsItFromAggregateButKeepsItInList() throws Exception {
+        String meterId = createMeter(UUID.randomUUID(), "void-calls");
+        UUID customerId = UUID.randomUUID();
+        Instant now = Instant.now();
+        String voidedId = createEvent(meterId, customerId, 5L, now.minus(Duration.ofHours(2)));
+        createEvent(meterId, customerId, 7L, now.minus(Duration.ofHours(1)));
+
+        HttpResponse<String> voided = post(BASE + "/events/" + voidedId + "/void",
+                MAPPER.writeValueAsString(Map.of("reason", "重复上报")));
+        assertEquals(200, voided.statusCode(), voided.body());
+        Map<String, Object> voidedRow = dataOf(voided.body());
+        assertNotNull(voidedRow.get("voidedAt"));
+        assertEquals("重复上报", voidedRow.get("voidReason"));
+
+        String range = "&from=" + now.minus(Duration.ofDays(1))
+                + "&to=" + now.minusSeconds(60);
+        HttpResponse<String> aggregate = get(BASE + "/aggregate?meterId=" + meterId
+                + "&customerId=" + customerId + range);
+        Map<String, Object> aggregateData = dataOf(aggregate.body());
+        assertEquals(7L, numberValue(aggregateData.get("total")));
+        assertEquals(1L, numberValue(aggregateData.get("eventCount")));
+
+        List<Map<String, Object>> events = dataListOf(get(BASE + "/events?meterId=" + meterId
+                + "&customerId=" + customerId + range).body());
+        assertEquals(2, events.size());
+        Map<String, Object> listed = events.stream()
+                .filter(item -> voidedId.equals(item.get("id")))
+                .findFirst().orElseThrow();
+        assertNotNull(listed.get("voidedAt"));
+        assertEquals("重复上报", listed.get("voidReason"));
+    }
+
+    @Test
+    void voidingTwiceIsIdempotent() throws Exception {
+        String meterId = createMeter(UUID.randomUUID(), "void-twice");
+        UUID customerId = UUID.randomUUID();
+        String eventId = createEvent(meterId, customerId, 3L,
+                Instant.now().minus(Duration.ofMinutes(10)));
+
+        HttpResponse<String> first = post(BASE + "/events/" + eventId + "/void",
+                MAPPER.writeValueAsString(Map.of("reason", "误报")));
+        assertEquals(200, first.statusCode(), first.body());
+        assertNotNull(dataOf(first.body()).get("voidedAt"));
+
+        HttpResponse<String> second = post(BASE + "/events/" + eventId + "/void", "");
+        assertEquals(200, second.statusCode(), second.body());
+        Map<String, Object> secondData = dataOf(second.body());
+        assertNotNull(secondData.get("voidedAt"));
+        assertEquals("误报", secondData.get("voidReason"));
+    }
+
+    @Test
+    void voidingUnknownEventReturnsNotFound() throws Exception {
+        HttpResponse<String> response = post(BASE + "/events/" + UUID.randomUUID() + "/void", "");
+
+        assertEquals(404, response.statusCode(), response.body());
+        assertEquals("COMMON_NOT_FOUND", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void reportingSameIdempotencyKeyAfterVoidReturnsConflict() throws Exception {
+        String meterId = createMeter(UUID.randomUUID(), "void-repost");
+        UUID customerId = UUID.randomUUID();
+        String key = "idem-" + UUID.randomUUID();
+        String body = eventBody(meterId, customerId, 5L,
+                Instant.now().minus(Duration.ofHours(1)), key, null);
+        String eventId = (String) dataOf(post(BASE + "/events", body).body()).get("id");
+        assertEquals(200, post(BASE + "/events/" + eventId + "/void", "").statusCode());
+
+        HttpResponse<String> again = post(BASE + "/events", body);
+        assertEquals(409, again.statusCode(), again.body());
+        assertEquals("COMMON_CONFLICT", errorOf(again.body()).get("code"));
+    }
+
+    private String createEvent(String meterId, UUID customerId, long quantity,
+                               Instant occurredAt) throws Exception {
+        HttpResponse<String> response = post(BASE + "/events",
+                eventBody(meterId, customerId, quantity, occurredAt,
+                        "idem-" + UUID.randomUUID(), null));
+        assertEquals(200, response.statusCode(), response.body());
+        return (String) dataOf(response.body()).get("id");
+    }
+
     private String createMeter(UUID tenantId, String code) throws Exception {
         HttpResponse<String> response = post(BASE + "/meters",
                 meterBody(tenantId, code, "计量项", "requests"));

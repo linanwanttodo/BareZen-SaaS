@@ -69,6 +69,16 @@ public class InternalUsageController {
         return ApiResponse.ok(usageService.recordEvent(request));
     }
 
+    @PostMapping("/events/{id}/void")
+    @RequiresPermission("USAGE.WRITE")
+    public ApiResponse<UsageEventView> voidEvent(
+            @PathVariable String id,
+            @RequestBody(required = false) VoidUsageEventRequest request) {
+        return ApiResponse.ok(usageService.voidEvent(
+                parseUuid(id, "id", "事件 ID"),
+                request == null ? null : request.reason()));
+    }
+
     @GetMapping("/events")
     @RequiresPermission("USAGE.READ")
     public ResponseEntity<ApiResponse<List<UsageEventView>>> listEvents(

@@ -29,6 +29,7 @@ public interface UsageEventRepository extends JpaRepository<UsageEventEntity, UU
               and e.customerId = :customerId
               and e.occurredAt >= :from
               and e.occurredAt < :to
+              and e.voidedAt is null
             """)
     UsageAggregate aggregate(@Param("meterId") UUID meterId,
                              @Param("customerId") UUID customerId,

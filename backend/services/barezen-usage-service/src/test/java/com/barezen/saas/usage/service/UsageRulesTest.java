@@ -108,6 +108,16 @@ class UsageRulesTest {
         assertInvalid("to", () -> UsageRules.requireRange(NOW, null));
     }
 
+    @Test
+    void normalizesVoidReasonWithinLimit() {
+        assertNull(UsageRules.normalizeVoidReason(null));
+        assertNull(UsageRules.normalizeVoidReason("   "));
+        assertEquals("重复上报", UsageRules.normalizeVoidReason("  重复上报 "));
+        assertEquals("x".repeat(200), UsageRules.normalizeVoidReason("x".repeat(200)));
+
+        assertInvalid("reason", () -> UsageRules.normalizeVoidReason("x".repeat(201)));
+    }
+
     private static void assertInvalid(String field, Runnable action) {
         BareZenException exception = assertThrows(BareZenException.class, action::run);
         assertEquals(CommonErrorCode.INVALID_ARGUMENT, exception.errorCode());

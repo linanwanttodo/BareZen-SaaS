@@ -109,6 +109,11 @@ public class UsageService {
                 .findByMeterIdAndIdempotencyKey(meterId, idempotencyKey)
                 .orElse(null);
         if (existing != null) {
+            if (existing.getVoidedAt() != null) {
+                throw new BareZenException(CommonErrorCode.CONFLICT,
+                        "幂等键对应事件已作废",
+                        Map.of("idempotencyKey", "该幂等键对应的事件已作废，不能重复上报"));
+            }
             if (!existing.getCustomerId().equals(customerId)
                     || existing.getQuantity() != quantity) {
                 throw new BareZenException(CommonErrorCode.CONFLICT,
@@ -128,6 +133,24 @@ public class UsageService {
         event.setIdempotencyKey(idempotencyKey);
         event.setProperties(properties);
         event.setCreatedAt(Instant.now());
+        usageEventRepository.save(event);
+        return toView(event);
+    }
+
+    /**
+     * 作废用量事件。软作废保留原始记录，聚合排除已作废事件；
+     * 重复作废幂等返回当前视图。
+     */
+    @Transactional
+    public UsageEventView voidEvent(UUID eventId, String rawReason) {
+        UsageEventEntity event = usageEventRepository
+                .findById(requireId(eventId, "id", "事件 ID"))
+                .orElseThrow(UsageService::eventNotFound);
+        if (event.getVoidedAt() != null) {
+            return toView(event);
+        }
+        event.setVoidedAt(Instant.now());
+        event.setVoidReason(UsageRules.normalizeVoidReason(rawReason));
         usageEventRepository.save(event);
         return toView(event);
     }
@@ -181,7 +204,8 @@ public class UsageService {
     private static UsageEventView toView(UsageEventEntity event) {
         return new UsageEventView(event.getId(), event.getMeterId(), event.getCustomerId(),
                 event.getQuantity(), event.getOccurredAt(), event.getIdempotencyKey(),
-                event.getProperties(), event.getCreatedAt());
+                event.getProperties(), event.getCreatedAt(), event.getVoidedAt(),
+                event.getVoidReason());
     }
 
     private static UUID requireId(UUID id, String field, String label) {
@@ -194,6 +218,11 @@ public class UsageService {
     private static BareZenException meterNotFound() {
         return new BareZenException(CommonErrorCode.NOT_FOUND,
                 "计量项不存在", Map.of("id", "计量项不存在"));
+    }
+
+    private static BareZenException eventNotFound() {
+        return new BareZenException(CommonErrorCode.NOT_FOUND,
+                "用量事件不存在", Map.of("id", "用量事件不存在"));
     }
 
     private static BareZenException codeConflict() {

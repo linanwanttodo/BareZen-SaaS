@@ -43,6 +43,12 @@ public class UsageEventEntity {
     @Column(name = "properties", length = 2000)
     private String properties;
 
+    @Column(name = "voided_at")
+    private Instant voidedAt;
+
+    @Column(name = "void_reason", length = 200)
+    private String voidReason;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -100,6 +106,22 @@ public class UsageEventEntity {
 
     public void setProperties(String properties) {
         this.properties = properties;
+    }
+
+    public Instant getVoidedAt() {
+        return voidedAt;
+    }
+
+    public void setVoidedAt(Instant voidedAt) {
+        this.voidedAt = voidedAt;
+    }
+
+    public String getVoidReason() {
+        return voidReason;
+    }
+
+    public void setVoidReason(String voidReason) {
+        this.voidReason = voidReason;
     }
 
     public Instant getCreatedAt() {

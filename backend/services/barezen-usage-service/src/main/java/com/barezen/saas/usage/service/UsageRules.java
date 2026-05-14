@@ -19,6 +19,7 @@ public final class UsageRules {
     public static final int MAX_NAME_LENGTH = 100;
     public static final int MAX_UNIT_LENGTH = 30;
     public static final int MAX_PROPERTIES_LENGTH = 2000;
+    public static final int MAX_VOID_REASON_LENGTH = 200;
     public static final Duration MAX_FUTURE_OFFSET = Duration.ofMinutes(5);
 
     private static final Pattern CODE_PATTERN = Pattern.compile("^[a-z][a-z0-9-]{1,48}$");
@@ -32,6 +33,7 @@ public final class UsageRules {
     private static final String IDEMPOTENCY_KEY_HINT = "幂等键不能为空且长度需在8到100之间";
     private static final String PROPERTIES_HINT = "扩展属性不能超过2000个字符";
     private static final String INSTANT_HINT = "时间不能为空";
+    private static final String VOID_REASON_HINT = "作废原因不能超过200个字符";
 
     private UsageRules() {
     }
@@ -117,6 +119,23 @@ public final class UsageRules {
             throw invalid("properties", PROPERTIES_HINT);
         }
         return properties;
+    }
+
+    /**
+     * 作废原因可以为空，非空时去除首尾空白且不超过 200 个字符。
+     */
+    public static String normalizeVoidReason(String rawReason) {
+        if (rawReason == null) {
+            return null;
+        }
+        String reason = rawReason.trim();
+        if (reason.isEmpty()) {
+            return null;
+        }
+        if (reason.length() > MAX_VOID_REASON_LENGTH) {
+            throw invalid("reason", VOID_REASON_HINT);
+        }
+        return reason;
     }
 
     /**

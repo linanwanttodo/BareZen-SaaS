@@ -14,5 +14,7 @@ public record UsageEventView(
         Instant occurredAt,
         String idempotencyKey,
         String properties,
-        Instant createdAt) {
+        Instant createdAt,
+        Instant voidedAt,
+        String voidReason) {
 }
