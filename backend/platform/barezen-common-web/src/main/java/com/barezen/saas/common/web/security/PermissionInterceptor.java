@@ -23,13 +23,18 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class PermissionInterceptor implements HandlerInterceptor {
 
     public static final String PERMISSIONS_HEADER = "X-BareZen-Permissions";
+    public static final String INTERNAL_TOKEN_HEADER = "X-BareZen-Internal-Token";
 
     private final boolean authenticationEnabled;
+    private final String internalToken;
 
     public PermissionInterceptor(
             @Value("${barezen.security.authentication-enabled:false}")
-            boolean authenticationEnabled) {
+            boolean authenticationEnabled,
+            @Value("${barezen.security.internal-token:}")
+            String internalToken) {
         this.authenticationEnabled = authenticationEnabled;
+        this.internalToken = internalToken == null ? "" : internalToken.trim();
     }
 
     @Override
@@ -44,6 +49,10 @@ public class PermissionInterceptor implements HandlerInterceptor {
             return true;
         }
         if (!authenticationEnabled) {
+            return true;
+        }
+        if (!internalToken.isEmpty()
+                && internalToken.equals(request.getHeader(INTERNAL_TOKEN_HEADER))) {
             return true;
         }
         Set<String> granted = grantedPermissions(request);

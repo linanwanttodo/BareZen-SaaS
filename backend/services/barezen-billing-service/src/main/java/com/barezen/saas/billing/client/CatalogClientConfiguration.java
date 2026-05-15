@@ -3,6 +3,7 @@ package com.barezen.saas.billing.client;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
+import com.barezen.saas.common.web.security.PermissionInterceptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,8 +24,9 @@ public class CatalogClientConfiguration {
 
     @Bean
     public CatalogClient catalogClient(
-            @Value("${barezen.clients.catalog.base-url:http://127.0.0.1:8083}") String baseUrl) {
-        return new RestCatalogClient(baseUrl);
+            @Value("${barezen.clients.catalog.base-url:http://127.0.0.1:8083}") String baseUrl,
+            @Value("${barezen.security.internal-token:}") String internalToken) {
+        return new RestCatalogClient(baseUrl, internalToken);
     }
 
     /**
@@ -39,14 +41,18 @@ public class CatalogClientConfiguration {
 
         private final RestClient restClient;
 
-        RestCatalogClient(String baseUrl) {
+        RestCatalogClient(String baseUrl, String internalToken) {
             SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
             requestFactory.setConnectTimeout(CONNECT_TIMEOUT);
             requestFactory.setReadTimeout(READ_TIMEOUT);
-            this.restClient = RestClient.builder()
+            RestClient.Builder builder = RestClient.builder()
                     .baseUrl(baseUrl)
-                    .requestFactory(requestFactory)
-                    .build();
+                    .requestFactory(requestFactory);
+            if (internalToken != null && !internalToken.isBlank()) {
+                builder.defaultHeader(PermissionInterceptor.INTERNAL_TOKEN_HEADER,
+                        internalToken.trim());
+            }
+            this.restClient = builder.build();
         }
 
         @Override

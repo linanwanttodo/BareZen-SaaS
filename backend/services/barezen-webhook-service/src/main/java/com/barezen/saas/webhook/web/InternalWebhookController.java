@@ -3,6 +3,7 @@ package com.barezen.saas.webhook.web;
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.webhook.service.DeliveryRegistration;
 import com.barezen.saas.webhook.service.WebhookService;
 import java.util.List;
@@ -35,12 +36,14 @@ public class InternalWebhookController {
     }
 
     @PostMapping("/endpoints")
+    @RequiresPermission("WEBHOOK.WRITE")
     public ApiResponse<EndpointView> createEndpoint(
             @RequestBody(required = false) CreateEndpointRequest request) {
         return ApiResponse.ok(webhookService.createEndpoint(request));
     }
 
     @GetMapping("/endpoints")
+    @RequiresPermission("WEBHOOK.READ")
     public ApiResponse<List<EndpointView>> listEndpoints(
             @RequestParam(required = false) String tenantId) {
         return ApiResponse.ok(webhookService.listEndpoints(
@@ -48,12 +51,14 @@ public class InternalWebhookController {
     }
 
     @PostMapping("/endpoints/{id}/disable")
+    @RequiresPermission("WEBHOOK.WRITE")
     public ApiResponse<EndpointView> disableEndpoint(@PathVariable String id) {
         return ApiResponse.ok(webhookService.disableEndpoint(
                 parseUuid(id, "endpointId", "端点 ID")));
     }
 
     @PostMapping("/deliveries")
+    @RequiresPermission("WEBHOOK.WRITE")
     public ApiResponse<DeliveryView> createDelivery(
             @RequestBody(required = false) CreateDeliveryRequest request) {
         DeliveryRegistration registration = webhookService.registerDelivery(request);
@@ -64,6 +69,7 @@ public class InternalWebhookController {
     }
 
     @GetMapping("/deliveries")
+    @RequiresPermission("WEBHOOK.READ")
     public org.springframework.http.ResponseEntity<ApiResponse<List<DeliveryView>>>
             listDeliveries(@RequestParam(required = false) String endpointId,
                            @RequestParam(defaultValue = "0") int page,
@@ -78,12 +84,14 @@ public class InternalWebhookController {
     }
 
     @GetMapping("/deliveries/{id}")
+    @RequiresPermission("WEBHOOK.READ")
     public ApiResponse<DeliveryView> findDelivery(@PathVariable String id) {
         return ApiResponse.ok(webhookService.findDelivery(
                 parseUuid(id, "deliveryId", "投递记录 ID")));
     }
 
     @PostMapping("/deliveries/{id}/retry")
+    @RequiresPermission("WEBHOOK.WRITE")
     public ApiResponse<DeliveryView> retryDelivery(@PathVariable String id) {
         return ApiResponse.ok(webhookService.retryDelivery(
                 parseUuid(id, "deliveryId", "投递记录 ID")));

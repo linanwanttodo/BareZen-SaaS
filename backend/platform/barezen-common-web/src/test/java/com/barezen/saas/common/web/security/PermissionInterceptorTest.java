@@ -18,8 +18,8 @@ import org.springframework.web.method.HandlerMethod;
  */
 class PermissionInterceptorTest {
 
-    private final PermissionInterceptor enabled = new PermissionInterceptor(true);
-    private final PermissionInterceptor disabled = new PermissionInterceptor(false);
+    private final PermissionInterceptor enabled = new PermissionInterceptor(true, "");
+    private final PermissionInterceptor disabled = new PermissionInterceptor(false, "");
     private final HttpServletResponse response = mock(HttpServletResponse.class);
 
     @Test
@@ -49,6 +49,21 @@ class PermissionInterceptorTest {
     }
 
     @Test
+    void allowsInternalServiceCallWithConfiguredToken() throws Exception {
+        PermissionInterceptor guarded = new PermissionInterceptor(true, "internal-secret");
+        assertTrue(guarded.preHandle(requestWithToken("internal-secret"),
+                response, handler("writeAction")));
+    }
+
+    @Test
+    void rejectsInternalServiceCallWithWrongToken() throws Exception {
+        PermissionInterceptor guarded = new PermissionInterceptor(true, "internal-secret");
+        assertThrows(BareZenException.class,
+                () -> guarded.preHandle(requestWithToken("wrong"), response,
+                        handler("writeAction")));
+    }
+
+    @Test
     void skipsHandlersWithoutAnnotation() throws Exception {
         assertTrue(enabled.preHandle(request(null), response, handler("plainAction")));
     }
@@ -74,6 +89,13 @@ class PermissionInterceptorTest {
         HttpServletRequest request = mock(HttpServletRequest.class);
         when(request.getHeader(PermissionInterceptor.PERMISSIONS_HEADER))
                 .thenReturn(permissionsHeader);
+        return request;
+    }
+
+    private static HttpServletRequest requestWithToken(String internalToken) {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getHeader(PermissionInterceptor.INTERNAL_TOKEN_HEADER))
+                .thenReturn(internalToken);
         return request;
     }
 

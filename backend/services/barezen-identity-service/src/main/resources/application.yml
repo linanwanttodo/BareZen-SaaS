@@ -57,6 +57,7 @@ info:
 barezen:
   security:
     authentication-enabled: ${BAREZEN_SECURITY_AUTH_ENABLED:false}
+    internal-token: ${BAREZEN_INTERNAL_TOKEN:}
     trust-incoming-trace-parent: ${BAREZEN_SECURITY_TRUST_INCOMING_TRACE:false}
   identity:
     # 未配置时启动失败；dev 默认值只写在 application-dev.yml

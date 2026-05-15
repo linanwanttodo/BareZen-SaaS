@@ -3,6 +3,7 @@ package com.barezen.saas.identity.web;
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.identity.rbac.CreatePermissionRequest;
 import com.barezen.saas.identity.rbac.LoginRecordEntity;
 import com.barezen.saas.identity.rbac.PermissionView;
@@ -40,16 +41,19 @@ public class InternalIdentityController {
     }
 
     @PostMapping("/users")
+    @RequiresPermission("IDENTITY.USER.WRITE")
     public ApiResponse<UserView> createUser(@Valid @RequestBody CreateUserRequest request) {
         return ApiResponse.ok(userService.createUser(request));
     }
 
     @GetMapping("/users/{id}")
+    @RequiresPermission("IDENTITY.USER.WRITE")
     public ApiResponse<UserView> findById(@PathVariable String id) {
         return ApiResponse.ok(userService.findById(parseUserId(id)));
     }
 
     @GetMapping("/users")
+    @RequiresPermission("IDENTITY.USER.WRITE")
     public ApiResponse<UserView> findByEmail(@RequestParam(required = false) String email) {
         if (email == null || email.isBlank()) {
             throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
@@ -59,11 +63,13 @@ public class InternalIdentityController {
     }
 
     @PostMapping("/roles")
+    @RequiresPermission("IDENTITY.RBAC.WRITE")
     public ApiResponse<RoleView> createRole(@Valid @RequestBody CreateRoleRequest request) {
         return ApiResponse.ok(userService.createRole(request));
     }
 
     @PostMapping("/users/{id}/roles")
+    @RequiresPermission("IDENTITY.USER.WRITE")
     public ApiResponse<UserView> assignRoles(@PathVariable String id,
                                              @Valid @RequestBody AssignRolesRequest request) {
         return ApiResponse.ok(userService.assignRoles(parseUserId(id), request.roles()));
@@ -75,27 +81,32 @@ public class InternalIdentityController {
     }
 
     @GetMapping("/users/{id}/login-records")
+    @RequiresPermission("IDENTITY.USER.WRITE")
     public ApiResponse<List<LoginRecordEntity>> loginRecords(@PathVariable String id) {
         return ApiResponse.ok(userService.recentLoginRecords(parseUserId(id)));
     }
 
     @PostMapping("/permissions")
+    @RequiresPermission("IDENTITY.RBAC.WRITE")
     public ApiResponse<PermissionView> createPermission(
             @Valid @RequestBody CreatePermissionRequest request) {
         return ApiResponse.ok(rbacService.createPermission(request));
     }
 
     @GetMapping("/permissions")
+    @RequiresPermission("IDENTITY.RBAC.WRITE")
     public ApiResponse<List<PermissionView>> listPermissions() {
         return ApiResponse.ok(rbacService.listPermissions());
     }
 
     @GetMapping("/roles/{code}/permissions")
+    @RequiresPermission("IDENTITY.RBAC.WRITE")
     public ApiResponse<RolePermissionView> rolePermissions(@PathVariable String code) {
         return ApiResponse.ok(rbacService.findRolePermissions(code));
     }
 
     @PostMapping("/roles/{code}/permissions")
+    @RequiresPermission("IDENTITY.RBAC.WRITE")
     public ApiResponse<RolePermissionView> assignPermissions(
             @PathVariable String code,
             @RequestBody AssignPermissionsRequest request) {

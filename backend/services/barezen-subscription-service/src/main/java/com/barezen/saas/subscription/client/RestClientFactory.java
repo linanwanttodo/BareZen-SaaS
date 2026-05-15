@@ -1,5 +1,6 @@
 package com.barezen.saas.subscription.client;
 
+import com.barezen.saas.common.web.security.PermissionInterceptor;
 import java.time.Duration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
@@ -17,16 +18,20 @@ final class RestClientFactory {
     private RestClientFactory() {
     }
 
-    static RestClient create(String baseUrl) {
+    static RestClient create(String baseUrl, String internalToken) {
         if (baseUrl == null || baseUrl.isBlank()) {
             throw new IllegalStateException("依赖服务地址未配置");
         }
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(CONNECT_TIMEOUT);
         requestFactory.setReadTimeout(READ_TIMEOUT);
-        return RestClient.builder()
+        RestClient.Builder builder = RestClient.builder()
                 .baseUrl(baseUrl)
-                .requestFactory(requestFactory)
-                .build();
+                .requestFactory(requestFactory);
+        if (internalToken != null && !internalToken.isBlank()) {
+            builder.defaultHeader(PermissionInterceptor.INTERNAL_TOKEN_HEADER,
+                    internalToken.trim());
+        }
+        return builder.build();
     }
 }

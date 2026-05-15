@@ -3,6 +3,7 @@ package com.barezen.saas.notification.client;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
+import com.barezen.saas.common.web.security.PermissionInterceptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,8 +25,9 @@ public class CustomerClientConfiguration {
     @Bean
     public CustomerClient customerClient(
             @Value("${barezen.clients.subscription.base-url:http://127.0.0.1:8084}")
-            String baseUrl) {
-        return new RestCustomerClient(baseUrl);
+            String baseUrl,
+            @Value("${barezen.security.internal-token:}") String internalToken) {
+        return new RestCustomerClient(baseUrl, internalToken);
     }
 
     /**
@@ -40,14 +42,18 @@ public class CustomerClientConfiguration {
 
         private final RestClient restClient;
 
-        RestCustomerClient(String baseUrl) {
+        RestCustomerClient(String baseUrl, String internalToken) {
             SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
             requestFactory.setConnectTimeout(CONNECT_TIMEOUT);
             requestFactory.setReadTimeout(READ_TIMEOUT);
-            this.restClient = RestClient.builder()
+            RestClient.Builder builder = RestClient.builder()
                     .baseUrl(baseUrl)
-                    .requestFactory(requestFactory)
-                    .build();
+                    .requestFactory(requestFactory);
+            if (internalToken != null && !internalToken.isBlank()) {
+                builder.defaultHeader(PermissionInterceptor.INTERNAL_TOKEN_HEADER,
+                        internalToken.trim());
+            }
+            this.restClient = builder.build();
         }
 
         @Override

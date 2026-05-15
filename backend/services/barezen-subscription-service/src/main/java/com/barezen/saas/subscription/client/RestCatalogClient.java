@@ -23,7 +23,7 @@ public class RestCatalogClient implements CatalogClient {
     private final RestClient restClient;
 
     public RestCatalogClient(CheckoutClientProperties properties) {
-        this.restClient = RestClientFactory.create(properties.getCatalog().getBaseUrl());
+        this.restClient = RestClientFactory.create(properties.getCatalog().getBaseUrl(), properties.getInternalToken());
     }
 
     @Override

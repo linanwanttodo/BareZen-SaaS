@@ -64,10 +64,12 @@ info:
 barezen:
   security:
     authentication-enabled: ${BAREZEN_SECURITY_AUTH_ENABLED:false}
+    internal-token: ${BAREZEN_INTERNAL_TOKEN:}
     trust-incoming-trace-parent: ${BAREZEN_SECURITY_TRUST_INCOMING_TRACE:false}
   subscription:
     events-enabled: ${BAREZEN_SUBSCRIPTION_EVENTS_ENABLED:true}
   clients:
+    internal-token: ${BAREZEN_INTERNAL_TOKEN:}
     catalog:
       base-url: ${BAREZEN_CATALOG_URI:http://127.0.0.1:8083}
     payment:

@@ -31,7 +31,9 @@ public class BareZenWebAutoConfiguration {
     @ConditionalOnMissingBean
     public PermissionInterceptor barezenPermissionInterceptor(
             @Value("${barezen.security.authentication-enabled:false}")
-            boolean authenticationEnabled) {
-        return new PermissionInterceptor(authenticationEnabled);
+            boolean authenticationEnabled,
+            @Value("${barezen.security.internal-token:}")
+            String internalToken) {
+        return new PermissionInterceptor(authenticationEnabled, internalToken);
     }
 }

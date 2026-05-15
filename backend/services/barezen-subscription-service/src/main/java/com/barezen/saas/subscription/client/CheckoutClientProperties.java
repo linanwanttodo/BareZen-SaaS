@@ -10,6 +10,7 @@ public class CheckoutClientProperties {
 
     private Endpoint catalog = new Endpoint();
     private Endpoint payment = new Endpoint();
+    private String internalToken;
 
     public Endpoint getCatalog() {
         return catalog;
@@ -25,6 +26,14 @@ public class CheckoutClientProperties {
 
     public void setPayment(Endpoint payment) {
         this.payment = payment;
+    }
+
+    public String getInternalToken() {
+        return internalToken;
+    }
+
+    public void setInternalToken(String internalToken) {
+        this.internalToken = internalToken;
     }
 
     /**

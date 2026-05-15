@@ -24,7 +24,7 @@ public class RestPaymentClient implements PaymentClient {
     private final RestClient restClient;
 
     public RestPaymentClient(CheckoutClientProperties properties) {
-        this.restClient = RestClientFactory.create(properties.getPayment().getBaseUrl());
+        this.restClient = RestClientFactory.create(properties.getPayment().getBaseUrl(), properties.getInternalToken());
     }
 
     @Override

@@ -141,12 +141,14 @@ public class InternalSubscriptionController {
     }
 
     @PostMapping("/subscriptions/{id}/process-due")
+    @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<SubscriptionView> processDue(@PathVariable String id) {
         return ApiResponse.ok(subscriptionService.processDueSubscription(
                 parseUuid(id, "订阅 ID")));
     }
 
     @PostMapping("/subscriptions/{id}/expire")
+    @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<SubscriptionView> expire(@PathVariable String id) {
         return ApiResponse.ok(subscriptionService.expireSubscription(
                 parseUuid(id, "订阅 ID")));

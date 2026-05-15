@@ -6,7 +6,10 @@
 2. 网关只接受显式路由，不启用服务发现动态代理。
 3. `/internal-api/**` 没有网关路由，只在容器网络内可达。
 4. 管理端、控制台与开放接口前缀由网关统一校验访问令牌。
-5. 调用者头 `X-BareZen-User-Id`、`X-BareZen-Roles` 在校验后重写，客户端伪造会被移除。
+5. 调用者头 `X-BareZen-User-Id`、`X-BareZen-Roles`、`X-BareZen-Permissions`
+   在校验后重写，客户端伪造会被移除。
+6. 服务间调用使用内部令牌头 `X-BareZen-Internal-Token`；
+   令牌经 `BAREZEN_INTERNAL_TOKEN` 配置，未配置时不发送也不放行。
 
 ## 2. 认证
 
@@ -60,6 +63,10 @@
 3. 登录尝试（成功、密码错误、锁定、禁用）都写入 `login_records`，
    按邮箱而不是用户 ID 计数，未注册邮箱同样计数，避免用户名枚举。
 4. 手工支付渠道在生产 profile 默认关闭（`barezen.payments.manual.enabled=false`）。
+5. 各服务内部控制方法用 `@RequiresPermission` 声明权限点，`PermissionInterceptor`
+   校验网关写入的 `X-BareZen-Permissions`；认证关闭（dev）时跳过校验。
+6. 内部服务互调携带 `X-BareZen-Internal-Token`：令牌匹配时跳过权限点校验，
+   避免开启认证后服务间调用被拒绝。生产必须设置同一令牌。
 
 ## 8. 已知风险
 
@@ -67,9 +74,9 @@
 2. Webhook 仍允许 http，私网校验与连接解析之间存在 DNS 重绑定窗口。
 3. 内部接口没有统一租户过滤，安全依赖容器网络隔离。
 4. 没有验证码与基于 IP 的限流；登录锁定只按邮箱计数。
-5. 权限点尚未在网关或各服务的业务接口上强制校验，当前只完成数据与维护接口。
+5. 内部令牌为静态共享密钥，没有轮换机制；服务间调用信任容器网络。
 
-## 8. 报告问题
+## 9. 报告问题
 
 安全问题不要提交公开 Issue。请通过仓库维护者提供的私有渠道报告，
 并提供复现步骤、影响范围与版本信息。

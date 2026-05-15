@@ -63,6 +63,7 @@ info:
 barezen:
   security:
     authentication-enabled: ${BAREZEN_SECURITY_AUTH_ENABLED:false}
+    internal-token: ${BAREZEN_INTERNAL_TOKEN:}
     trust-incoming-trace-parent: ${BAREZEN_SECURITY_TRUST_INCOMING_TRACE:false}
   webhook:
     allow-private-targets: ${BAREZEN_WEBHOOK_ALLOW_PRIVATE_TARGETS:false}
