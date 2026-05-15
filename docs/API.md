@@ -197,6 +197,7 @@
 | GET | `/admin-api/v1/usage/meters` | 计量列表 |
 | GET | `/admin-api/v1/usage/meters/{id}` | 计量详情 |
 | POST | `/admin-api/v1/usage/events` | 上报用量事件 |
+| POST | `/admin-api/v1/usage/events/{id}/void` | 作废用量事件（软作废，聚合排除，可附原因） |
 | GET | `/admin-api/v1/usage/events?meterId=&customerId=` | 事件列表 |
 | GET | `/admin-api/v1/usage/aggregate?meterId=&customerId=&from=&to=` | 区间聚合 |
 

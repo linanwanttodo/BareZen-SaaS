@@ -91,3 +91,4 @@
 | 79 | 79-price-version-history.md | feat: 价格支持版本历史 | 5c89c77 | 已提交 |
 | 80 | 80-subscription-lifecycle-and-interceptor-fix.md | feat: 订阅试用暂停过期状态与测试 | 8c96503 | 已提交 |
 | 80b | （同 80 教程） | fix: 注册权限拦截器并补充集成测试 | 1922842 | 已提交 |
+| 81 | 81-usage-event-void.md | feat: 用量事件支持作废与聚合修正 | a27e8e2 | 已提交 |

@@ -42,6 +42,7 @@
 | invoices | (subscription_id, period_start) 唯一（部分索引） | 订阅周期只出账一次 |
 | invoice_counters | period 主键 | 期间编号串行分配，已预置 2020-2040 |
 | usage_events | (meter_id, idempotency_key) 唯一 | 同一计量项幂等 |
+| usage_events | voided_at 为空参与聚合 | 作废事件保留但不计入用量 |
 | webhook_deliveries | (endpoint_id, event_id) 唯一 | 投递幂等 |
 
 ## 4. 金额与时间
