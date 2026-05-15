@@ -5,7 +5,7 @@
  * 聚合由服务端 SQL 计算；页面只负责选择条件与展示。
  */
 import { ref } from "vue";
-import { createMeter, getMeters, getUsageAggregate, getUsageEvents } from "@barezen/api-client";
+import { createMeter, getMeters, getUsageAggregate, getUsageEvents, voidUsageEvent } from "@barezen/api-client";
 import type { MeterView, UsageAggregateView, UsageEventView } from "@barezen/shared-types";
 import { PlatformApiError } from "@barezen/shared-utils";
 import { StateBlock } from "@barezen/ui";
@@ -153,6 +153,20 @@ async function submitMeter(): Promise<void> {
   }
 }
 
+async function voidEvent(event: UsageEventView): Promise<void> {
+  const reason = window.prompt("作废原因（可留空）", "重复上报");
+  if (reason === null) {
+    return;
+  }
+  errorMessage.value = "";
+  try {
+    await voidUsageEvent(apiBase, event.id, reason.trim(), token());
+    await loadUsage();
+  } catch (error) {
+    errorMessage.value = error instanceof PlatformApiError ? error.message : "作废失败";
+  }
+}
+
 function formatTime(value: string): string {
   return new Date(value).toLocaleString("zh-CN");
 }
@@ -235,6 +249,8 @@ function formatTime(value: string): string {
             <th scope="col">数量</th>
             <th scope="col">发生时间</th>
             <th scope="col">接收时间</th>
+            <th scope="col">状态</th>
+            <th scope="col">操作</th>
           </tr>
         </thead>
         <tbody>
@@ -242,6 +258,17 @@ function formatTime(value: string): string {
             <td data-label="数量">{{ event.quantity }}</td>
             <td data-label="发生时间">{{ formatTime(event.occurredAt) }}</td>
             <td data-label="接收时间">{{ formatTime(event.createdAt) }}</td>
+            <td data-label="状态">{{ event.voidedAt ? "已作废" : "有效" }}</td>
+            <td data-label="操作" class="actions">
+              <button
+                v-if="!event.voidedAt"
+                type="button"
+                class="danger"
+                @click="voidEvent(event)"
+              >
+                作废
+              </button>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -267,6 +294,7 @@ function formatTime(value: string): string {
 .page-title {
   margin: 0 0 var(--bz-space-1);
   font-size: var(--bz-text-xl);
+  font-weight: 600;
 }
 
 .page-note {
@@ -331,6 +359,27 @@ function formatTime(value: string): string {
   margin: 0 0 var(--bz-space-3);
   font-size: var(--bz-text-sm);
   color: var(--bz-color-text-secondary);
+}
+
+.actions {
+  display: flex;
+  gap: var(--bz-space-2);
+  flex-wrap: wrap;
+}
+
+.actions button {
+  height: auto;
+  padding: var(--bz-space-1) var(--bz-space-2);
+  border: none;
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-accent);
+  color: #ffffff;
+  cursor: pointer;
+  font-size: var(--bz-text-sm);
+}
+
+.actions button.danger {
+  background: var(--bz-color-down);
 }
 
 .data-table {

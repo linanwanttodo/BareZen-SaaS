@@ -615,6 +615,23 @@ export async function getUsageAggregate(
   );
 }
 
+export async function voidUsageEvent(
+  apiBase: string,
+  eventId: string,
+  reason: string,
+  accessToken?: string,
+): Promise<UsageEventView> {
+  return requestPlatformApi<UsageEventView>(
+    apiBase,
+    `/admin-api/v1/usage/events/${encodeURIComponent(eventId)}/void`,
+    {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+      headers: authHeaders(accessToken),
+    },
+  );
+}
+
 export async function getFeatures(
   apiBase: string,
   accessToken?: string,

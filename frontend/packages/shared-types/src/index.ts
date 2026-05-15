@@ -290,6 +290,8 @@ export interface UsageEventView {
   idempotencyKey: string;
   properties: string | null;
   createdAt: string;
+  voidedAt: string | null;
+  voidReason: string | null;
 }
 
 export interface UsageAggregateView {
