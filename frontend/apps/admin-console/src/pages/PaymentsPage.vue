@@ -13,7 +13,7 @@ import {
 } from "@barezen/api-client";
 import type { PaymentIntentView } from "@barezen/shared-types";
 import { PlatformApiError } from "@barezen/shared-utils";
-import { StateBlock } from "@barezen/ui";
+import { StateBlock, StatusLabel } from "@barezen/ui";
 import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
@@ -149,25 +149,6 @@ function formatAmount(amount: number, currency: string): string {
 function formatTime(value: string): string {
   return new Date(value).toLocaleString("zh-CN");
 }
-
-function formatStatus(status: string): string {
-  switch (status) {
-    case "SUCCEEDED":
-      return "成功";
-    case "PARTIALLY_REFUNDED":
-      return "部分退款";
-    case "REFUNDED":
-      return "已退款";
-    case "REQUIRES_CONFIRMATION":
-      return "待确认";
-    case "FAILED":
-      return "失败";
-    case "CANCELED":
-      return "已取消";
-    default:
-      return status;
-  }
-}
 </script>
 
 <template>
@@ -214,7 +195,7 @@ function formatStatus(status: string): string {
       <tbody>
         <tr v-for="intent in intents" :key="intent.id">
           <td data-label="金额">{{ formatAmount(intent.amount, intent.currency) }}</td>
-          <td data-label="状态">{{ formatStatus(intent.status) }}</td>
+          <td data-label="状态"><StatusLabel :status="intent.status" /></td>
           <td data-label="渠道">{{ intent.provider }}</td>
           <td data-label="创建时间">{{ formatTime(intent.createdAt) }}</td>
           <td data-label="操作" class="actions">
@@ -257,6 +238,7 @@ function formatStatus(status: string): string {
 .page-title {
   margin: 0 0 var(--bz-space-1);
   font-size: var(--bz-text-xl);
+  font-weight: 600;
 }
 
 .page-note {

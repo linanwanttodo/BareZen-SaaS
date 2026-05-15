@@ -30,3 +30,23 @@ p {
   outline: 2px solid var(--bz-color-accent);
   outline-offset: 2px;
 }
+
+.pager button {
+  height: 34px;
+  padding: 0 var(--bz-space-3);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-bg);
+  color: var(--bz-color-text);
+  font-size: var(--bz-text-sm);
+  cursor: pointer;
+}
+
+.pager button:hover:not(:disabled) {
+  background: var(--bz-color-bg-subtle);
+}
+
+.pager button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

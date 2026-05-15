@@ -14,7 +14,7 @@ import {
 } from "@barezen/api-client";
 import type { WebhookDeliveryView, WebhookEndpointView } from "@barezen/shared-types";
 import { PlatformApiError } from "@barezen/shared-utils";
-import { StateBlock } from "@barezen/ui";
+import { StateBlock, StatusLabel } from "@barezen/ui";
 import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
@@ -189,7 +189,7 @@ function formatTime(value: string | null): string {
         <tr v-for="endpoint in endpoints" :key="endpoint.id">
           <td data-label="地址">{{ endpoint.url }}</td>
           <td data-label="事件">{{ endpoint.events.join(", ") }}</td>
-          <td data-label="状态">{{ endpoint.status }}</td>
+          <td data-label="状态"><StatusLabel :status="endpoint.status" /></td>
           <td data-label="操作" class="actions">
             <button type="button" @click="selectEndpoint(endpoint)">投递记录</button>
             <button
@@ -221,7 +221,7 @@ function formatTime(value: string | null): string {
         <tbody>
           <tr v-for="delivery in deliveries" :key="delivery.id">
             <td data-label="事件">{{ delivery.eventType }}</td>
-            <td data-label="状态">{{ delivery.status }}</td>
+            <td data-label="状态"><StatusLabel :status="delivery.status" /></td>
             <td data-label="次数">{{ delivery.attempts }}</td>
             <td data-label="下次重试">{{ formatTime(delivery.nextAttemptAt) }}</td>
             <td data-label="操作">
@@ -258,6 +258,7 @@ function formatTime(value: string | null): string {
 .page-title {
   margin: 0 0 var(--bz-space-1);
   font-size: var(--bz-text-xl);
+  font-weight: 600;
 }
 
 .pager {

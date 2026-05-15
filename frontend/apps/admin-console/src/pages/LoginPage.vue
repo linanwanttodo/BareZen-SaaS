@@ -198,7 +198,6 @@ async function submit(): Promise<void> {
 
 .login-field__input:focus {
   border-color: var(--bz-color-accent);
-  outline: none;
 }
 
 .login-error {

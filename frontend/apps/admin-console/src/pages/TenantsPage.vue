@@ -15,7 +15,7 @@ import {
   rotateApplicationKey,
 } from "@barezen/api-client";
 import type { ApplicationAuditView, ApplicationView, TenantView } from "@barezen/shared-types";
-import { StateBlock } from "@barezen/ui";
+import { StateBlock, StatusLabel } from "@barezen/ui";
 import { PlatformApiError } from "@barezen/shared-utils";
 import { readSession } from "@/auth";
 
@@ -262,7 +262,7 @@ onMounted(load);
         <tr v-for="tenant in tenants" :key="tenant.id">
           <td data-label="名称">{{ tenant.name }}</td>
           <td data-label="标识">{{ tenant.slug }}</td>
-          <td data-label="状态">{{ tenant.status }}</td>
+          <td data-label="状态"><StatusLabel :status="tenant.status" :labels="{ ACTIVE: '已启用', SUSPENDED: '已停用' }" /></td>
           <td data-label="创建时间">{{ formatTime(tenant.createdAt) }}</td>
           <td data-label="操作">
             <button class="link-button" type="button" @click="openApplications(tenant)">
@@ -321,7 +321,7 @@ onMounted(load);
           <tr v-for="application in applications" :key="application.id">
             <td data-label="名称">{{ application.name }}</td>
             <td data-label="客户端 ID" class="mono">{{ application.clientId }}</td>
-            <td data-label="状态">{{ application.status }}</td>
+            <td data-label="状态"><StatusLabel :status="application.status" :labels="{ ACTIVE: '已启用', DISABLED: '已停用' }" /></td>
             <td data-label="创建时间">{{ formatTime(application.createdAt) }}</td>
             <td data-label="操作">
               <button
@@ -392,6 +392,7 @@ onMounted(load);
 .page-title {
   margin: 0 0 var(--bz-space-1);
   font-size: var(--bz-text-xl);
+  font-weight: 600;
 }
 
 .page-note {

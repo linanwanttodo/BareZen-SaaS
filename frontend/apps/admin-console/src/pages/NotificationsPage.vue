@@ -17,7 +17,7 @@ import type {
   NotificationTemplateView,
 } from "@barezen/shared-types";
 import { PlatformApiError } from "@barezen/shared-utils";
-import { StateBlock } from "@barezen/ui";
+import { StateBlock, StatusLabel } from "@barezen/ui";
 import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
@@ -234,7 +234,7 @@ function formatTime(value: string | null): string {
           <tr v-for="message in messages" :key="message.id">
             <td data-label="收件人">{{ message.recipient }}</td>
             <td data-label="模板">{{ message.templateCode }}</td>
-            <td data-label="状态">{{ message.status }}</td>
+            <td data-label="状态"><StatusLabel :status="message.status" /></td>
             <td data-label="发送时间">{{ formatTime(message.sentAt) }}</td>
             <td data-label="操作">
               <button
@@ -267,6 +267,7 @@ function formatTime(value: string | null): string {
 .page-title {
   margin: 0 0 var(--bz-space-1);
   font-size: var(--bz-text-xl);
+  font-weight: 600;
 }
 
 .pager {

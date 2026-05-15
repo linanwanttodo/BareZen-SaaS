@@ -14,7 +14,7 @@ import {
 } from "@barezen/api-client";
 import type { ProductDetailView, ProductView } from "@barezen/shared-types";
 import { PlatformApiError } from "@barezen/shared-utils";
-import { StateBlock } from "@barezen/ui";
+import { StateBlock, StatusLabel } from "@barezen/ui";
 import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
@@ -250,7 +250,7 @@ onMounted(load);
         <tr v-for="product in products" :key="product.id">
           <td data-label="产品">{{ product.name }}</td>
           <td data-label="编码">{{ product.code }}</td>
-          <td data-label="状态">{{ product.status }}</td>
+          <td data-label="状态"><StatusLabel :status="product.status" :labels="{ ACTIVE: '生效中', ARCHIVED: '已归档' }" /></td>
           <td data-label="创建时间">{{ formatTime(product.createdAt) }}</td>
           <td data-label="操作">
             <button class="link-button" type="button" @click="showDetail(product.id)">查看详情</button>
@@ -295,6 +295,7 @@ onMounted(load);
 .page-title {
   margin: 0 0 var(--bz-space-1);
   font-size: var(--bz-text-xl);
+  font-weight: 600;
 }
 
 .page-note {

@@ -16,7 +16,7 @@ import {
 } from "@barezen/api-client";
 import type { CustomerView, SubscriptionView } from "@barezen/shared-types";
 import { PlatformApiError } from "@barezen/shared-utils";
-import { StateBlock } from "@barezen/ui";
+import { StateBlock, StatusLabel } from "@barezen/ui";
 import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
@@ -152,27 +152,6 @@ function replace(updated: SubscriptionView): void {
 function formatTime(value: string): string {
   return new Date(value).toLocaleString("zh-CN");
 }
-
-function formatStatus(status: string): string {
-  switch (status) {
-    case "ACTIVE":
-      return "生效中";
-    case "TRIALING":
-      return "试用中";
-    case "PAUSED":
-      return "已暂停";
-    case "PAST_DUE":
-      return "已逾期";
-    case "EXPIRED":
-      return "已过期";
-    case "CANCELED":
-      return "已取消";
-    case "INCOMPLETE":
-      return "未完成";
-    default:
-      return status;
-  }
-}
 </script>
 
 <template>
@@ -215,7 +194,7 @@ function formatStatus(status: string): string {
         </thead>
         <tbody>
           <tr v-for="item in subscriptions" :key="item.id">
-            <td data-label="状态">{{ formatStatus(item.status) }}</td>
+            <td data-label="状态"><StatusLabel :status="item.status" /></td>
             <td data-label="当前周期">
               {{ formatTime(item.currentPeriodStart) }} - {{ formatTime(item.currentPeriodEnd) }}
             </td>
@@ -284,6 +263,7 @@ function formatStatus(status: string): string {
 .page-title {
   margin: 0 0 var(--bz-space-1);
   font-size: var(--bz-text-xl);
+  font-weight: 600;
 }
 
 .page-note {

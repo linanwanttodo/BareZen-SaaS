@@ -15,7 +15,7 @@ import {
 } from "@barezen/api-client";
 import type { InvoiceView } from "@barezen/shared-types";
 import { PlatformApiError } from "@barezen/shared-utils";
-import { StateBlock } from "@barezen/ui";
+import { StateBlock, StatusLabel } from "@barezen/ui";
 import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
@@ -178,21 +178,6 @@ function formatAmount(amount: number, currency: string): string {
 function formatTime(value: string): string {
   return new Date(value).toLocaleString("zh-CN");
 }
-
-function statusLabel(status: string): string {
-  switch (status) {
-    case "DRAFT":
-      return "草稿";
-    case "OPEN":
-      return "待支付";
-    case "PAID":
-      return "已支付";
-    case "VOID":
-      return "已作废";
-    default:
-      return status;
-  }
-}
 </script>
 
 <template>
@@ -228,7 +213,7 @@ function statusLabel(status: string): string {
       <tbody>
         <tr v-for="invoice in invoices" :key="invoice.id">
           <td data-label="编号">{{ invoice.number }}</td>
-          <td data-label="状态">{{ statusLabel(invoice.status) }}</td>
+          <td data-label="状态"><StatusLabel :status="invoice.status" /></td>
           <td data-label="总额">{{ formatAmount(invoice.total, invoice.currency) }}</td>
           <td data-label="已付">{{ formatAmount(invoice.amountPaid, invoice.currency) }}</td>
           <td data-label="操作">
@@ -252,7 +237,7 @@ function statusLabel(status: string): string {
     </div>
 
     <section v-if="selected" class="detail">
-      <h2 class="detail__title">{{ selected.number }}（{{ statusLabel(selected.status) }}）</h2>
+      <h2 class="detail__title">{{ selected.number }}（<StatusLabel :status="selected.status" />）</h2>
       <p class="detail__meta">
         {{ formatTime(selected.periodStart) }} - {{ formatTime(selected.periodEnd) }}，
         到期 {{ formatTime(selected.dueAt) }}
@@ -298,6 +283,7 @@ function statusLabel(status: string): string {
 .page-title {
   margin: 0 0 var(--bz-space-1);
   font-size: var(--bz-text-xl);
+  font-weight: 600;
 }
 
 .page-note {

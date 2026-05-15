@@ -9,12 +9,16 @@ import { fileURLToPath, URL } from "node:url";
 export default defineConfig({
   lang: "zh-CN",
   srcDir: "docs",
+  appearance: false,
   vite: {
     publicDir: fileURLToPath(new URL("../public", import.meta.url)),
   },
   title: "BareZen-SaaS 文档",
   description: "订阅、计费、支付与权益管理平台",
-  head: [["link", { rel: "icon", type: "image/png", href: "/favicon.png" }]],
+  head: [
+    ["link", { rel: "icon", type: "image/png", href: "/favicon.png" }],
+    ["style", {}, ".aside-curtain { background: none !important; }"],
+  ],
   themeConfig: {
     nav: [
       { text: "概览", link: "/" },
