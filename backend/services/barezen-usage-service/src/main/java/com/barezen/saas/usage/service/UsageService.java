@@ -133,7 +133,13 @@ public class UsageService {
         event.setIdempotencyKey(idempotencyKey);
         event.setProperties(properties);
         event.setCreatedAt(Instant.now());
-        usageEventRepository.save(event);
+        try {
+            usageEventRepository.saveAndFlush(event);
+        } catch (DataIntegrityViolationException exception) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "幂等键已被使用",
+                    Map.of("idempotencyKey", "同一计量项下该幂等键已用于其他上报"));
+        }
         return toView(event);
     }
 
