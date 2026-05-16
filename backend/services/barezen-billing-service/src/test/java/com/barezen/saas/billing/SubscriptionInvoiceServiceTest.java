@@ -117,10 +117,24 @@ class SubscriptionInvoiceServiceTest {
         verify(billingService, never()).createInvoice(any());
     }
 
+    @Test
+    void skipsTrialSubscription() {
+        SubscriptionInvoiceCommand command = new SubscriptionInvoiceCommand(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), UUID.randomUUID(),
+                Instant.parse("2026-11-01T00:00:00Z"),
+                Instant.parse("2026-12-01T00:00:00Z"), true);
+
+        assertTrue(service.createForSubscription(command).isEmpty());
+        verifyNoInteractions(catalogClient);
+        verifyNoInteractions(billingService);
+    }
+
     private static SubscriptionInvoiceCommand command() {
         return new SubscriptionInvoiceCommand(UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
-                Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-12-01T00:00:00Z"));
+                Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-12-01T00:00:00Z"),
+                false);
     }
 
     private static CatalogCheckoutDetail detail(boolean active) {

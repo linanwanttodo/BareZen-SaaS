@@ -59,6 +59,10 @@ public class SubscriptionInvoiceService {
         UUID planId = requireId(command.planId(), "planId", "套餐 ID");
         UUID priceId = requireId(command.priceId(), "priceId", "价格 ID");
         BillingRules.requirePeriod(command.periodStart(), command.periodEnd());
+        if (command.trial()) {
+            log.info("试用订阅不生成账单: subscriptionId={}", subscriptionId);
+            return Optional.empty();
+        }
 
         Optional<InvoiceEntity> existing = invoiceRepository
                 .findFirstBySubscriptionIdAndPeriodStart(subscriptionId, command.periodStart());

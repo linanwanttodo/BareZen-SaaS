@@ -81,8 +81,9 @@ public class SubscriptionInvoiceListener {
                 || planId == null || priceId == null || periodStart == null || periodEnd == null) {
             return null;
         }
+        boolean trial = "TRIALING".equals(String.valueOf(envelope.data().get("status")));
         return new SubscriptionInvoiceCommand(tenantId, customerId, subscriptionId, planId,
-                priceId, periodStart, periodEnd);
+                priceId, periodStart, periodEnd, trial);
     }
 
     private static UUID parseUuid(Object value) {

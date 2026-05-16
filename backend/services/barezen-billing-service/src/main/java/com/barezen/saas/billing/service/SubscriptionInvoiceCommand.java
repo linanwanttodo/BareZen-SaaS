@@ -13,5 +13,6 @@ public record SubscriptionInvoiceCommand(
         UUID planId,
         UUID priceId,
         Instant periodStart,
-        Instant periodEnd) {
+        Instant periodEnd,
+        boolean trial) {
 }
