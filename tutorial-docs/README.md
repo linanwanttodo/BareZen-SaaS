@@ -118,6 +118,8 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 79 | [79-price-version-history.md](79-price-version-history.md) | 价格支持版本历史 | 已提交 |
 | 80 | [80-subscription-lifecycle-and-interceptor-fix.md](80-subscription-lifecycle-and-interceptor-fix.md) | 订阅试用暂停过期与权限拦截器注册修复 | 已提交 |
 | 81 | [81-usage-event-void.md](81-usage-event-void.md) | 用量事件作废与聚合修正 | 已提交 |
+| 82 | [82-permission-gaps-and-billing-correctness.md](82-permission-gaps-and-billing-correctness.md) | 权限补齐、内部服务鉴权与试用出账修正 | 已提交 |
+| 83 | [83-admin-auth-and-interaction-fixes.md](83-admin-auth-and-interaction-fixes.md) | 管理端登录态、轮询与界面一致性修复 | 已提交 |
 
 ## 4. 教程结构
 

@@ -92,3 +92,8 @@
 | 80 | 80-subscription-lifecycle-and-interceptor-fix.md | feat: 订阅试用暂停过期状态与测试 | 8c96503 | 已提交 |
 | 80b | （同 80 教程） | fix: 注册权限拦截器并补充集成测试 | 1922842 | 已提交 |
 | 81 | 81-usage-event-void.md | feat: 用量事件支持作废与聚合修正 | a27e8e2 | 已提交 |
+| 82 | 82-permission-gaps-and-billing-correctness.md | fix: 补齐内部接口权限与内部服务鉴权 | be43a78 | 已提交 |
+| 82b | （同 82 教程） | fix: 试用订阅不再生成已付账单 | 2f918f9 | 已提交 |
+| 82c | （同 82 教程） | fix: 用量上报并发冲突返回 409 | 36b2df6 | 已提交 |
+| 83 | 83-admin-auth-and-interaction-fixes.md | fix: 管理端登录态与结账轮询修复 | 8efc4e2 | 已提交 |
+| 83a | （同 83 教程） | refactor: 统一管理端状态标签与界面细节 | cf6a719 | 已提交 |
