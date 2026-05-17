@@ -82,8 +82,9 @@ public class SubscriptionInvoiceListener {
             return null;
         }
         boolean trial = "TRIALING".equals(String.valueOf(envelope.data().get("status")));
+        boolean archivedPriceAllowed = EVENT_RENEWED.equals(envelope.eventType());
         return new SubscriptionInvoiceCommand(tenantId, customerId, subscriptionId, planId,
-                priceId, periodStart, periodEnd, trial);
+                priceId, periodStart, periodEnd, trial, archivedPriceAllowed);
     }
 
     private static UUID parseUuid(Object value) {

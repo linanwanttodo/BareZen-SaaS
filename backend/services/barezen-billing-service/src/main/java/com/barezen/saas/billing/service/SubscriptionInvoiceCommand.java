@@ -14,5 +14,6 @@ public record SubscriptionInvoiceCommand(
         UUID priceId,
         Instant periodStart,
         Instant periodEnd,
-        boolean trial) {
+        boolean trial,
+        boolean archivedPriceAllowed) {
 }

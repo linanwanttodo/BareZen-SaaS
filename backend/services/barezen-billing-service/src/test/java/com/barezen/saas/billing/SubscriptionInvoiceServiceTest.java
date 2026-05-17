@@ -123,18 +123,57 @@ class SubscriptionInvoiceServiceTest {
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID(),
                 Instant.parse("2026-11-01T00:00:00Z"),
-                Instant.parse("2026-12-01T00:00:00Z"), true);
+                Instant.parse("2026-12-01T00:00:00Z"), true, false);
 
         assertTrue(service.createForSubscription(command).isEmpty());
         verifyNoInteractions(catalogClient);
         verifyNoInteractions(billingService);
     }
 
+    @Test
+    void renewsWithArchivedPrice() {
+        SubscriptionInvoiceCommand command = new SubscriptionInvoiceCommand(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), UUID.randomUUID(),
+                Instant.parse("2026-11-01T00:00:00Z"),
+                Instant.parse("2026-12-01T00:00:00Z"), false, true);
+        when(invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(any(), any()))
+                .thenReturn(Optional.empty());
+        when(catalogClient.findCheckoutDetail(command.planId(), command.priceId()))
+                .thenReturn(Optional.of(detail(false)));
+        InvoiceView draft = mock(InvoiceView.class);
+        when(draft.id()).thenReturn(UUID.randomUUID());
+        InvoiceView finalized = mock(InvoiceView.class);
+        when(finalized.id()).thenReturn(UUID.randomUUID());
+        InvoiceView paid = mock(InvoiceView.class);
+        when(billingService.createInvoice(any(CreateInvoiceRequest.class))).thenReturn(draft);
+        when(billingService.finalizeInvoice(draft.id())).thenReturn(finalized);
+        when(billingService.markPaid(any(), any(MarkInvoicePaidRequest.class)))
+                .thenReturn(paid);
+
+        Optional<InvoiceView> result = service.createForSubscription(command);
+
+        assertTrue(result.isPresent());
+        verify(billingService).addLine(any(), any(AddInvoiceLineRequest.class));
+    }
+
+    @Test
+    void skipsArchivedPriceForNewSubscription() {
+        SubscriptionInvoiceCommand command = command();
+        when(invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(any(), any()))
+                .thenReturn(Optional.empty());
+        when(catalogClient.findCheckoutDetail(command.planId(), command.priceId()))
+                .thenReturn(Optional.of(detail(false)));
+
+        assertTrue(service.createForSubscription(command).isEmpty());
+        verify(billingService, never()).createInvoice(any());
+    }
+
     private static SubscriptionInvoiceCommand command() {
         return new SubscriptionInvoiceCommand(UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-12-01T00:00:00Z"),
-                false);
+                false, false);
     }
 
     private static CatalogCheckoutDetail detail(boolean active) {

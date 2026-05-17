@@ -76,9 +76,13 @@ public class SubscriptionInvoiceService {
             throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
                     "目录服务暂时不可用", Map.of("service", "目录服务"));
         }
-        if (!detail.get().active()) {
+        if (!detail.get().active() && !command.archivedPriceAllowed()) {
             log.warn("商品停用，跳过账单生成: subscriptionId={}", subscriptionId);
             return Optional.empty();
+        }
+        if (!detail.get().active()) {
+            log.info("续费沿用已归档价格: subscriptionId={}, priceId={}",
+                    subscriptionId, priceId);
         }
 
         Instant dueAt = command.periodStart().plus(PAYMENT_TERM);
