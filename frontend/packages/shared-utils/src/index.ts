@@ -18,6 +18,15 @@ interface ApiEnvelope<T> {
   error: ApiErrorShape | null;
 }
 
+let unauthorizedHandler: (() => void) | null = null;
+
+/**
+ * 注册全局未认证处理。触发一次后由调用方决定清理会话并跳转登录。
+ */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
 export class PlatformApiError extends Error {
   readonly code: string;
   readonly traceId: string | null;
@@ -60,6 +69,9 @@ export async function requestPlatformApi<T>(
 
   const errorPayload = payload?.error;
   if (errorPayload && typeof errorPayload === "object" && typeof errorPayload.code === "string") {
+    if (errorPayload.code === "COMMON_UNAUTHORIZED") {
+      unauthorizedHandler?.();
+    }
     throw new PlatformApiError(errorPayload);
   }
   if (!response.ok) {

@@ -218,7 +218,7 @@ function formatTime(value: string): string {
                 恢复订阅
               </button>
               <button
-                v-if="item.status === 'ACTIVE'"
+                v-if="item.status === 'ACTIVE' && !item.cancelAtPeriodEnd"
                 type="button"
                 @click="pause(item)"
               >
@@ -398,5 +398,16 @@ function formatTime(value: string): string {
     content: attr(data-label);
     color: var(--bz-color-text-secondary);
   }
+  .search-form input,
+  .renew-field input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .renew-field {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
+
 </style>

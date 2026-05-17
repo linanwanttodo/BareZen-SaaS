@@ -207,7 +207,7 @@ function formatTime(value: string): string {
               确认支付
             </button>
             <button
-              v-else-if="intent.status === 'SUCCEEDED' || intent.status === 'PARTIALLY_REFUNDED'"
+              v-else-if="intent.status === 'SUCCEEDED'"
               type="button"
               class="danger"
               @click="confirmThen(() => refund(intent), `退款 ${formatAmount(intent.amount, intent.currency)}？该操作立即执行。`)"
@@ -349,5 +349,10 @@ function formatTime(value: string): string {
     content: attr(data-label);
     color: var(--bz-color-text-secondary);
   }
+  .payment-form input {
+    min-width: 0;
+    width: 100%;
+  }
 }
+
 </style>

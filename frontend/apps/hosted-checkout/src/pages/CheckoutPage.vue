@@ -134,12 +134,16 @@ async function pay(fromReturn = false) {
       pendingPayload.value = result.clientPayload ?? "";
       if (fromReturn || awaitingConfirmation.value) {
         awaitingConfirmation.value = true;
-        startPolling();
+        if (!pollTimer) {
+          startPolling();
+        }
         return;
       }
       if (provider.value === "wechat") {
         awaitingConfirmation.value = true;
-        startPolling();
+        if (!pollTimer) {
+          startPolling();
+        }
         return;
       }
       if (result.clientPayload) {
@@ -334,7 +338,7 @@ onUnmounted(stopPolling);
 
       <label class="checkout__channel">
         <span>支付渠道</span>
-        <select v-model="provider">
+        <select v-model="provider" :disabled="awaitingConfirmation || paying">
           <option value="" disabled>请选择支付渠道</option>
           <option v-if="isDev" value="manual">本地测试渠道</option>
           <option value="alipay">支付宝</option>
@@ -351,7 +355,12 @@ onUnmounted(stopPolling);
       </p>
       <p v-if="payError" class="checkout__error" role="alert">{{ payError }}</p>
 
-      <button type="button" class="checkout__button" :disabled="paying" @click="pay()">
+      <button
+        type="button"
+        class="checkout__button"
+        :disabled="paying || awaitingConfirmation"
+        @click="pay()"
+      >
         {{ paying ? "正在支付..." : awaitingConfirmation ? "等待支付确认" : "确认支付" }}
       </button>
       <p class="checkout__hint">当前页面不收集卡号；支付由商户配置的渠道完成。</p>

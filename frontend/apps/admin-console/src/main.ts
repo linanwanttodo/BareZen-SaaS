@@ -1,7 +1,8 @@
 import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
-import { ensureRefreshed } from "./auth";
+import { clearSession, ensureRefreshed, readSession } from "./auth";
+import { setUnauthorizedHandler } from "@barezen/shared-utils";
 import BillingPage from "./pages/BillingPage.vue";
 import CatalogPage from "./pages/CatalogPage.vue";
 import DashboardPage from "./pages/DashboardPage.vue";
@@ -39,6 +40,7 @@ const router = createRouter({
     { path: "/webhooks", name: "webhooks", component: WebhooksPage },
     { path: "/notifications", name: "notifications", component: NotificationsPage },
     { path: "/system/services", name: "services", component: ServicesPage },
+    { path: "/:pathMatch(.*)*", redirect: "/dashboard" },
   ],
 });
 
@@ -48,10 +50,24 @@ router.beforeEach(async (to) => {
   if (to.name === "login") {
     return true;
   }
+  if (!readSession()) {
+    return { name: "login" };
+  }
+  let invalid = false;
   await ensureRefreshed(apiBase, () => {
-    void router.replace("/login");
+    invalid = true;
   });
+  if (invalid) {
+    return { name: "login" };
+  }
   return true;
+});
+
+setUnauthorizedHandler(() => {
+  clearSession();
+  if (router.currentRoute.value.name !== "login") {
+    void router.replace({ name: "login" });
+  }
 });
 
 createApp(App).use(router).mount("#app");

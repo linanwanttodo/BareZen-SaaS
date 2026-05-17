@@ -122,7 +122,8 @@ async function loadApplications(): Promise<void> {
       appPageSize,
     );
     appState.value = "ready";
-  } catch {
+  } catch (error) {
+    appError.value = error instanceof PlatformApiError ? error.message : "应用加载失败";
     appState.value = "error";
   }
 }
@@ -305,7 +306,13 @@ onMounted(load);
         新应用 API Key（只显示一次）：<code>{{ createdApiKey }}</code>
       </p>
       <StateBlock v-if="appState === 'loading'" kind="loading" />
-      <StateBlock v-else-if="appState === 'error'" kind="error" title="应用加载失败" />
+      <StateBlock
+        v-else-if="appState === 'error'"
+        kind="error"
+        title="应用加载失败"
+        :message="appError"
+        @retry="loadApplications"
+      />
       <StateBlock v-else-if="applications.length === 0" kind="empty" title="暂无开发者应用" />
       <table v-else class="data-table">
         <thead>

@@ -183,7 +183,7 @@ function formatTime(value: string): string {
 <template>
   <section>
     <h1 class="page-title">账单</h1>
-    <p class="page-note">草稿可添加明细，finalize 后生成正式编号并进入待支付。</p>
+    <p class="page-note">草稿可添加明细，开具后生成正式编号并进入待支付。</p>
 
     <form class="toolbar" @submit.prevent="search">
       <label>
@@ -258,7 +258,7 @@ function formatTime(value: string): string {
       </form>
 
       <div class="actions">
-        <button v-if="selected.status === 'DRAFT'" type="button" @click="finalize">finalize</button>
+        <button v-if="selected.status === 'DRAFT'" type="button" @click="finalize">开具账单</button>
         <button
           v-if="selected.status === 'OPEN' && selected.total > selected.amountPaid"
           type="button"
@@ -434,5 +434,10 @@ function formatTime(value: string): string {
     content: attr(data-label);
     color: var(--bz-color-text-secondary);
   }
+  .toolbar input {
+    min-width: 0;
+    width: 100%;
+  }
 }
+
 </style>

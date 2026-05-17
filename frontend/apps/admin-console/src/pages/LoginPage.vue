@@ -84,7 +84,7 @@ async function submit(): Promise<void> {
             name="password"
             autocomplete="current-password"
             required
-            minlength="8"
+            maxlength="72"
             placeholder="输入密码"
           />
         </label>

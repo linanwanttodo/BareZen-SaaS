@@ -26,7 +26,7 @@ const defaults = {
 </script>
 
 <template>
-  <div class="bz-state" :data-kind="kind" role="status">
+  <div class="bz-state" :data-kind="kind" :role="kind === 'error' ? 'alert' : 'status'">
     <p class="bz-state__title">{{ title || defaults[kind].title }}</p>
     <p class="bz-state__message">{{ message || defaults[kind].message }}</p>
     <button v-if="kind === 'error'" type="button" class="bz-state__retry" @click="emit('retry')">

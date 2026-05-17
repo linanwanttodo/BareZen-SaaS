@@ -1,6 +1,7 @@
 import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import { refreshLogin } from "@barezen/api-client";
+import { setUnauthorizedHandler } from "@barezen/shared-utils";
 import App from "./App.vue";
 import { clearSession, readSession, saveSession } from "./auth";
 import LoginPage from "./pages/LoginPage.vue";
@@ -21,6 +22,7 @@ const router = createRouter({
     { path: "/login", name: "login", component: LoginPage },
     { path: "/workspace", name: "workspace", component: WorkspacePage },
     { path: "/docs", name: "docs", component: DocsPage },
+    { path: "/:pathMatch(.*)*", redirect: "/workspace" },
   ],
 });
 
@@ -31,7 +33,10 @@ router.beforeEach(async (to) => {
     return true;
   }
   const session = readSession();
-  if (!session || session.expiresAt - Date.now() > 120_000) {
+  if (!session) {
+    return { name: "login" };
+  }
+  if (session.expiresAt - Date.now() > 120_000) {
     return true;
   }
   if (session.refreshExpiresAt <= Date.now()) {
@@ -44,6 +49,13 @@ router.beforeEach(async (to) => {
   } catch {
     clearSession();
     return { name: "login" };
+  }
+});
+
+setUnauthorizedHandler(() => {
+  clearSession();
+  if (router.currentRoute.value.name !== "login") {
+    void router.replace({ name: "login" });
   }
 });
 

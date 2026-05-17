@@ -100,6 +100,8 @@ async function loadUsage(): Promise<void> {
     );
     await loadEvents();
   } catch (error) {
+    aggregate.value = null;
+    events.value = [];
     errorMessage.value = error instanceof PlatformApiError ? error.message : "用量查询失败";
   }
 }

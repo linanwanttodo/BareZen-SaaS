@@ -59,7 +59,8 @@ async function submit(): Promise<void> {
             type="password"
             name="password"
             required
-            minlength="8"
+            minlength="1"
+            maxlength="72"
             autocomplete="current-password"
           />
         </label>

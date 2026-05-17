@@ -11,12 +11,12 @@ import type {
   PlatformEnvironmentResponse,
   TenantView,
 } from "@barezen/shared-types";
-import { StateBlock } from "@barezen/ui";
+import { StateBlock, StatusLabel } from "@barezen/ui";
 import { PlatformApiError } from "@barezen/shared-utils";
 import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
-const session = ref(readSession());
+const hasSession = readSession() !== null;
 const envState = ref<"loading" | "ready" | "error">("loading");
 const environment = ref<PlatformEnvironmentResponse | null>(null);
 const tenantState = ref<"idle" | "loading" | "ready" | "error">("idle");
@@ -25,6 +25,7 @@ const selectedTenantId = ref("");
 const applicationState = ref<"idle" | "loading" | "ready" | "error">("idle");
 const applications = ref<ApplicationView[]>([]);
 const errorMessage = ref("");
+const appErrorMessage = ref("");
 
 async function loadEnvironment(): Promise<void> {
   envState.value = "loading";
@@ -37,13 +38,14 @@ async function loadEnvironment(): Promise<void> {
 }
 
 async function loadTenants(): Promise<void> {
-  if (!session.value) {
+  const accessToken = readSession()?.accessToken;
+  if (!accessToken) {
     return;
   }
   tenantState.value = "loading";
   errorMessage.value = "";
   try {
-    tenants.value = await getTenants(apiBase, session.value.accessToken);
+    tenants.value = await getTenants(apiBase, accessToken);
     selectedTenantId.value = tenants.value[0]?.id ?? "";
     tenantState.value = "ready";
     if (selectedTenantId.value) {
@@ -56,18 +58,17 @@ async function loadTenants(): Promise<void> {
 }
 
 async function loadApplications(tenantId: string): Promise<void> {
-  if (!session.value || !tenantId) {
+  const accessToken = readSession()?.accessToken;
+  if (!accessToken || !tenantId) {
     return;
   }
   applicationState.value = "loading";
+  appErrorMessage.value = "";
   try {
-    applications.value = await getTenantApplications(
-      apiBase,
-      tenantId,
-      session.value.accessToken,
-    );
+    applications.value = await getTenantApplications(apiBase, tenantId, accessToken);
     applicationState.value = "ready";
-  } catch {
+  } catch (error) {
+    appErrorMessage.value = error instanceof PlatformApiError ? error.message : "应用加载失败";
     applicationState.value = "error";
   }
 }
@@ -113,7 +114,7 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div v-if="!session" class="auth-hint">
+      <div v-if="!hasSession" class="auth-hint">
         <p class="page-note">登录后可查看租户与开发者应用。</p>
         <RouterLink to="/login" class="auth-link">登录开发者门户</RouterLink>
       </div>
@@ -123,6 +124,7 @@ onMounted(async () => {
           v-else-if="tenantState === 'error'"
           kind="error"
           title="租户加载失败"
+          :message="errorMessage"
           @retry="loadTenants"
         />
         <StateBlock v-else-if="tenants.length === 0" kind="empty" title="暂无租户" />
@@ -137,7 +139,13 @@ onMounted(async () => {
           </label>
 
           <StateBlock v-if="applicationState === 'loading'" kind="loading" />
-          <StateBlock v-else-if="applicationState === 'error'" kind="error" title="应用加载失败" />
+          <StateBlock
+            v-else-if="applicationState === 'error'"
+            kind="error"
+            title="应用加载失败"
+            :message="appErrorMessage"
+            @retry="loadApplications(selectedTenantId)"
+          />
           <StateBlock
             v-else-if="applications.length === 0"
             kind="empty"
@@ -156,7 +164,7 @@ onMounted(async () => {
               <tr v-for="application in applications" :key="application.id">
                 <td data-label="应用">{{ application.name }}</td>
                 <td data-label="客户端 ID" class="mono">{{ application.clientId }}</td>
-                <td data-label="状态">{{ application.status }}</td>
+                <td data-label="状态"><StatusLabel :status="application.status" :labels="{ ACTIVE: '已启用', DISABLED: '已停用' }" /></td>
                 <td data-label="创建时间">{{ formatTime(application.createdAt) }}</td>
               </tr>
             </tbody>
