@@ -202,7 +202,7 @@ class WebhookApiTest {
     }
 
     @Test
-    void retryAfterMaxAttemptsReturnsConflict() throws Exception {
+    void retryAfterMaxAttemptsReplaysFromPending() throws Exception {
         UUID endpointId = createEndpoint();
         fakeSender.failNext(100);
         String deliveryId = createDelivery(endpointId);
@@ -215,10 +215,12 @@ class WebhookApiTest {
             assertEquals(attempt, numberValue(dataOf(retry.body()).get("attempts")));
         }
 
-        HttpResponse<String> exhausted = post(BASE + "/deliveries/" + deliveryId + "/retry", "");
-        assertEquals(409, exhausted.statusCode(), exhausted.body());
-        assertEquals("COMMON_CONFLICT", errorOf(exhausted.body()).get("code"));
-        assertEquals(5, fakeSender.sendCount());
+        HttpResponse<String> replay = post(BASE + "/deliveries/" + deliveryId + "/retry", "");
+        assertEquals(200, replay.statusCode(), replay.body());
+        Map<String, Object> replayData = dataOf(replay.body());
+        assertEquals(1, numberValue(replayData.get("attempts")));
+        assertEquals("RETRYING", replayData.get("status"));
+        assertEquals(6, fakeSender.sendCount());
     }
 
     @Test

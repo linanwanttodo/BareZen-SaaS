@@ -254,9 +254,13 @@ public class WebhookService {
             throw new BareZenException(CommonErrorCode.CONFLICT,
                     "投递已完成", Map.of("status", "已投递的记录不能重试"));
         }
-        if (delivery.getAttempts() >= WebhookRules.MAX_ATTEMPTS
-                || WebhookRules.DELIVERY_EXHAUSTED.equals(delivery.getStatus())) {
-            throw retryExhausted();
+        if (WebhookRules.DELIVERY_EXHAUSTED.equals(delivery.getStatus())) {
+            delivery.setStatus(WebhookRules.DELIVERY_PENDING);
+            delivery.setAttempts(0);
+            delivery.setLastError(null);
+            delivery.setNextAttemptAt(null);
+            delivery.setUpdatedAt(Instant.now());
+            deliveryRepository.save(delivery);
         }
         return attemptDelivery(deliveryId);
     }
