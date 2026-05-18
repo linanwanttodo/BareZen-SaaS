@@ -97,3 +97,6 @@
 | 82c | （同 82 教程） | fix: 用量上报并发冲突返回 409 | 36b2df6 | 已提交 |
 | 83 | 83-admin-auth-and-interaction-fixes.md | fix: 管理端登录态与结账轮询修复 | 8efc4e2 | 已提交 |
 | 83a | （同 83 教程） | refactor: 统一管理端状态标签与界面细节 | cf6a719 | 已提交 |
+| 84 | 84-renewal-webhook-entitlement-fixes.md | fix: 续费沿用归档价格 | 2f33172 | 已提交 |
+| 84b | （同 84 教程） | fix: Webhook 投递耗尽后支持重放 | 4dead02 | 已提交 |
+| 84c | （同 84 教程） | fix: 权益随订阅暂停取消过期撤销 | 67422ce | 已提交 |
