@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 全额退款时撤销客户当前有效权益。
+ * 全额退款或订阅终止时撤销客户当前有效权益。
  *
  * <p>部分退款保留权益；撤销只修改状态，不删除历史记录。</p>
  */
@@ -37,7 +37,7 @@ public class RefundRevocationService {
             customerEntitlementRepository.save(entitlement);
         }
         if (!active.isEmpty()) {
-            log.info("全额退款撤销权益 {} 条: customerId={}", active.size(), customerId);
+            log.info("撤销客户有效权益 {} 条: customerId={}", active.size(), customerId);
         }
         return active.size();
     }

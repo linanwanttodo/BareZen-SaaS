@@ -24,14 +24,21 @@ public class SubscriptionEntitlementListener {
 
     public static final String EVENT_CREATED = "subscription.subscription.created";
     public static final String EVENT_RENEWED = "subscription.subscription.renewed";
+    public static final String EVENT_RESUMED = "subscription.subscription.resumed";
+    public static final String EVENT_CANCELED = "subscription.subscription.canceled";
+    public static final String EVENT_EXPIRED = "subscription.subscription.expired";
+    public static final String EVENT_PAUSED = "subscription.subscription.paused";
 
     private static final Logger log = LoggerFactory.getLogger(SubscriptionEntitlementListener.class);
 
     private final SubscriptionEntitlementService subscriptionEntitlementService;
+    private final com.barezen.saas.entitlement.service.RefundRevocationService revocationService;
 
     public SubscriptionEntitlementListener(
-            SubscriptionEntitlementService subscriptionEntitlementService) {
+            SubscriptionEntitlementService subscriptionEntitlementService,
+            com.barezen.saas.entitlement.service.RefundRevocationService revocationService) {
         this.subscriptionEntitlementService = subscriptionEntitlementService;
+        this.revocationService = revocationService;
     }
 
     @RabbitListener(queues = "#{@subscriptionEntitlementQueue.name}")
@@ -43,8 +50,26 @@ public class SubscriptionEntitlementListener {
             log.error("订阅事件无法解析，转入死信队列");
             throw new AmqpRejectAndDontRequeueException("事件格式不合法", exception);
         }
-        if (!EVENT_CREATED.equals(envelope.eventType())
-                && !EVENT_RENEWED.equals(envelope.eventType())) {
+        String eventType = envelope.eventType();
+        if (EVENT_CANCELED.equals(eventType)
+                || EVENT_EXPIRED.equals(eventType)
+                || EVENT_PAUSED.equals(eventType)) {
+            UUID customerId = parseUuid(envelope.data().get("customerId"));
+            if (customerId == null) {
+                log.warn("订阅终止事件缺少客户，跳过权益撤销: eventId={}", envelope.eventId());
+                return;
+            }
+            try {
+                revocationService.revokeActiveEntitlements(customerId);
+            } catch (RuntimeException exception) {
+                log.error("订阅权益撤销失败: eventId={}", envelope.eventId(), exception);
+                throw exception;
+            }
+            return;
+        }
+        if (!EVENT_CREATED.equals(eventType)
+                && !EVENT_RENEWED.equals(eventType)
+                && !EVENT_RESUMED.equals(eventType)) {
             return;
         }
         UUID tenantId = parseUuid(envelope.data().get("tenantId"));
