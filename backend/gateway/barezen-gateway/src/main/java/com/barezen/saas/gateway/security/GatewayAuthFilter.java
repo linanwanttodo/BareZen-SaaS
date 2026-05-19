@@ -1,6 +1,7 @@
 package com.barezen.saas.gateway.security;
 
 import com.barezen.saas.common.security.guard.BareZenSecurityProperties;
+import com.barezen.saas.common.web.security.PermissionInterceptor;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
@@ -55,24 +56,25 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        String path = exchange.getRequest().getURI().getPath();
+        ServerWebExchange sanitized = stripInternalToken(exchange);
+        String path = sanitized.getRequest().getURI().getPath();
         if (path.startsWith(OPEN_API_PREFIX)) {
             // 开放 API 始终要求 API Key，不受 dev 关闭 JWT 认证影响
-            return verifyApiKey(exchange, chain);
+            return verifyApiKey(sanitized, chain);
         }
         if (!securityProperties.isAuthenticationEnabled() || isPublic(path)) {
-            return chain.filter(stripCallerHeaders(exchange));
+            return chain.filter(stripCallerHeaders(sanitized));
         }
         if (!isProtected(path)) {
-            return chain.filter(stripCallerHeaders(exchange));
+            return chain.filter(stripCallerHeaders(sanitized));
         }
 
-        String token = bearerToken(exchange.getRequest().getHeaders());
+        String token = bearerToken(sanitized.getRequest().getHeaders());
         if (token == null) {
-            return unauthorized(exchange);
+            return unauthorized(sanitized);
         }
         return verifier.verify(token)
-                .map(caller -> exchange.mutate()
+                .map(caller -> sanitized.mutate()
                         .request(builder -> builder.headers(headers -> {
                             headers.remove(USER_HEADER);
                             headers.remove(ROLES_HEADER);
@@ -84,7 +86,7 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                         }))
                         .build())
                 .map(chain::filter)
-                .orElseGet(() -> unauthorized(exchange));
+                .orElseGet(() -> unauthorized(sanitized));
     }
 
     private Mono<Void> verifyApiKey(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -143,6 +145,17 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
         }
         String token = authorization.substring("Bearer ".length()).trim();
         return token.isEmpty() ? null : token;
+    }
+
+    private static ServerWebExchange stripInternalToken(ServerWebExchange exchange) {
+        if (exchange.getRequest().getHeaders()
+                .getFirst(PermissionInterceptor.INTERNAL_TOKEN_HEADER) == null) {
+            return exchange;
+        }
+        return exchange.mutate()
+                .request(builder -> builder.headers(headers ->
+                        headers.remove(PermissionInterceptor.INTERNAL_TOKEN_HEADER)))
+                .build();
     }
 
     private static ServerWebExchange stripCallerHeaders(ServerWebExchange exchange) {

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.barezen.saas.common.security.guard.BareZenSecurityProperties;
+import com.barezen.saas.common.web.security.PermissionInterceptor;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -206,6 +207,24 @@ class GatewayAuthFilterTest {
         assertNull(userId.get());
         assertNull(roles.get());
         assertEquals(API_KEY_TENANT, tenant.get());
+    }
+
+    @Test
+    void stripsClientSuppliedInternalToken() {
+        AtomicReference<String> leaked = new AtomicReference<>();
+        GatewayFilterChain capture = exchange -> {
+            leaked.set(exchange.getRequest().getHeaders()
+                    .getFirst(PermissionInterceptor.INTERNAL_TOKEN_HEADER));
+            return Mono.empty();
+        };
+        ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/platform-api/v1/auth/login")
+                        .header(PermissionInterceptor.INTERNAL_TOKEN_HEADER, "leaked-token")
+                        .build());
+
+        filter(false).filter(exchange, capture).block();
+
+        assertNull(leaked.get());
     }
 
     @Test

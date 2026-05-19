@@ -160,6 +160,7 @@ management:
 
 barezen:
   security:
+    internal-token: ${BAREZEN_INTERNAL_TOKEN:}
     authentication-enabled: ${BAREZEN_SECURITY_AUTH_ENABLED:true}
     trust-incoming-trace-parent: false
     cors:

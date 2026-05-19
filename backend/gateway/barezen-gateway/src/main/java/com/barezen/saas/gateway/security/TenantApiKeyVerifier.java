@@ -1,5 +1,6 @@
 package com.barezen.saas.gateway.security;
 
+import com.barezen.saas.common.web.security.PermissionInterceptor;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,19 +24,25 @@ public class TenantApiKeyVerifier implements ApiKeyVerifier {
             };
 
     private final WebClient webClient;
+    private final String internalToken;
 
     public TenantApiKeyVerifier(
             WebClient.Builder builder,
-            @Value("${barezen.gateway.tenant-uri:http://127.0.0.1:8082}") String tenantUri) {
+            @Value("${barezen.gateway.tenant-uri:http://127.0.0.1:8082}") String tenantUri,
+            @Value("${barezen.security.internal-token:}") String internalToken) {
         this.webClient = builder.baseUrl(tenantUri).build();
+        this.internalToken = internalToken == null ? "" : internalToken.trim();
     }
 
     @Override
     public Mono<Optional<Identity>> verify(String apiKey) {
-        return webClient.get()
+        WebClient.RequestHeadersSpec<?> request = webClient.get()
                 .uri("/internal-api/v1/tenants/applications/verify")
-                .header("X-Api-Key", apiKey)
-                .retrieve()
+                .header("X-Api-Key", apiKey);
+        if (!internalToken.isEmpty()) {
+            request = request.header(PermissionInterceptor.INTERNAL_TOKEN_HEADER, internalToken);
+        }
+        return request.retrieve()
                 .bodyToMono(RESPONSE_TYPE)
                 .timeout(TIMEOUT)
                 .map(envelope -> envelope.data() == null ? Optional.<Identity>empty()

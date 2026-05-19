@@ -163,6 +163,7 @@ services:
       BAREZEN_WEBHOOK_URI: "http://webhook-service:8080"
       BAREZEN_NOTIFICATION_URI: "http://notification-service:8080"
       BAREZEN_GATEWAY_JWT_SECRET: ${BAREZEN_JWT_SECRET:?set in .env}
+      BAREZEN_INTERNAL_TOKEN: ${BAREZEN_INTERNAL_TOKEN:-}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
