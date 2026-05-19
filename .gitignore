@@ -66,3 +66,7 @@ playwright-report/
 .shot.tmp.mjs
 .sdd/
 *.sdd.md
+
+# 本地工具状态目录
+.mimosa/
+.v2c/
