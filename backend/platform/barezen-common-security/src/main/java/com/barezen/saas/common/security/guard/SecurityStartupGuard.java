@@ -51,6 +51,9 @@ public class SecurityStartupGuard {
                 .anyMatch(origin -> origin == null || origin.isBlank() || "*".equals(origin.trim()))) {
             problems.add("barezen.security.cors.allowed-origins 不允许通配符");
         }
+        if (properties.getInternalToken() == null || properties.getInternalToken().isBlank()) {
+            problems.add("barezen.security.internal-token 必须配置，否则内部服务调用会被拒绝");
+        }
 
         if (!problems.isEmpty()) {
             // 缺少安全配置时直接失败，不提供无认证回退

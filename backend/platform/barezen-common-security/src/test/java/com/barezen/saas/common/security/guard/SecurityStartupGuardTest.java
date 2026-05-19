@@ -14,6 +14,7 @@ class SecurityStartupGuardTest {
         BareZenSecurityProperties properties = new BareZenSecurityProperties();
         properties.setAuthenticationEnabled(true);
         properties.setCorsAllowedOrigins(List.of("https://app.example"));
+        properties.setInternalToken("internal-secret");
         return properties;
     }
 
@@ -54,6 +55,18 @@ class SecurityStartupGuardTest {
 
         assertThrows(IllegalStateException.class,
                 () -> new SecurityStartupGuard(properties, environment).check());
+    }
+
+    @Test
+    void prodWithoutInternalTokenFails() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod");
+        BareZenSecurityProperties properties = fullProperties();
+        properties.setInternalToken("  ");
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> new SecurityStartupGuard(properties, environment).check());
+        assertTrue(exception.getMessage().contains("internal-token"));
     }
 
     @Test

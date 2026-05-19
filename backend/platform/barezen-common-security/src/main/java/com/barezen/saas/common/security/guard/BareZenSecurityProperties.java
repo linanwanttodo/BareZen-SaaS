@@ -48,6 +48,11 @@ public class BareZenSecurityProperties {
      */
     private String apiKeyConfig;
 
+    /**
+     * 服务间内部令牌，非 dev 且启用认证时必填；所有后端服务共用同一值。
+     */
+    private String internalToken;
+
     public boolean isAuthenticationEnabled() {
         return authenticationEnabled;
     }
@@ -102,5 +107,13 @@ public class BareZenSecurityProperties {
 
     public void setApiKeyConfig(String apiKeyConfig) {
         this.apiKeyConfig = apiKeyConfig;
+    }
+
+    public String getInternalToken() {
+        return internalToken;
+    }
+
+    public void setInternalToken(String internalToken) {
+        this.internalToken = internalToken;
     }
 }
