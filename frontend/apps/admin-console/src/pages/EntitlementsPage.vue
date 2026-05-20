@@ -9,6 +9,7 @@ import {
   createFeature,
   getEntitlements,
   getFeatures,
+  grantEntitlement,
 } from "@barezen/api-client";
 import type {
   EntitlementCheckView,
@@ -33,6 +34,12 @@ const errorMessage = ref("");
 const newCode = ref("");
 const newName = ref("");
 const newType = ref("QUOTA");
+const grantTenantId = ref("00000000-0000-0000-0000-000000000201");
+const grantFeatureCode = ref("api_calls");
+const grantLimit = ref<number | null>(1000);
+const grantStart = ref(localDateTime(new Date()));
+const grantEnd = ref(localDateTime(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)));
+const grantSubmitting = ref(false);
 
 function token(): string | undefined {
   return readSession()?.accessToken;
@@ -91,6 +98,34 @@ async function submitFeature(): Promise<void> {
   }
 }
 
+async function submitGrant(): Promise<void> {
+  errorMessage.value = "";
+  if (!grantFeatureCode.value.trim()) {
+    errorMessage.value = "功能编码不能为空";
+    return;
+  }
+  grantSubmitting.value = true;
+  try {
+    await grantEntitlement(
+      apiBase,
+      {
+        tenantId: grantTenantId.value.trim(),
+        customerId: customerId.value.trim(),
+        featureCode: grantFeatureCode.value.trim(),
+        limitValue: grantLimit.value === null ? null : Number(grantLimit.value),
+        periodStart: new Date(grantStart.value).toISOString(),
+        periodEnd: new Date(grantEnd.value).toISOString(),
+      },
+      token(),
+    );
+    await load();
+  } catch (error) {
+    errorMessage.value = error instanceof PlatformApiError ? error.message : "授权失败";
+  } finally {
+    grantSubmitting.value = false;
+  }
+}
+
 async function doCheck(): Promise<void> {
   errorMessage.value = "";
   try {
@@ -124,6 +159,12 @@ async function doConsume(): Promise<void> {
 function formatTime(value: string): string {
   return new Date(value).toLocaleString("zh-CN");
 }
+
+function localDateTime(date: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+    + `T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 </script>
 
 <template>
@@ -156,6 +197,33 @@ function formatTime(value: string): string {
         </select>
       </label>
       <button type="submit">创建功能</button>
+    </form>
+
+    <h2 class="section-title">手工授权</h2>
+    <form class="toolbar" @submit.prevent="submitGrant">
+      <label>
+        <span>租户 ID</span>
+        <input v-model="grantTenantId" required />
+      </label>
+      <label>
+        <span>功能编码</span>
+        <input v-model="grantFeatureCode" required />
+      </label>
+      <label>
+        <span>额度（空为不限）</span>
+        <input v-model.number="grantLimit" type="number" min="1" />
+      </label>
+      <label>
+        <span>周期开始</span>
+        <input v-model="grantStart" type="datetime-local" required />
+      </label>
+      <label>
+        <span>周期结束</span>
+        <input v-model="grantEnd" type="datetime-local" required />
+      </label>
+      <button type="submit" :disabled="grantSubmitting">
+        {{ grantSubmitting ? "授权中" : "授权" }}
+      </button>
     </form>
 
     <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
