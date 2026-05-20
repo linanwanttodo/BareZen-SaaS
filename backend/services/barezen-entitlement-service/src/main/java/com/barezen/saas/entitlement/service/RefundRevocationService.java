@@ -30,14 +30,33 @@ public class RefundRevocationService {
     public int revokeActiveEntitlements(UUID customerId) {
         List<CustomerEntitlementEntity> active = customerEntitlementRepository
                 .findByCustomerIdAndStatus(customerId, EntitlementRules.STATUS_ACTIVE);
+        int revoked = revoke(active);
+        if (revoked > 0) {
+            log.info("撤销客户有效权益 {} 条: customerId={}", revoked, customerId);
+        }
+        return revoked;
+    }
+
+    /**
+     * 按订阅撤销：只影响该订阅授予的权益，不触碰其他订阅与手工授权。
+     */
+    @Transactional
+    public int revokeActiveEntitlementsBySubscription(UUID subscriptionId) {
+        List<CustomerEntitlementEntity> active = customerEntitlementRepository
+                .findBySubscriptionIdAndStatus(subscriptionId, EntitlementRules.STATUS_ACTIVE);
+        int revoked = revoke(active);
+        if (revoked > 0) {
+            log.info("撤销订阅权益 {} 条: subscriptionId={}", revoked, subscriptionId);
+        }
+        return revoked;
+    }
+
+    private int revoke(List<CustomerEntitlementEntity> active) {
         Instant now = Instant.now();
         for (CustomerEntitlementEntity entitlement : active) {
             entitlement.setStatus(EntitlementRules.STATUS_REVOKED);
             entitlement.setUpdatedAt(now);
             customerEntitlementRepository.save(entitlement);
-        }
-        if (!active.isEmpty()) {
-            log.info("撤销客户有效权益 {} 条: customerId={}", active.size(), customerId);
         }
         return active.size();
     }

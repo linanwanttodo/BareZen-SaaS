@@ -28,6 +28,15 @@ public interface CustomerEntitlementRepository
 
     List<CustomerEntitlementEntity> findByCustomerIdAndStatus(UUID customerId, String status);
 
+    List<CustomerEntitlementEntity> findBySubscriptionIdAndStatus(
+            UUID subscriptionId, String status);
+
+    Optional<CustomerEntitlementEntity> findBySubscriptionIdAndFeatureCodeAndPeriodStart(
+            UUID subscriptionId, String featureCode, Instant periodStart);
+
+    Optional<CustomerEntitlementEntity> findFirstBySubscriptionIdAndFeatureCodeOrderByPeriodStartDesc(
+            UUID subscriptionId, String featureCode);
+
     Optional<CustomerEntitlementEntity>
             findFirstByCustomerIdAndFeatureCodeOrderByPeriodStartDesc(
                     UUID customerId, String featureCode);

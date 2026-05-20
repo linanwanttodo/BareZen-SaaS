@@ -12,6 +12,13 @@ import java.util.regex.Pattern;
  */
 public final class EntitlementRules {
 
+    /**
+     * 统一时间到微秒精度，与数据库 timestamptz 存储精度一致，避免判重失配。
+     */
+    public static Instant normalizeInstant(Instant instant) {
+        return instant == null ? null : instant.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+    }
+
     public static final String TYPE_BOOLEAN = "BOOLEAN";
     public static final String TYPE_QUOTA = "QUOTA";
     public static final String STATUS_ACTIVE = "ACTIVE";

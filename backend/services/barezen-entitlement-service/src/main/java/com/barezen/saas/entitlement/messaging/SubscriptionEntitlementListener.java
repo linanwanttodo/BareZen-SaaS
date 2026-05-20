@@ -54,13 +54,18 @@ public class SubscriptionEntitlementListener {
         if (EVENT_CANCELED.equals(eventType)
                 || EVENT_EXPIRED.equals(eventType)
                 || EVENT_PAUSED.equals(eventType)) {
+            UUID subscriptionId = parseUuid(envelope.data().get("subscriptionId"));
             UUID customerId = parseUuid(envelope.data().get("customerId"));
-            if (customerId == null) {
-                log.warn("订阅终止事件缺少客户，跳过权益撤销: eventId={}", envelope.eventId());
+            if (subscriptionId == null && customerId == null) {
+                log.warn("订阅终止事件缺少归属，跳过权益撤销: eventId={}", envelope.eventId());
                 return;
             }
             try {
-                revocationService.revokeActiveEntitlements(customerId);
+                if (subscriptionId != null) {
+                    revocationService.revokeActiveEntitlementsBySubscription(subscriptionId);
+                } else {
+                    revocationService.revokeActiveEntitlements(customerId);
+                }
             } catch (RuntimeException exception) {
                 log.error("订阅权益撤销失败: eventId={}", envelope.eventId(), exception);
                 throw exception;
@@ -74,17 +79,25 @@ public class SubscriptionEntitlementListener {
         }
         UUID tenantId = parseUuid(envelope.data().get("tenantId"));
         UUID customerId = parseUuid(envelope.data().get("customerId"));
+        UUID subscriptionId = parseUuid(envelope.data().get("subscriptionId"));
         UUID planId = parseUuid(envelope.data().get("planId"));
         Instant periodStart = parseInstant(envelope.data().get("currentPeriodStart"));
         Instant periodEnd = parseInstant(envelope.data().get("currentPeriodEnd"));
-        if (tenantId == null || customerId == null || planId == null
-                || periodStart == null || periodEnd == null) {
+        if (tenantId == null || customerId == null || subscriptionId == null
+                || planId == null || periodStart == null || periodEnd == null) {
             log.warn("订阅事件字段不完整，跳过权益授予: eventId={}", envelope.eventId());
             return;
         }
+        boolean fromPause = EVENT_RESUMED.equals(eventType)
+                && String.valueOf(envelope.data().get("detail")).contains("fromPause");
         try {
-            subscriptionEntitlementService.grantForSubscription(
-                    tenantId, customerId, planId, periodStart, periodEnd);
+            if (fromPause) {
+                subscriptionEntitlementService.resumeForSubscription(
+                        tenantId, customerId, subscriptionId, planId, periodStart, periodEnd);
+            } else {
+                subscriptionEntitlementService.grantForSubscription(
+                        tenantId, customerId, subscriptionId, planId, periodStart, periodEnd);
+            }
         } catch (RuntimeException exception) {
             log.error("订阅权益授予失败: eventId={}", envelope.eventId(), exception);
             throw exception;

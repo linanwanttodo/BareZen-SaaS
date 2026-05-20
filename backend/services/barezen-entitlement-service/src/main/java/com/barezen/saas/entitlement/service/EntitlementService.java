@@ -150,8 +150,10 @@ public class EntitlementService {
         Long limitValue = EntitlementRules.requireLimitValue(request.limitValue());
         EntitlementRules.requirePeriod(request.periodStart(), request.periodEnd());
         requireFeature(featureCode);
+        Instant periodStart = EntitlementRules.normalizeInstant(request.periodStart());
+        Instant periodEnd = EntitlementRules.normalizeInstant(request.periodEnd());
         if (customerEntitlementRepository.existsByCustomerIdAndFeatureCodeAndPeriodStart(
-                customerId, featureCode, request.periodStart())) {
+                customerId, featureCode, periodStart)) {
             throw entitlementConflict();
         }
 
@@ -163,9 +165,9 @@ public class EntitlementService {
         entitlement.setFeatureCode(featureCode);
         entitlement.setLimitValue(limitValue);
         entitlement.setUsedValue(0L);
-        entitlement.setPeriodStart(request.periodStart());
-        entitlement.setPeriodEnd(request.periodEnd());
-        entitlement.setStatus(EntitlementRules.statusFor(request.periodEnd(), now));
+        entitlement.setPeriodStart(periodStart);
+        entitlement.setPeriodEnd(periodEnd);
+        entitlement.setStatus(EntitlementRules.statusFor(periodEnd, now));
         entitlement.setCreatedAt(now);
         entitlement.setUpdatedAt(now);
         try {

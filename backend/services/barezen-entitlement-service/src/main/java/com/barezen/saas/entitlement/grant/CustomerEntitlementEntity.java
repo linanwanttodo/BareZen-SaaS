@@ -4,7 +4,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -15,9 +14,7 @@ import java.util.UUID;
  * limit_value 为 null 表示不限量。</p>
  */
 @Entity
-@Table(name = "customer_entitlements",
-        uniqueConstraints = @UniqueConstraint(name = "uk_customer_entitlements_period",
-                columnNames = {"customer_id", "feature_code", "period_start"}))
+@Table(name = "customer_entitlements")
 public class CustomerEntitlementEntity {
 
     @Id
@@ -29,6 +26,9 @@ public class CustomerEntitlementEntity {
 
     @Column(name = "customer_id", nullable = false)
     private UUID customerId;
+
+    @Column(name = "subscription_id")
+    private UUID subscriptionId;
 
     @Column(name = "feature_code", nullable = false, length = 50)
     private String featureCode;
@@ -76,6 +76,14 @@ public class CustomerEntitlementEntity {
 
     public void setCustomerId(UUID customerId) {
         this.customerId = customerId;
+    }
+
+    public UUID getSubscriptionId() {
+        return subscriptionId;
+    }
+
+    public void setSubscriptionId(UUID subscriptionId) {
+        this.subscriptionId = subscriptionId;
     }
 
     public String getFeatureCode() {

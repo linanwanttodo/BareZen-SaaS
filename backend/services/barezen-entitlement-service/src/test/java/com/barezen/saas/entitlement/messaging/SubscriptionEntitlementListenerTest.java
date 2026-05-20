@@ -1,6 +1,5 @@
 package com.barezen.saas.entitlement.messaging;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -33,43 +32,72 @@ class SubscriptionEntitlementListenerTest {
     void grantsOnCreatedEvent() {
         UUID tenantId = UUID.randomUUID();
         UUID customerId = UUID.randomUUID();
+        UUID subscriptionId = UUID.randomUUID();
         UUID planId = UUID.randomUUID();
         Instant start = Instant.parse("2026-11-01T00:00:00Z");
         Instant end = Instant.parse("2026-12-01T00:00:00Z");
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("tenantId", tenantId.toString());
         data.put("customerId", customerId.toString());
+        data.put("subscriptionId", subscriptionId.toString());
         data.put("planId", planId.toString());
         data.put("currentPeriodStart", start.toString());
         data.put("currentPeriodEnd", end.toString());
 
         listener.onMessage(message(SubscriptionEntitlementListener.EVENT_CREATED, data));
 
-        verify(entitlementService).grantForSubscription(tenantId, customerId, planId, start, end);
+        verify(entitlementService).grantForSubscription(
+                tenantId, customerId, subscriptionId, planId, start, end);
         verifyNoInteractions(revocationService);
     }
 
     @Test
-    void revokesOnCanceledEvent() {
+    void revokesSubscriptionOnCanceledEvent() {
         UUID customerId = UUID.randomUUID();
+        UUID subscriptionId = UUID.randomUUID();
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("customerId", customerId.toString());
+        data.put("subscriptionId", subscriptionId.toString());
 
         listener.onMessage(message(SubscriptionEntitlementListener.EVENT_CANCELED, data));
 
-        verify(revocationService).revokeActiveEntitlements(customerId);
+        verify(revocationService).revokeActiveEntitlementsBySubscription(subscriptionId);
         verifyNoInteractions(entitlementService);
     }
 
     @Test
-    void revokesOnPausedEvent() {
-        UUID customerId = UUID.randomUUID();
+    void revokesSubscriptionOnPausedEvent() {
+        UUID subscriptionId = UUID.randomUUID();
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("customerId", customerId.toString());
+        data.put("customerId", UUID.randomUUID().toString());
+        data.put("subscriptionId", subscriptionId.toString());
 
         listener.onMessage(message(SubscriptionEntitlementListener.EVENT_PAUSED, data));
 
-        verify(revocationService).revokeActiveEntitlements(customerId);
+        verify(revocationService).revokeActiveEntitlementsBySubscription(subscriptionId);
+    }
+
+    @Test
+    void resumesPausedSubscriptionKeepingUsage() {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        UUID subscriptionId = UUID.randomUUID();
+        UUID planId = UUID.randomUUID();
+        Instant start = Instant.parse("2026-11-11T00:00:00Z");
+        Instant end = Instant.parse("2026-12-11T00:00:00Z");
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("tenantId", tenantId.toString());
+        data.put("customerId", customerId.toString());
+        data.put("subscriptionId", subscriptionId.toString());
+        data.put("planId", planId.toString());
+        data.put("currentPeriodStart", start.toString());
+        data.put("currentPeriodEnd", end.toString());
+        data.put("detail", "fromPause;pausedSeconds=3600");
+
+        listener.onMessage(message(SubscriptionEntitlementListener.EVENT_RESUMED, data));
+
+        verify(entitlementService).resumeForSubscription(
+                tenantId, customerId, subscriptionId, planId, start, end);
     }
 
     @Test

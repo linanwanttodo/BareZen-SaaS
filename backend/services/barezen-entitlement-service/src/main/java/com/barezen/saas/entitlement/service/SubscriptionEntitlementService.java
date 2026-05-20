@@ -6,6 +6,7 @@ import com.barezen.saas.entitlement.plan.PlanFeatureEntity;
 import com.barezen.saas.entitlement.plan.PlanFeatureRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,7 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 按订阅与套餐功能自动授予权益。
  *
- * <p>同一客户、功能与周期起点只授予一次；续费会为新周期创建新的权益行。</p>
+ * <p>权益行带订阅归属：同一客户可同时持有多订阅，撤销与配额恢复只影响所属订阅。
+ * 同一订阅、功能与周期起点只授予一次；续费为新周期创建新的权益行。</p>
  */
 @Service
 public class SubscriptionEntitlementService {
@@ -32,11 +34,13 @@ public class SubscriptionEntitlementService {
     }
 
     /**
-     * 为订阅周期授予套餐绑定的全部功能，返回新增数量。
+     * 为订阅周期授予套餐绑定的全部功能，返回新增或重新激活的数量。
      */
     @Transactional
-    public int grantForSubscription(UUID tenantId, UUID customerId, UUID planId,
-                                    Instant periodStart, Instant periodEnd) {
+    public int grantForSubscription(UUID tenantId, UUID customerId, UUID subscriptionId,
+                                    UUID planId, Instant rawPeriodStart, Instant rawPeriodEnd) {
+        Instant periodStart = EntitlementRules.normalizeInstant(rawPeriodStart);
+        Instant periodEnd = EntitlementRules.normalizeInstant(rawPeriodEnd);
         List<PlanFeatureEntity> planFeatures = planFeatureRepository
                 .findByPlanIdOrderByFeatureCodeAsc(planId);
         if (planFeatures.isEmpty()) {
@@ -45,27 +49,94 @@ public class SubscriptionEntitlementService {
         Instant now = Instant.now();
         int granted = 0;
         for (PlanFeatureEntity planFeature : planFeatures) {
-            if (customerEntitlementRepository.existsByCustomerIdAndFeatureCodeAndPeriodStart(
-                    customerId, planFeature.getFeatureCode(), periodStart)) {
+            Optional<CustomerEntitlementEntity> existing = customerEntitlementRepository
+                    .findBySubscriptionIdAndFeatureCodeAndPeriodStart(
+                            subscriptionId, planFeature.getFeatureCode(), periodStart);
+            if (existing.isPresent()) {
+                CustomerEntitlementEntity entitlement = existing.get();
+                if (EntitlementRules.STATUS_REVOKED.equals(entitlement.getStatus())) {
+                    entitlement.setStatus(EntitlementRules.statusFor(periodEnd, now));
+                    entitlement.setLimitValue(planFeature.getLimitValue());
+                    entitlement.setUpdatedAt(now);
+                    customerEntitlementRepository.save(entitlement);
+                    granted++;
+                }
                 continue;
             }
-            CustomerEntitlementEntity entitlement = new CustomerEntitlementEntity();
-            entitlement.setId(UUID.randomUUID());
-            entitlement.setTenantId(tenantId);
-            entitlement.setCustomerId(customerId);
-            entitlement.setFeatureCode(planFeature.getFeatureCode());
-            entitlement.setLimitValue(planFeature.getLimitValue());
-            entitlement.setUsedValue(0L);
-            entitlement.setPeriodStart(periodStart);
-            entitlement.setPeriodEnd(periodEnd);
-            entitlement.setStatus(EntitlementRules.statusFor(periodEnd, now));
-            entitlement.setCreatedAt(now);
-            entitlement.setUpdatedAt(now);
-            customerEntitlementRepository.save(entitlement);
+            customerEntitlementRepository.save(newEntitlement(tenantId, customerId,
+                    subscriptionId, planFeature, periodStart, periodEnd, now));
             granted++;
         }
-        log.info("订阅权益授予完成: customerId={}, planId={}, granted={}", customerId, planId,
-                granted);
+        log.info("订阅权益授予完成: customerId={}, subscriptionId={}, planId={}, granted={}",
+                customerId, subscriptionId, planId, granted);
         return granted;
+    }
+
+    /**
+     * 暂停恢复时按同一权益行续期：保留已用配额，只顺延周期并重新激活。
+     *
+     * <p>不新建 usedValue=0 的行，避免用户在同一个已付费周期内重复获得额度。</p>
+     */
+    @Transactional
+    public int resumeForSubscription(UUID tenantId, UUID customerId, UUID subscriptionId,
+                                     UUID planId, Instant rawPeriodStart, Instant rawPeriodEnd) {
+        Instant periodStart = EntitlementRules.normalizeInstant(rawPeriodStart);
+        Instant periodEnd = EntitlementRules.normalizeInstant(rawPeriodEnd);
+        List<PlanFeatureEntity> planFeatures = planFeatureRepository
+                .findByPlanIdOrderByFeatureCodeAsc(planId);
+        if (planFeatures.isEmpty()) {
+            return 0;
+        }
+        Instant now = Instant.now();
+        int resumed = 0;
+        for (PlanFeatureEntity planFeature : planFeatures) {
+            Optional<CustomerEntitlementEntity> latest = customerEntitlementRepository
+                    .findFirstBySubscriptionIdAndFeatureCodeOrderByPeriodStartDesc(
+                            subscriptionId, planFeature.getFeatureCode());
+            if (latest.isEmpty()) {
+                customerEntitlementRepository.save(newEntitlement(tenantId, customerId,
+                        subscriptionId, planFeature, periodStart, periodEnd, now));
+                resumed++;
+                continue;
+            }
+            CustomerEntitlementEntity entitlement = latest.get();
+            Optional<CustomerEntitlementEntity> collision = customerEntitlementRepository
+                    .findBySubscriptionIdAndFeatureCodeAndPeriodStart(
+                            subscriptionId, planFeature.getFeatureCode(), periodStart);
+            if (collision.isPresent() && !collision.get().getId().equals(entitlement.getId())) {
+                entitlement = collision.get();
+            }
+            entitlement.setPeriodStart(periodStart);
+            entitlement.setPeriodEnd(periodEnd);
+            entitlement.setLimitValue(planFeature.getLimitValue());
+            entitlement.setStatus(EntitlementRules.statusFor(periodEnd, now));
+            entitlement.setUpdatedAt(now);
+            customerEntitlementRepository.save(entitlement);
+            resumed++;
+        }
+        log.info("暂停恢复权益续期完成: customerId={}, subscriptionId={}, resumed={}",
+                customerId, subscriptionId, resumed);
+        return resumed;
+    }
+
+    private static CustomerEntitlementEntity newEntitlement(UUID tenantId, UUID customerId,
+                                                            UUID subscriptionId,
+                                                            PlanFeatureEntity planFeature,
+                                                            Instant periodStart, Instant periodEnd,
+                                                            Instant now) {
+        CustomerEntitlementEntity entitlement = new CustomerEntitlementEntity();
+        entitlement.setId(UUID.randomUUID());
+        entitlement.setTenantId(tenantId);
+        entitlement.setCustomerId(customerId);
+        entitlement.setSubscriptionId(subscriptionId);
+        entitlement.setFeatureCode(planFeature.getFeatureCode());
+        entitlement.setLimitValue(planFeature.getLimitValue());
+        entitlement.setUsedValue(0L);
+        entitlement.setPeriodStart(periodStart);
+        entitlement.setPeriodEnd(periodEnd);
+        entitlement.setStatus(EntitlementRules.statusFor(periodEnd, now));
+        entitlement.setCreatedAt(now);
+        entitlement.setUpdatedAt(now);
+        return entitlement;
     }
 }

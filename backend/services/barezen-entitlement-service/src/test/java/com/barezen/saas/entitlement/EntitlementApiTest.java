@@ -169,8 +169,10 @@ class EntitlementApiTest {
         assertEquals(100L, numberValue(data.get("limitValue")));
         assertEquals(0L, numberValue(data.get("usedValue")));
         assertEquals("ACTIVE", data.get("status"));
-        assertEquals(start.toString(), data.get("periodStart"));
-        assertEquals(end.toString(), data.get("periodEnd"));
+        assertEquals(start.truncatedTo(java.time.temporal.ChronoUnit.MICROS).toString(),
+                data.get("periodStart"));
+        assertEquals(end.truncatedTo(java.time.temporal.ChronoUnit.MICROS).toString(),
+                data.get("periodEnd"));
     }
 
     @Test
