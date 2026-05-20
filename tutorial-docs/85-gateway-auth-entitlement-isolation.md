@@ -96,13 +96,22 @@
 停在“等待支付确认”且按钮禁用、无法重试。修复：仅 `COMMON_CONFLICT` 分支
 停止轮询，瞬时错误保留轮询交由下一轮重试。
 
-## 8. 时间精度归一
+## 8. Webhook 重放条件更新
+
+`retryDelivery` 对 `EXHAUSTED` 记录原先在内存中重置后 `save` 整行，
+并发重试时后写者会把已投递结果覆盖回 PENDING，并触发重复投递。
+
+修复：仓储新增条件更新 `resetExhausted`，只允许从 `EXHAUSTED` 复位为
+`PENDING`、清零次数与错误；服务不再保存旧快照，随后由既有的
+`claimForAttempt` 原子抢占，保证同一时刻只有一个请求发起投递。
+
+## 9. 时间精度归一
 
 判重与存储的时间统一在服务层截断到微秒
 （`EntitlementRules.normalizeInstant`），与数据库 `timestamptz` 精度一致，
 避免纳秒输入导致判重失配。
 
-## 9. 测试
+## 10. 测试
 
 1. `GatewayAuthFilterTest.stripsClientSuppliedInternalToken`。
 2. `SecurityStartupGuardTest.prodWithoutInternalTokenFails`。
@@ -111,7 +120,7 @@
 4. `SubscriptionEntitlementListenerTest`：按订阅撤销、暂停恢复、无关事件忽略。
 5. 托管结账 e2e 定位器改为精确匹配标题，避免同时命中提示文本。
 
-## 10. 执行命令
+## 11. 执行命令
 
     export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
     export PATH="$JAVA_HOME/bin:$PATH"
@@ -124,11 +133,11 @@
     pnpm --filter hosted-checkout build
     pnpm test:e2e
 
-## 11. 预期输出
+## 12. 预期输出
 
 全量 454 个测试通过；e2e 冒烟 8 个用例通过、16 个跨项目跳过。
 
-## 12. 手工验证
+## 13. 手工验证
 
 1. 携带内部令牌头经网关访问带权限点的管理接口：返回 403，下游请求不含该头。
 2. 生产配置内部令牌后调用 `/open-api/v1/**`：正常返回，不再 401。
@@ -136,7 +145,7 @@
 4. 客户有两个订阅，暂停 A 后 B 的权益保持有效；恢复 A 后 A 的已用配额不归零。
 5. 价格归档期间支付成功后完成结账：创建事件仍生成账单。
 
-## 13. 设计取舍
+## 14. 设计取舍
 
 1. 网关入口统一剥离内部令牌，而不是逐分支清理。公开、开放、受保护路径
    都可能被利用，入口处一次处理更可靠。
@@ -145,9 +154,10 @@
 4. 暂停恢复复用权益行而不是新建，避免同一付费周期额度重复。
 5. 判重前把时间截断到微秒，使应用层判重与数据库存储口径一致。
 
-## 14. 对应提交
+## 15. 对应提交
 
     adbf4ba fix: 网关剥离内部令牌并携带内部令牌校验 API Key
     d426e17 fix: 生产启动守卫要求内部令牌
     d4cdf6f fix: 权益按订阅隔离与暂停恢复保留配额
     0654ed2 fix: 创建事件归档价格补开发票与结账轮询恢复
+    57af1fa fix: Webhook 重放改为条件原子更新
