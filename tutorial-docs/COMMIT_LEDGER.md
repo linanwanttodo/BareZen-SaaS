@@ -100,3 +100,7 @@
 | 84 | 84-renewal-webhook-entitlement-fixes.md | fix: 续费沿用归档价格 | 2f33172 | 已提交 |
 | 84b | （同 84 教程） | fix: Webhook 投递耗尽后支持重放 | 4dead02 | 已提交 |
 | 84c | （同 84 教程） | fix: 权益随订阅暂停取消过期撤销 | 67422ce | 已提交 |
+| 85 | 85-gateway-auth-entitlement-isolation.md | fix: 网关剥离内部令牌并携带内部令牌校验 API Key | adbf4ba | 已提交 |
+| 85b | （同 85 教程） | fix: 生产启动守卫要求内部令牌 | d426e17 | 已提交 |
+| 85c | （同 85 教程） | fix: 权益按订阅隔离与暂停恢复保留配额 | d4cdf6f | 已提交 |
+| 85d | （同 85 教程） | fix: 创建事件归档价格补开发票与结账轮询恢复 | 0654ed2 | 已提交 |

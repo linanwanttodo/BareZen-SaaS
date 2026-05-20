@@ -121,6 +121,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 82 | [82-permission-gaps-and-billing-correctness.md](82-permission-gaps-and-billing-correctness.md) | 权限补齐、内部服务鉴权与试用出账修正 | 已提交 |
 | 83 | [83-admin-auth-and-interaction-fixes.md](83-admin-auth-and-interaction-fixes.md) | 管理端登录态、轮询与界面一致性修复 | 已提交 |
 | 84 | [84-renewal-webhook-entitlement-fixes.md](84-renewal-webhook-entitlement-fixes.md) | 续费价格、Webhook 重放与权益生命周期修正 | 已提交 |
+| 85 | [85-gateway-auth-entitlement-isolation.md](85-gateway-auth-entitlement-isolation.md) | 网关鉴权与权益按订阅隔离 | 已提交 |
 
 ## 4. 教程结构
 
