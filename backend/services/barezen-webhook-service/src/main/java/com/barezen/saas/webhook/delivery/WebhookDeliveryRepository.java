@@ -43,6 +43,23 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
                         @Param("maxAttempts") int maxAttempts);
 
     /**
+     * 原子重置已耗尽的投递，只有 EXHAUSTED 能回到待投递，避免并发覆盖结果。
+     */
+    @Modifying
+    @Transactional
+    @Query("""
+            update WebhookDeliveryEntity d
+            set d.status = 'PENDING',
+                d.attempts = 0,
+                d.lastError = null,
+                d.nextAttemptAt = null,
+                d.updatedAt = :now
+            where d.id = :id
+              and d.status = 'EXHAUSTED'
+            """)
+    int resetExhausted(@Param("id") UUID id, @Param("now") Instant now);
+
+    /**
      * 回收超时的 SENDING 记录，避免进程崩溃后投递永久卡住。
      */
     @Modifying

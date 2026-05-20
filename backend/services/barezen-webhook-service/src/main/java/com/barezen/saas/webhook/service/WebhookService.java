@@ -255,12 +255,8 @@ public class WebhookService {
                     "投递已完成", Map.of("status", "已投递的记录不能重试"));
         }
         if (WebhookRules.DELIVERY_EXHAUSTED.equals(delivery.getStatus())) {
-            delivery.setStatus(WebhookRules.DELIVERY_PENDING);
-            delivery.setAttempts(0);
-            delivery.setLastError(null);
-            delivery.setNextAttemptAt(null);
-            delivery.setUpdatedAt(Instant.now());
-            deliveryRepository.save(delivery);
+            // 条件更新只允许从 EXHAUSTED 复位，并发重试不会覆盖已投递结果
+            deliveryRepository.resetExhausted(deliveryId, Instant.now());
         }
         return attemptDelivery(deliveryId);
     }
