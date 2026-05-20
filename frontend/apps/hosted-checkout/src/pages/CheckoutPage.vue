@@ -156,13 +156,14 @@ async function pay(fromReturn = false) {
     stopPolling();
     pageState.value = "completed";
   } catch (error) {
-    stopPolling();
     if (error instanceof PlatformApiError && error.code === "COMMON_CONFLICT") {
+      stopPolling();
       loadError.value = error.message;
       pageState.value = "expired";
       return;
     }
     payError.value = payErrorMessage(error);
+    // 瞬时失败保留轮询：等待确认阶段由下一次定时重试，避免永久卡在禁用状态
   } finally {
     paying.value = false;
   }

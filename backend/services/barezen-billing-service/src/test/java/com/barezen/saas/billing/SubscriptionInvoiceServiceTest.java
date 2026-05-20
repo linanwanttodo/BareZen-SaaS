@@ -158,7 +158,7 @@ class SubscriptionInvoiceServiceTest {
     }
 
     @Test
-    void skipsArchivedPriceForNewSubscription() {
+    void skipsArchivedPriceWhenNotAllowed() {
         SubscriptionInvoiceCommand command = command();
         when(invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(any(), any()))
                 .thenReturn(Optional.empty());
