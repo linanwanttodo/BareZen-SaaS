@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -46,6 +47,30 @@ public class InternalSubscriptionController {
     @RequiresPermission("SUBSCRIPTION.READ")
     public ApiResponse<CustomerView> findCustomerById(@PathVariable String id) {
         return ApiResponse.ok(subscriptionService.findCustomerById(parseUuid(id, "客户 ID")));
+    }
+
+    @GetMapping("/tenants/{tenantId}/customers")
+    @RequiresPermission("SUBSCRIPTION.READ")
+    public ResponseEntity<ApiResponse<List<CustomerView>>> listCustomers(
+            @PathVariable String tenantId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Page<CustomerView> result = subscriptionService.listCustomers(
+                parseUuid(tenantId, "租户 ID"), page, size);
+        return ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Page", String.valueOf(result.getNumber()))
+                .header("X-Page-Size", String.valueOf(result.getSize()))
+                .body(ApiResponse.ok(result.getContent()));
+    }
+
+    @PutMapping("/customers/{id}")
+    @RequiresPermission("SUBSCRIPTION.WRITE")
+    public ApiResponse<CustomerView> updateCustomer(
+            @PathVariable String id,
+            @Valid @RequestBody UpdateCustomerRequest request) {
+        return ApiResponse.ok(subscriptionService.updateCustomer(
+                parseUuid(id, "客户 ID"), request));
     }
 
     @GetMapping(value = "/customers", params = {"email", "tenantId"})

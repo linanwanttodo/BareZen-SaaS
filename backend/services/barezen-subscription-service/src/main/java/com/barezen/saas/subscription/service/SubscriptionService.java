@@ -21,12 +21,14 @@ import com.barezen.saas.subscription.web.CheckoutSessionView;
 import com.barezen.saas.subscription.web.CompleteCheckoutSessionRequest;
 import com.barezen.saas.subscription.web.CreateCheckoutSessionRequest;
 import com.barezen.saas.subscription.web.CreateCustomerRequest;
+import com.barezen.saas.subscription.web.UpdateCustomerRequest;
 import com.barezen.saas.subscription.web.CustomerView;
 import com.barezen.saas.subscription.web.RenewSubscriptionRequest;
 import com.barezen.saas.subscription.web.SubscriptionView;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -101,6 +103,43 @@ public class SubscriptionService {
     @Transactional(readOnly = true)
     public CustomerView findCustomerById(UUID customerId) {
         return toView(requireCustomer(customerId));
+    }
+
+    /**
+     * 按租户分页列出客户，按创建时间倒序。
+     */
+    @Transactional(readOnly = true)
+    public Page<CustomerView> listCustomers(UUID tenantId, int page, int size) {
+        UUID requiredTenantId = requireId(tenantId, "tenantId");
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        return customerRepository
+                .findByTenantIdOrderByCreatedAtDesc(requiredTenantId,
+                        PageRequest.of(Math.max(page, 0), safeSize))
+                .map(SubscriptionService::toView);
+    }
+
+    /**
+     * 更新客户名称、外部引用与状态；状态缺省保持原值。
+     */
+    @Transactional
+    public CustomerView updateCustomer(UUID customerId, UpdateCustomerRequest request) {
+        CustomerEntity customer = requireCustomer(customerId);
+        if (request == null) {
+            throw invalid("request", "请求体不能为空");
+        }
+        customer.setName(SubscriptionRules.requireName(request.name()));
+        customer.setExternalRef(SubscriptionRules.normalizeExternalRef(request.externalRef()));
+        if (request.status() != null && !request.status().isBlank()) {
+            try {
+                customer.setStatus(CustomerStatus.valueOf(
+                        request.status().trim().toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException exception) {
+                throw invalid("status", "状态只能为 ACTIVE 或 DISABLED");
+            }
+        }
+        customer.setUpdatedAt(Instant.now());
+        customerRepository.save(customer);
+        return toView(customer);
     }
 
     /**

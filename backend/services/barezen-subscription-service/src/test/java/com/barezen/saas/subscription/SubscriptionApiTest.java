@@ -512,6 +512,66 @@ class SubscriptionApiTest {
     }
 
     @Test
+    void listsCustomersByTenantWithPagination() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        createCustomer(tenantId, uniqueEmail(), "客户一");
+        createCustomer(tenantId, uniqueEmail(), "客户二");
+        createCustomer(tenantId, uniqueEmail(), "客户三");
+
+        HttpResponse<String> first = get(BASE + "/tenants/" + tenantId
+                + "/customers?page=0&size=2");
+        assertEquals(200, first.statusCode(), first.body());
+        assertEquals("3", first.headers().firstValue("X-Total-Count").orElse(null));
+        assertEquals(2, dataListOf(first.body()).size());
+
+        HttpResponse<String> second = get(BASE + "/tenants/" + tenantId
+                + "/customers?page=1&size=2");
+        assertEquals(1, dataListOf(second.body()).size());
+    }
+
+    @Test
+    void updatesCustomerProfileAndStatus() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "原名");
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", "新名");
+        body.put("externalRef", "ext-1");
+        body.put("status", "DISABLED");
+
+        HttpResponse<String> response = put(BASE + "/customers/" + customerId,
+                MAPPER.writeValueAsString(body));
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals("新名", data.get("name"));
+        assertEquals("ext-1", data.get("externalRef"));
+        assertEquals("DISABLED", data.get("status"));
+
+        HttpResponse<String> fetched = get(BASE + "/customers/" + customerId);
+        assertEquals("新名", dataOf(fetched.body()).get("name"));
+    }
+
+    @Test
+    void invalidCustomerStatusReturnsInvalidArgument() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "状态客户");
+
+        HttpResponse<String> response = put(BASE + "/customers/" + customerId,
+                MAPPER.writeValueAsString(Map.of("name", "状态客户", "status", "PAUSED")));
+
+        assertEquals(400, response.statusCode(), response.body());
+        assertTrue(detailsOf(errorOf(response.body())).containsKey("status"));
+    }
+
+    @Test
+    void updateUnknownCustomerReturnsNotFound() throws Exception {
+        HttpResponse<String> response = put(BASE + "/customers/" + UUID.randomUUID(),
+                MAPPER.writeValueAsString(Map.of("name", "缺失客户")));
+
+        assertEquals(404, response.statusCode(), response.body());
+    }
+
+    @Test
     void openApiReturnsCustomerAndSubscriptionsForTenant() throws Exception {
         Fixture fixture = newSubscription();
 
@@ -576,6 +636,16 @@ class SubscriptionApiTest {
                 .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> put(String path, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(body))
                 .build();
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
     }
