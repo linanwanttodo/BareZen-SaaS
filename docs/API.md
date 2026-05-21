@@ -147,6 +147,8 @@
 | POST | `/admin-api/v1/subscriptions/customers` | 创建客户 |
 | GET | `/admin-api/v1/subscriptions/customers/{id}` | 客户详情 |
 | GET | `/admin-api/v1/subscriptions/customers?tenantId=&email=` | 按邮箱查询 |
+| GET | `/admin-api/v1/subscriptions/tenants/{tenantId}/customers` | 按租户分页列出客户 |
+| PUT | `/admin-api/v1/subscriptions/customers/{id}` | 更新客户名称、外部引用与状态 |
 | POST | `/admin-api/v1/subscriptions/checkout-sessions` | 创建结账会话 |
 | GET | `/admin-api/v1/subscriptions/checkout-sessions/{id}` | 会话详情 |
 | POST | `/admin-api/v1/subscriptions/checkout-sessions/{id}/complete` | 完成会话并创建订阅（`trial: true` 时以 TRIALING 创建） |

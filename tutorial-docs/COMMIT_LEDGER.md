@@ -106,3 +106,5 @@
 | 85d | （同 85 教程） | fix: 创建事件归档价格补开发票与结账轮询恢复 | 0654ed2 | 已提交 |
 | 85e | （同 85 教程） | fix: Webhook 重放改为条件原子更新 | 57af1fa | 已提交 |
 | 86 | 86-entitlement-grant-ui.md | feat: 管理端支持手工授予权益 | 713ebeb | 已提交 |
+| 87 | 87-customer-management.md | feat: 客户支持列表更新与停用 | aeb1942 | 已提交 |
+| 87b | （同 87 教程） | feat: 管理端新增客户页面 | e025fe4 | 已提交 |

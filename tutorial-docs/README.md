@@ -123,6 +123,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 84 | [84-renewal-webhook-entitlement-fixes.md](84-renewal-webhook-entitlement-fixes.md) | 续费价格、Webhook 重放与权益生命周期修正 | 已提交 |
 | 85 | [85-gateway-auth-entitlement-isolation.md](85-gateway-auth-entitlement-isolation.md) | 网关鉴权与权益按订阅隔离 | 已提交 |
 | 86 | [86-entitlement-grant-ui.md](86-entitlement-grant-ui.md) | 管理端权益授权表单 | 已提交 |
+| 87 | [87-customer-management.md](87-customer-management.md) | 客户列表、更新与停用 | 已提交 |
 
 ## 4. 教程结构
 
