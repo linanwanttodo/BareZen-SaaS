@@ -45,6 +45,10 @@ test("管理后台渲染全部页面且无空白页", async ({ page }) => {
   await expect(page.locator("h1")).toHaveText("租户");
   await expect(page.locator("main")).not.toBeEmpty();
 
+  await page.goto("/customers");
+  await expect(page.locator("h1")).toHaveText("客户");
+  await expect(page.locator("main")).not.toBeEmpty();
+
   await page.goto("/catalog");
   await expect(page.locator("h1")).toHaveText("产品目录");
   await expect(page.locator("main")).not.toBeEmpty();
@@ -78,7 +82,7 @@ test("管理后台渲染全部页面且无空白页", async ({ page }) => {
   await expect(page.locator("main")).not.toBeEmpty();
 
   // 导航只包含真实存在的页面
-  await expect(page.locator("nav a")).toHaveCount(11);
+  await expect(page.locator("nav a")).toHaveCount(12);
 });
 
 test("登录页渲染表单且错误可读", async ({ page }) => {

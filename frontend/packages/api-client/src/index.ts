@@ -308,6 +308,38 @@ export async function getCustomerByEmail(
   );
 }
 
+export async function getCustomers(
+  apiBase: string,
+  tenantId: string,
+  accessToken?: string,
+  page = 0,
+  size = 20,
+): Promise<CustomerView[]> {
+  const query = `?page=${page}&size=${size}`;
+  return requestPlatformApi<CustomerView[]>(
+    apiBase,
+    `/admin-api/v1/subscriptions/tenants/${encodeURIComponent(tenantId)}/customers${query}`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function updateCustomer(
+  apiBase: string,
+  customerId: string,
+  request: { name: string; externalRef: string | null; status: string },
+  accessToken?: string,
+): Promise<CustomerView> {
+  return requestPlatformApi<CustomerView>(
+    apiBase,
+    `/admin-api/v1/subscriptions/customers/${encodeURIComponent(customerId)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(request),
+      headers: authHeaders(accessToken),
+    },
+  );
+}
+
 export async function getSubscriptions(
   apiBase: string,
   customerId: string,

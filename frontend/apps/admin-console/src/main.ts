@@ -5,6 +5,7 @@ import { clearSession, ensureRefreshed, readSession } from "./auth";
 import { setUnauthorizedHandler } from "@barezen/shared-utils";
 import BillingPage from "./pages/BillingPage.vue";
 import CatalogPage from "./pages/CatalogPage.vue";
+import CustomersPage from "./pages/CustomersPage.vue";
 import DashboardPage from "./pages/DashboardPage.vue";
 import EntitlementsPage from "./pages/EntitlementsPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
@@ -31,6 +32,7 @@ const router = createRouter({
     { path: "/login", name: "login", component: LoginPage },
     { path: "/dashboard", name: "dashboard", component: DashboardPage },
     { path: "/tenants", name: "tenants", component: TenantsPage },
+    { path: "/customers", name: "customers", component: CustomersPage },
     { path: "/catalog", name: "catalog", component: CatalogPage },
     { path: "/subscriptions", name: "subscriptions", component: SubscriptionsPage },
     { path: "/payments", name: "payments", component: PaymentsPage },

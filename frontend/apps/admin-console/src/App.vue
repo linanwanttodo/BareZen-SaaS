@@ -79,6 +79,7 @@ onUnmounted(() => {
       <nav class="app-shell__nav" aria-label="主导航">
         <RouterLink to="/dashboard" class="app-shell__nav-item">仪表盘</RouterLink>
         <RouterLink to="/tenants" class="app-shell__nav-item">租户</RouterLink>
+        <RouterLink to="/customers" class="app-shell__nav-item">客户</RouterLink>
         <RouterLink to="/catalog" class="app-shell__nav-item">产品目录</RouterLink>
         <RouterLink to="/subscriptions" class="app-shell__nav-item">订阅</RouterLink>
         <RouterLink to="/payments" class="app-shell__nav-item">支付</RouterLink>
