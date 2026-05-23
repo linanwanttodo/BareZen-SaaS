@@ -108,3 +108,4 @@
 | 86 | 86-entitlement-grant-ui.md | feat: 管理端支持手工授予权益 | 713ebeb | 已提交 |
 | 87 | 87-customer-management.md | feat: 客户支持列表更新与停用 | aeb1942 | 已提交 |
 | 87b | （同 87 教程） | feat: 管理端新增客户页面 | e025fe4 | 已提交 |
+| 88 | 88-notification-template-rendering.md | feat: 通知模板支持变量渲染 | 473bc4a | 已提交 |
