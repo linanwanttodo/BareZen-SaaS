@@ -108,6 +108,24 @@ class NotificationRulesTest {
     }
 
     @Test
+    void rendersPayloadPlaceholders() {
+        assertEquals("已收到 99.00 CNY",
+                NotificationRules.render("已收到 {{amountFormatted}} {{currency}}",
+                        "{\"amountFormatted\":\"99.00\",\"currency\":\"CNY\"}"));
+        assertEquals("你好 ", NotificationRules.render("你好 {{missing}}", "{}"));
+        assertEquals("无变量", NotificationRules.render("无变量", null));
+        assertEquals("无变量", NotificationRules.render("无变量", "not-json"));
+    }
+
+    @Test
+    void formatsMinorAmountByCurrency() {
+        assertEquals("99.00", NotificationRules.formatMinorAmount(9900L, "CNY"));
+        assertEquals("100", NotificationRules.formatMinorAmount(100L, "JPY"));
+        assertEquals("1.234", NotificationRules.formatMinorAmount(1234L, "KWD"));
+        assertEquals("", NotificationRules.formatMinorAmount(null, "CNY"));
+    }
+
+    @Test
     void requiresId() {
         UUID id = UUID.randomUUID();
         assertEquals(id, NotificationRules.requireId(id, "tenantId", "租户 ID"));

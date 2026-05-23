@@ -207,7 +207,9 @@ public class NotificationService {
         }
 
         NotificationRequest request = new NotificationRequest(template.getCode(),
-                message.getRecipient(), template.getSubject(), template.getBody());
+                message.getRecipient(),
+                NotificationRules.render(template.getSubject(), message.getPayload()),
+                NotificationRules.render(template.getBody(), message.getPayload()));
         Instant now = Instant.now();
         try {
             DeliveryResult result = provider.send(request);

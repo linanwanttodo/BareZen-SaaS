@@ -2,9 +2,15 @@ package com.barezen.saas.notification.service;
 
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 通知领域规则：模板、收件人、payload 与消息状态校验。
@@ -29,6 +35,9 @@ public final class NotificationRules {
     private static final Pattern CODE_PATTERN = Pattern.compile("^[a-z][a-z0-9-]{1,48}$");
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    private static final Pattern PLACEHOLDER =
+            Pattern.compile("\\{\\{([a-zA-Z0-9_.-]{1,50})\\}\\}");
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
     private static final String CODE_HINT = "编码需匹配 ^[a-z][a-z0-9-]{1,48}$";
@@ -142,6 +151,54 @@ public final class NotificationRules {
         }
         return message.length() <= MAX_LAST_ERROR_LENGTH
                 ? message : message.substring(0, MAX_LAST_ERROR_LENGTH);
+    }
+
+    /**
+     * 用 payload JSON 中的字段替换正文里的 {{key}} 占位符。
+     *
+     * <p>payload 为空或不是 JSON 对象时原样返回，避免误删模板内容；
+     * 占位符存在但字段缺失时替换为空串。</p>
+     */
+    public static String render(String template, String payloadJson) {
+        if (template == null || template.isBlank()
+                || payloadJson == null || payloadJson.isBlank()) {
+            return template;
+        }
+        Map<String, Object> values;
+        try {
+            values = MAPPER.readValue(payloadJson,
+                    new TypeReference<Map<String, Object>>() {
+                    });
+        } catch (RuntimeException exception) {
+            return template;
+        }
+        Matcher matcher = PLACEHOLDER.matcher(template);
+        StringBuilder result = new StringBuilder();
+        while (matcher.find()) {
+            Object value = values.get(matcher.group(1));
+            matcher.appendReplacement(result,
+                    Matcher.quoteReplacement(value == null ? "" : String.valueOf(value)));
+        }
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
+    /**
+     * 把最小货币单位金额格式化为可读字符串，零小数与三位小数币种按各自精度。
+     */
+    public static String formatMinorAmount(Object rawAmount, Object rawCurrency) {
+        if (!(rawAmount instanceof Number number)) {
+            return "";
+        }
+        String currency = rawCurrency == null ? ""
+                : rawCurrency.toString().trim().toUpperCase(Locale.ROOT);
+        int scale = switch (currency) {
+            case "JPY", "KRW", "VND", "CLP", "ISK" -> 0;
+            case "BHD", "KWD", "JOD", "TND" -> 3;
+            default -> 2;
+        };
+        return BigDecimal.valueOf(number.longValue()).movePointLeft(scale)
+                .setScale(scale, RoundingMode.HALF_UP).toPlainString();
     }
 
     /**

@@ -77,6 +77,8 @@ public class RefundFailureNotificationService {
         values.put("paymentIntentId", envelope.data().get("paymentIntentId"));
         values.put("amount", envelope.data().get("amount"));
         values.put("currency", envelope.data().get("currency"));
+        values.put("amountFormatted", NotificationRules.formatMinorAmount(
+                envelope.data().get("amount"), envelope.data().get("currency")));
         values.put("error", envelope.data().get("error"));
         return MAPPER.writeValueAsString(values);
     }

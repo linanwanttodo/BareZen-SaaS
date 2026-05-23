@@ -81,6 +81,10 @@ public class RefundReceiptService {
         values.put("amount", envelope.data().get("amount"));
         values.put("refundedTotal", envelope.data().get("refundedTotal"));
         values.put("currency", envelope.data().get("currency"));
+        values.put("amountFormatted", NotificationRules.formatMinorAmount(
+                envelope.data().get("amount"), envelope.data().get("currency")));
+        values.put("refundedTotalFormatted", NotificationRules.formatMinorAmount(
+                envelope.data().get("refundedTotal"), envelope.data().get("currency")));
         values.put("occurredAt", envelope.occurredAt().toString());
         return MAPPER.writeValueAsString(values);
     }
