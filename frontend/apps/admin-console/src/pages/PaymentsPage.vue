@@ -126,7 +126,7 @@ async function refund(intent: PaymentIntentView): Promise<void> {
       apiBase,
       intent.id,
       {
-        amount: intent.amount,
+        amount: remainingOf(intent),
         reason: "本地演示退款",
         idempotencyKey: newKey("refund"),
       },
@@ -136,6 +136,14 @@ async function refund(intent: PaymentIntentView): Promise<void> {
   } catch (error) {
     actionError.value = error instanceof PlatformApiError ? error.message : "退款失败";
   }
+}
+
+function refundedOf(intent: PaymentIntentView): number {
+  return intent.refundedAmount ?? 0;
+}
+
+function remainingOf(intent: PaymentIntentView): number {
+  return intent.amount - refundedOf(intent);
 }
 
 function replace(updated: PaymentIntentView): void {
@@ -186,6 +194,7 @@ function formatTime(value: string): string {
       <thead>
         <tr>
           <th scope="col">金额</th>
+          <th scope="col">已退</th>
           <th scope="col">状态</th>
           <th scope="col">渠道</th>
           <th scope="col">创建时间</th>
@@ -195,6 +204,9 @@ function formatTime(value: string): string {
       <tbody>
         <tr v-for="intent in intents" :key="intent.id">
           <td data-label="金额">{{ formatAmount(intent.amount, intent.currency) }}</td>
+          <td data-label="已退">
+            {{ refundedOf(intent) > 0 ? formatAmount(refundedOf(intent), intent.currency) : "-" }}
+          </td>
           <td data-label="状态"><StatusLabel :status="intent.status" /></td>
           <td data-label="渠道">{{ intent.provider }}</td>
           <td data-label="创建时间">{{ formatTime(intent.createdAt) }}</td>
@@ -207,10 +219,11 @@ function formatTime(value: string): string {
               确认支付
             </button>
             <button
-              v-else-if="intent.status === 'SUCCEEDED'"
+              v-else-if="(intent.status === 'SUCCEEDED' || intent.status === 'PARTIALLY_REFUNDED')
+                && remainingOf(intent) > 0"
               type="button"
               class="danger"
-              @click="confirmThen(() => refund(intent), `退款 ${formatAmount(intent.amount, intent.currency)}？该操作立即执行。`)"
+              @click="confirmThen(() => refund(intent), `退款 ${formatAmount(remainingOf(intent), intent.currency)}？该操作立即执行。`)"
             >
               退款
             </button>

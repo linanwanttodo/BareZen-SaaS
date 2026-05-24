@@ -231,6 +231,7 @@ export interface PaymentIntentView {
   description: string | null;
   createdAt: string;
   updatedAt: string;
+  refundedAmount: number;
 }
 
 export interface RefundView {
