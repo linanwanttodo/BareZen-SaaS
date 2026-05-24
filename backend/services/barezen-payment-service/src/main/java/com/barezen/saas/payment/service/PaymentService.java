@@ -128,7 +128,7 @@ public class PaymentService {
     public PaymentIntentView findIntentByIdempotencyKey(String rawIdempotencyKey) {
         String idempotencyKey = PaymentRules.requireIdempotencyKey(rawIdempotencyKey);
         return paymentIntentRepository.findByIdempotencyKey(idempotencyKey)
-                .map(PaymentService::toView)
+                .map(this::toView)
                 .orElseThrow(PaymentService::intentNotFound);
     }
 
@@ -139,9 +139,9 @@ public class PaymentService {
     public Page<PaymentIntentView> listIntentsByCustomer(UUID customerId, int page, int size) {
         UUID requiredCustomerId = requireId(customerId, "customerId");
         int safeSize = size < 1 ? 20 : Math.min(size, 100);
-        return paymentIntentRepository.findByCustomerIdOrderByCreatedAtDesc(requiredCustomerId,
-                        PageRequest.of(Math.max(page, 0), safeSize))
-                .map(PaymentService::toView);
+        return toPage(paymentIntentRepository
+                .findByCustomerIdOrderByCreatedAtDesc(requiredCustomerId,
+                        PageRequest.of(Math.max(page, 0), safeSize)));
     }
 
     /**
@@ -424,12 +424,34 @@ public class PaymentService {
                 INVALID_ARGUMENT_MESSAGE, Map.of(field, hint));
     }
 
-    private static PaymentIntentView toView(PaymentIntentEntity intent) {
+    private PaymentIntentView toView(PaymentIntentEntity intent) {
+        return toView(intent, refundedAmount(intent.getId()));
+    }
+
+    private long refundedAmount(UUID paymentIntentId) {
+        return refundRepository.sumAmountByPaymentIntentIdAndStatus(
+                paymentIntentId, RefundStatus.SUCCEEDED);
+    }
+
+    private Page<PaymentIntentView> toPage(Page<PaymentIntentEntity> page) {
+        var ids = page.getContent().stream().map(PaymentIntentEntity::getId).toList();
+        Map<UUID, Long> refunded = new java.util.HashMap<>();
+        if (!ids.isEmpty()) {
+            for (Object[] row : refundRepository.sumAmountsByPaymentIntentIds(
+                    ids, RefundStatus.SUCCEEDED)) {
+                refunded.put((UUID) row[0], ((Number) row[1]).longValue());
+            }
+        }
+        return page.map(intent -> toView(intent,
+                refunded.getOrDefault(intent.getId(), 0L)));
+    }
+
+    private static PaymentIntentView toView(PaymentIntentEntity intent, long refundedAmount) {
         return new PaymentIntentView(intent.getId(), intent.getTenantId(),
                 intent.getCustomerId(), intent.getSubscriptionId(), intent.getAmount(),
                 intent.getCurrency(), intent.getStatus().name(), intent.getProvider(),
                 intent.getClientPayload(), intent.getDescription(), intent.getCreatedAt(),
-                intent.getUpdatedAt());
+                intent.getUpdatedAt(), refundedAmount);
     }
 
     private static RefundView toView(RefundEntity refund) {

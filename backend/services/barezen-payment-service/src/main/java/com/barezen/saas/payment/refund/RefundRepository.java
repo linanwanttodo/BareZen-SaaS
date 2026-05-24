@@ -21,4 +21,11 @@ public interface RefundRepository extends JpaRepository<RefundEntity, UUID> {
             + "where r.paymentIntentId = :paymentIntentId and r.status = :status")
     long sumAmountByPaymentIntentIdAndStatus(@Param("paymentIntentId") UUID paymentIntentId,
                                              @Param("status") RefundStatus status);
+
+    @Query("select r.paymentIntentId, coalesce(sum(r.amount), 0) from RefundEntity r "
+            + "where r.paymentIntentId in :ids and r.status = :status "
+            + "group by r.paymentIntentId")
+    java.util.List<Object[]> sumAmountsByPaymentIntentIds(
+            @Param("ids") java.util.Collection<UUID> ids,
+            @Param("status") RefundStatus status);
 }

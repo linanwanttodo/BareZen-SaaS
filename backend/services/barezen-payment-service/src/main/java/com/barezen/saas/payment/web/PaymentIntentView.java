@@ -20,5 +20,6 @@ public record PaymentIntentView(
         String clientPayload,
         String description,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        long refundedAmount) {
 }

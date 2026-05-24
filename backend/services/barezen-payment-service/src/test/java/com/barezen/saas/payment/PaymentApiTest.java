@@ -223,7 +223,17 @@ class PaymentApiTest {
         assertEquals(refund.get("id"), dataOf(fetchedRefund.body()).get("id"));
 
         HttpResponse<String> intent = get(BASE + "/intents/" + intentId);
-        assertEquals("PARTIALLY_REFUNDED", dataOf(intent.body()).get("status"));
+        Map<String, Object> intentData = dataOf(intent.body());
+        assertEquals("PARTIALLY_REFUNDED", intentData.get("status"));
+        assertEquals(400L, ((Number) intentData.get("refundedAmount")).longValue());
+
+        HttpResponse<String> remaining = post(BASE + "/intents/" + intentId + "/refunds",
+                refundBody(600L, "remaining", uniqueKey()));
+        assertEquals(200, remaining.statusCode(), remaining.body());
+
+        Map<String, Object> refundedIntent = dataOf(get(BASE + "/intents/" + intentId).body());
+        assertEquals("REFUNDED", refundedIntent.get("status"));
+        assertEquals(1000L, ((Number) refundedIntent.get("refundedAmount")).longValue());
     }
 
     @Test
