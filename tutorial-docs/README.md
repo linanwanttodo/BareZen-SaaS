@@ -125,6 +125,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 86 | [86-entitlement-grant-ui.md](86-entitlement-grant-ui.md) | 管理端权益授权表单 | 已提交 |
 | 87 | [87-customer-management.md](87-customer-management.md) | 客户列表、更新与停用 | 已提交 |
 | 88 | [88-notification-template-rendering.md](88-notification-template-rendering.md) | 通知模板变量渲染 | 已提交 |
+| 89 | [89-partial-refund-remaining.md](89-partial-refund-remaining.md) | 部分退款与已退金额 | 已提交 |
 
 ## 4. 教程结构
 

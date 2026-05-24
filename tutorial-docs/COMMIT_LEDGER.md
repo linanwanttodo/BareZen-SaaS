@@ -109,3 +109,5 @@
 | 87 | 87-customer-management.md | feat: 客户支持列表更新与停用 | aeb1942 | 已提交 |
 | 87b | （同 87 教程） | feat: 管理端新增客户页面 | e025fe4 | 已提交 |
 | 88 | 88-notification-template-rendering.md | feat: 通知模板支持变量渲染 | 473bc4a | 已提交 |
+| 89 | 89-partial-refund-remaining.md | feat: 支付视图返回已退金额并支持继续部分退款 | f0de824 | 已提交 |
+| 89b | （同 89 教程） | feat: 管理端支持按剩余金额退款 | f3d0e82 | 已提交 |
