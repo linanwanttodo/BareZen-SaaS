@@ -50,6 +50,15 @@ public class InternalWebhookController {
                 parseUuid(tenantId, "tenantId", "租户 ID")));
     }
 
+    @PostMapping("/endpoints/{id}/rotate-secret")
+    @RequiresPermission("WEBHOOK.WRITE")
+    public ApiResponse<RotatedSecretView> rotateSecret(
+            @PathVariable String id,
+            @RequestBody(required = false) RotateSecretRequest request) {
+        return ApiResponse.ok(webhookService.rotateSecret(
+                parseUuid(id, "endpointId", "端点 ID"), request));
+    }
+
     @PostMapping("/endpoints/{id}/disable")
     @RequiresPermission("WEBHOOK.WRITE")
     public ApiResponse<EndpointView> disableEndpoint(@PathVariable String id) {

@@ -293,6 +293,35 @@ class WebhookApiTest {
     }
 
     @Test
+    void rotatesEndpointSecretAndReturnsPlaintextOnce() throws Exception {
+        UUID endpointId = createEndpoint();
+
+        HttpResponse<String> generated = post(BASE + "/endpoints/" + endpointId
+                + "/rotate-secret", "");
+        assertEquals(200, generated.statusCode(), generated.body());
+        Map<String, Object> generatedData = dataOf(generated.body());
+        String generatedSecret = (String) generatedData.get("secret");
+        assertNotNull(generatedSecret);
+        assertTrue(generatedSecret.length() >= 16);
+        assertEquals(endpointId.toString(), generatedData.get("endpointId"));
+
+        HttpResponse<String> explicit = post(BASE + "/endpoints/" + endpointId
+                        + "/rotate-secret",
+                MAPPER.writeValueAsString(Map.of("secret", "explicit-secret-1234")));
+        assertEquals(200, explicit.statusCode(), explicit.body());
+        assertEquals("explicit-secret-1234", dataOf(explicit.body()).get("secret"));
+        assertNotEquals(generatedSecret, "explicit-secret-1234");
+    }
+
+    @Test
+    void rotatingUnknownEndpointReturnsNotFound() throws Exception {
+        HttpResponse<String> response = post(BASE + "/endpoints/" + UUID.randomUUID()
+                + "/rotate-secret", "");
+
+        assertEquals(404, response.statusCode(), response.body());
+    }
+
+    @Test
     void deliversDomainEventToSubscribedEndpointsOnlyOnce() throws Exception {
         UUID tenantId = UUID.randomUUID();
         UUID subscribed = createEndpoint(tenantId, List.of("payment.intent.succeeded"));

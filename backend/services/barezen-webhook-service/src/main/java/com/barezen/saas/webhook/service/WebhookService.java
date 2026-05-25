@@ -15,6 +15,8 @@ import com.barezen.saas.webhook.web.CreateDeliveryRequest;
 import com.barezen.saas.webhook.web.CreateEndpointRequest;
 import com.barezen.saas.webhook.web.DeliveryView;
 import com.barezen.saas.webhook.web.EndpointView;
+import com.barezen.saas.webhook.web.RotateSecretRequest;
+import com.barezen.saas.webhook.web.RotatedSecretView;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
@@ -86,6 +88,22 @@ public class WebhookService {
         return endpointRepository.findByTenantIdOrderByCreatedAtDesc(requiredTenantId).stream()
                 .map(WebhookService::toView)
                 .toList();
+    }
+
+    /**
+     * 轮换端点签名密钥。请求未提供时生成随机密钥，原文只在本次响应返回。
+     */
+    @Transactional
+    public RotatedSecretView rotateSecret(UUID endpointId, RotateSecretRequest request) {
+        UUID requiredId = WebhookRules.requireId(endpointId, "endpointId", "端点 ID");
+        WebhookEndpointEntity endpoint = requireEndpoint(requiredId);
+        String secret = request == null || request.secret() == null || request.secret().isBlank()
+                ? generateSecret()
+                : WebhookRules.requireSecret(request.secret());
+        endpoint.setSecret(secret);
+        endpoint.setUpdatedAt(Instant.now());
+        endpointRepository.saveAndFlush(endpoint);
+        return new RotatedSecretView(endpoint.getId(), secret);
     }
 
     /**
@@ -322,6 +340,12 @@ public class WebhookService {
     private WebhookDeliveryEntity requireDelivery(UUID deliveryId) {
         return deliveryRepository.findById(deliveryId)
                 .orElseThrow(WebhookService::deliveryNotFound);
+    }
+
+    private static String generateSecret() {
+        byte[] bytes = new byte[32];
+        SecureRandomHolder.RANDOM.nextBytes(bytes);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private static EndpointView toView(WebhookEndpointEntity endpoint) {
