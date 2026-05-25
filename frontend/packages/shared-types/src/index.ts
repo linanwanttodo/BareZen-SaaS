@@ -348,6 +348,11 @@ export interface WebhookEndpointView {
   createdAt: string;
 }
 
+export interface RotatedSecretView {
+  endpointId: string;
+  secret: string;
+}
+
 export interface WebhookDeliveryView {
   id: string;
   endpointId: string;

@@ -23,6 +23,7 @@ import type {
   SubscriptionView,
   UsageAggregateView,
   UsageEventView,
+  RotatedSecretView,
   WebhookDeliveryView,
   WebhookEndpointView,
   ServiceStatusResponse,
@@ -800,6 +801,18 @@ export async function disableWebhookEndpoint(
     apiBase,
     `/admin-api/v1/webhooks/endpoints/${endpointId}/disable`,
     { method: "POST", headers: authHeaders(accessToken) },
+  );
+}
+
+export async function rotateWebhookSecret(
+  apiBase: string,
+  endpointId: string,
+  accessToken?: string,
+): Promise<RotatedSecretView> {
+  return requestPlatformApi<RotatedSecretView>(
+    apiBase,
+    `/admin-api/v1/webhooks/endpoints/${encodeURIComponent(endpointId)}/rotate-secret`,
+    { method: "POST", body: JSON.stringify({}), headers: authHeaders(accessToken) },
   );
 }
 

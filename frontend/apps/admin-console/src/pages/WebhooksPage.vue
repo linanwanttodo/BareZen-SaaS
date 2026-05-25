@@ -11,6 +11,7 @@ import {
   getWebhookDeliveries,
   getWebhookEndpoints,
   retryWebhookDelivery,
+  rotateWebhookSecret,
 } from "@barezen/api-client";
 import type { WebhookDeliveryView, WebhookEndpointView } from "@barezen/shared-types";
 import { PlatformApiError } from "@barezen/shared-utils";
@@ -29,6 +30,7 @@ const errorMessage = ref("");
 const url = ref("https://example.com/webhooks/barezen");
 const secret = ref("");
 const events = ref("payment.intent.succeeded");
+const rotatedSecret = ref("");
 
 function token(): string | undefined {
   return readSession()?.accessToken;
@@ -42,6 +44,7 @@ function confirmThen(action: () => Promise<void> | void, message: string): void 
 
 async function loadEndpoints(): Promise<void> {
   errorMessage.value = "";
+  rotatedSecret.value = "";
   state.value = "loading";
   selected.value = null;
   deliveries.value = [];
@@ -52,6 +55,16 @@ async function loadEndpoints(): Promise<void> {
   } catch (error) {
     errorMessage.value = error instanceof PlatformApiError ? error.message : "端点加载失败";
     state.value = "error";
+  }
+}
+
+async function rotateSecret(endpoint: WebhookEndpointView): Promise<void> {
+  errorMessage.value = "";
+  try {
+    const result = await rotateWebhookSecret(apiBase, endpoint.id, token());
+    rotatedSecret.value = result.secret;
+  } catch (error) {
+    errorMessage.value = error instanceof PlatformApiError ? error.message : "密钥轮换失败";
   }
 }
 
@@ -171,6 +184,9 @@ function formatTime(value: string | null): string {
     </form>
 
     <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
+    <p v-if="rotatedSecret" class="api-key-once" role="status">
+      新签名密钥（只显示一次）：<code>{{ rotatedSecret }}</code>
+    </p>
 
     <StateBlock v-if="state === 'idle'" kind="empty" title="加载后查看端点" />
     <StateBlock v-else-if="state === 'loading'" kind="loading" />
@@ -192,6 +208,12 @@ function formatTime(value: string | null): string {
           <td data-label="状态"><StatusLabel :status="endpoint.status" /></td>
           <td data-label="操作" class="actions">
             <button type="button" @click="selectEndpoint(endpoint)">投递记录</button>
+            <button
+              type="button"
+              @click="confirmThen(() => rotateSecret(endpoint), '轮换签名密钥？旧密钥立即失效，需同步更新接收方配置。')"
+            >
+              轮换密钥
+            </button>
             <button
               v-if="endpoint.status === 'ACTIVE'"
               type="button"
@@ -334,6 +356,19 @@ function formatTime(value: string | null): string {
   cursor: pointer;
   font-size: var(--bz-text-sm);
   padding: 0;
+}
+
+.api-key-once {
+  margin: 0 0 var(--bz-space-3);
+  padding: var(--bz-space-3);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-sm);
+  font-size: var(--bz-text-sm);
+  word-break: break-all;
+}
+
+.api-key-once code {
+  font-family: var(--bz-font-mono);
 }
 
 .form-error {
