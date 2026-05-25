@@ -6,15 +6,22 @@
  */
 import { onMounted, ref } from "vue";
 import {
+  addTenantMember,
   createTenant,
   createTenantApplication,
   disableApplication,
   getApplicationAudit,
   getTenantApplications,
+  getTenantMembers,
   getTenants,
   rotateApplicationKey,
 } from "@barezen/api-client";
-import type { ApplicationAuditView, ApplicationView, TenantView } from "@barezen/shared-types";
+import type {
+  ApplicationAuditView,
+  ApplicationView,
+  MemberView,
+  TenantView,
+} from "@barezen/shared-types";
 import { StateBlock, StatusLabel } from "@barezen/ui";
 import { PlatformApiError } from "@barezen/shared-utils";
 import { readSession } from "@/auth";
@@ -39,6 +46,12 @@ const appError = ref("");
 const createdApiKey = ref("");
 const auditApplication = ref<ApplicationView | null>(null);
 const audits = ref<ApplicationAuditView[]>([]);
+const members = ref<MemberView[]>([]);
+const memberUserId = ref("");
+const memberRole = ref("MEMBER");
+const memberState = ref<"idle" | "loading" | "ready" | "error">("idle");
+const memberError = ref("");
+const memberSubmitting = ref(false);
 
 function token(): string | undefined {
   return readSession()?.accessToken;
@@ -105,6 +118,7 @@ async function openApplications(tenant: TenantView): Promise<void> {
   appError.value = "";
   selectedTenant.value = tenant;
   await loadApplications();
+  await loadMembers();
 }
 
 async function loadApplications(): Promise<void> {
@@ -125,6 +139,47 @@ async function loadApplications(): Promise<void> {
   } catch (error) {
     appError.value = error instanceof PlatformApiError ? error.message : "应用加载失败";
     appState.value = "error";
+  }
+}
+
+async function loadMembers(): Promise<void> {
+  if (!selectedTenant.value) {
+    return;
+  }
+  memberState.value = "loading";
+  memberError.value = "";
+  try {
+    members.value = await getTenantMembers(apiBase, selectedTenant.value.id, token());
+    memberState.value = "ready";
+  } catch (error) {
+    memberError.value = error instanceof PlatformApiError ? error.message : "成员加载失败";
+    memberState.value = "error";
+  }
+}
+
+async function submitMember(): Promise<void> {
+  if (!selectedTenant.value) {
+    return;
+  }
+  memberError.value = "";
+  if (!memberUserId.value.trim()) {
+    memberError.value = "用户 ID 不能为空";
+    return;
+  }
+  memberSubmitting.value = true;
+  try {
+    await addTenantMember(
+      apiBase,
+      selectedTenant.value.id,
+      { userId: memberUserId.value.trim(), role: memberRole.value },
+      token(),
+    );
+    memberUserId.value = "";
+    await loadMembers();
+  } catch (error) {
+    memberError.value = error instanceof PlatformApiError ? error.message : "添加成员失败";
+  } finally {
+    memberSubmitting.value = false;
   }
 }
 
@@ -391,6 +446,57 @@ onMounted(load);
           </tbody>
         </table>
       </section>
+    </section>
+
+    <section v-if="selectedTenant" class="apps-panel">
+      <header class="apps-panel__header">
+        <h2 class="apps-panel__title">成员 · {{ selectedTenant.name }}</h2>
+      </header>
+      <form class="tenant-form" @submit.prevent="submitMember">
+        <label class="tenant-form__field">
+          <span>用户 ID</span>
+          <input v-model="memberUserId" required />
+        </label>
+        <label class="tenant-form__field">
+          <span>角色</span>
+          <select v-model="memberRole">
+            <option value="OWNER">所有者</option>
+            <option value="ADMIN">管理员</option>
+            <option value="MEMBER">成员</option>
+          </select>
+        </label>
+        <button class="tenant-form__submit" type="submit" :disabled="memberSubmitting">
+          {{ memberSubmitting ? "添加中" : "添加成员" }}
+        </button>
+      </form>
+      <p v-if="memberError" class="form-error" role="alert">{{ memberError }}</p>
+      <StateBlock v-if="memberState === 'loading'" kind="loading" />
+      <StateBlock
+        v-else-if="memberState === 'error'"
+        kind="error"
+        title="成员加载失败"
+        :message="memberError"
+        @retry="loadMembers"
+      />
+      <StateBlock v-else-if="members.length === 0" kind="empty" title="暂无成员" />
+      <table v-else class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">用户 ID</th>
+            <th scope="col">角色</th>
+            <th scope="col">状态</th>
+            <th scope="col">创建时间</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="member in members" :key="member.id">
+            <td data-label="用户 ID" class="mono">{{ member.userId }}</td>
+            <td data-label="角色">{{ member.role }}</td>
+            <td data-label="状态"><StatusLabel :status="member.status" :labels="{ ACTIVE: '已启用' }" /></td>
+            <td data-label="创建时间">{{ formatTime(member.createdAt) }}</td>
+          </tr>
+        </tbody>
+      </table>
     </section>
   </section>
 </template>

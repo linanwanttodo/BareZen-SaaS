@@ -73,6 +73,15 @@ export interface TenantView {
 /**
  * 开发者应用视图，只包含安全字段。
  */
+export interface MemberView {
+  id: string;
+  tenantId: string;
+  userId: string;
+  role: string;
+  status: string;
+  createdAt: string;
+}
+
 export interface ApplicationView {
   id: string;
   tenantId: string;

@@ -27,6 +27,7 @@ import type {
   WebhookDeliveryView,
   WebhookEndpointView,
   ServiceStatusResponse,
+  MemberView,
   TenantView,
   ApplicationView,
   ApplicationAuditView,
@@ -130,6 +131,35 @@ export async function logoutSession(
     method: "POST",
     body: JSON.stringify(body),
   }, { allowNullData: true });
+}
+
+export async function getTenantMembers(
+  apiBase: string,
+  tenantId: string,
+  accessToken?: string,
+): Promise<MemberView[]> {
+  return requestPlatformApi<MemberView[]>(
+    apiBase,
+    `/admin-api/v1/tenants/${encodeURIComponent(tenantId)}/members`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function addTenantMember(
+  apiBase: string,
+  tenantId: string,
+  request: { userId: string; role: string },
+  accessToken?: string,
+): Promise<MemberView> {
+  return requestPlatformApi<MemberView>(
+    apiBase,
+    `/admin-api/v1/tenants/${encodeURIComponent(tenantId)}/members`,
+    {
+      method: "POST",
+      body: JSON.stringify(request),
+      headers: authHeaders(accessToken),
+    },
+  );
 }
 
 export async function getTenantApplications(
