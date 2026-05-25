@@ -111,3 +111,5 @@
 | 88 | 88-notification-template-rendering.md | feat: 通知模板支持变量渲染 | 473bc4a | 已提交 |
 | 89 | 89-partial-refund-remaining.md | feat: 支付视图返回已退金额并支持继续部分退款 | f0de824 | 已提交 |
 | 89b | （同 89 教程） | feat: 管理端支持按剩余金额退款 | f3d0e82 | 已提交 |
+| 90 | 90-webhook-secret-rotation.md | feat: Webhook 端点支持签名密钥轮换 | 8d61825 | 已提交 |
+| 90b | （同 90 教程） | feat: 管理端支持轮换 Webhook 密钥 | 524f9bc | 已提交 |
