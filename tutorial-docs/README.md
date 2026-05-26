@@ -128,6 +128,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 89 | [89-partial-refund-remaining.md](89-partial-refund-remaining.md) | 部分退款与已退金额 | 已提交 |
 | 90 | [90-webhook-secret-rotation.md](90-webhook-secret-rotation.md) | Webhook 签名密钥轮换 | 已提交 |
 | 91 | [91-tenant-members-ui.md](91-tenant-members-ui.md) | 租户成员管理界面 | 已提交 |
+| 92 | [92-observability-alerts-dashboard.md](92-observability-alerts-dashboard.md) | 告警规则与 Grafana 仪表盘 | 已提交 |
 
 ## 4. 教程结构
 

@@ -114,3 +114,4 @@
 | 90 | 90-webhook-secret-rotation.md | feat: Webhook 端点支持签名密钥轮换 | 8d61825 | 已提交 |
 | 90b | （同 90 教程） | feat: 管理端支持轮换 Webhook 密钥 | 524f9bc | 已提交 |
 | 91 | 91-tenant-members-ui.md | feat: 管理端支持租户成员管理 | 11d7a4c | 已提交 |
+| 92 | 92-observability-alerts-dashboard.md | feat: 添加 Prometheus 告警规则与 Grafana 概览看板 | 9d42ebb | 已提交 |

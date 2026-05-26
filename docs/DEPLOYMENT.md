@@ -90,7 +90,10 @@
 1. 所有服务准备就绪探针：`/actuator/health/liveness`、`/actuator/health/readiness`。
 2. 就绪组包含数据库；支付、通知、Webhook、账单与订阅还包含 Rabbit。
 3. 网关聚合 `/platform-api/v1/system/services`，Prometheus 抓取 11 个目标。
-4. 容器健康检查失败时 `docker compose up --wait` 会返回非零。
+4. Prometheus 加载 `prometheus/alerts.yml`：服务不可用、5xx 比例超过 5%、
+   P95 延迟超过 1 秒、JVM 堆使用超过 90%。
+5. Grafana 预置「BareZen 概览」仪表盘：请求速率、5xx 速率、P95 延迟与堆使用。
+6. 容器健康检查失败时 `docker compose up --wait` 会返回非零。
 
 ## 7. 生产清单
 
