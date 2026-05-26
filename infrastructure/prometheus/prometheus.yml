@@ -6,6 +6,9 @@ global:
   external_labels:
     environment: dev
 
+rule_files:
+  - "/etc/prometheus/alerts.yml"
+
 scrape_configs:
   - job_name: barezen-gateway
     metrics_path: /actuator/prometheus

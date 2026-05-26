@@ -1,0 +1,48 @@
+# BareZen 告警规则：服务可用性、错误率、延迟与 JVM 堆。
+groups:
+  - name: barezen-service
+    rules:
+      - alert: BareZenServiceDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "服务不可用: {{ $labels.job }}"
+          description: "Prometheus 连续 2 分钟无法抓取 {{ $labels.instance }}"
+
+      - alert: BareZenHighErrorRate
+        expr: |
+          sum by (job) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            /
+          clamp_min(sum by (job) (rate(http_server_requests_seconds_count[5m])), 0.001)
+            > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "5xx 比例超过 5%: {{ $labels.job }}"
+          description: "过去 5 分钟 5xx 请求占比超过 5%"
+
+      - alert: BareZenHighLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, job) (rate(http_server_requests_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P95 延迟超过 1 秒: {{ $labels.job }}"
+          description: "过去 5 分钟 P95 延迟超过 1 秒"
+
+      - alert: BareZenJvmHeapHigh
+        expr: |
+          sum by (job) (jvm_memory_used_bytes{area="heap"})
+            /
+          clamp_min(sum by (job) (jvm_memory_max_bytes{area="heap"}), 1) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "JVM 堆使用超过 90%: {{ $labels.job }}"
+          description: "堆内存使用率持续 10 分钟超过 90%"
