@@ -42,17 +42,20 @@ public class PaymentService {
     private final Map<String, PaymentProvider> paymentProviders;
     private final PaymentEventPublisher paymentEventPublisher;
     private final RefundFailureRecorder refundFailureRecorder;
+    private final RefundRegistrationService refundRegistrationService;
 
     public PaymentService(PaymentIntentRepository paymentIntentRepository,
                           RefundRepository refundRepository,
                           Map<String, PaymentProvider> paymentProviders,
                           PaymentEventPublisher paymentEventPublisher,
-                          RefundFailureRecorder refundFailureRecorder) {
+                          RefundFailureRecorder refundFailureRecorder,
+                          RefundRegistrationService refundRegistrationService) {
         this.paymentIntentRepository = paymentIntentRepository;
         this.refundRepository = refundRepository;
         this.paymentProviders = paymentProviders;
         this.paymentEventPublisher = paymentEventPublisher;
         this.refundFailureRecorder = refundFailureRecorder;
+        this.refundRegistrationService = refundRegistrationService;
     }
 
     /**
@@ -325,6 +328,7 @@ public class PaymentService {
             refund.setCreatedAt(now);
         }
 
+        refundRegistrationService.reserve(refund);
         try {
             requireProvider(intent.getProvider()).refund(intent, refund);
         } catch (RuntimeException exception) {
