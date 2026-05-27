@@ -168,6 +168,10 @@ public class SubscriptionService {
         if (!customer.getTenantId().equals(tenantId)) {
             throw customerNotFound();
         }
+        if (customer.getStatus() != CustomerStatus.ACTIVE) {
+            throw new BareZenException(CommonErrorCode.CONFLICT, "客户已停用",
+                    Map.of("status", "停用客户不能创建结账会话"));
+        }
         String successUrl = SubscriptionRules.normalizeOptionalUrl(
                 request.successUrl(), "successUrl");
         String cancelUrl = SubscriptionRules.normalizeOptionalUrl(
@@ -234,6 +238,13 @@ public class SubscriptionService {
             throw invalid("expiresAt", "结账会话已过期");
         }
 
+        if (!allowExpired) {
+            CustomerEntity customer = requireCustomer(session.getCustomerId());
+            if (customer.getStatus() != CustomerStatus.ACTIVE) {
+                throw new BareZenException(CommonErrorCode.CONFLICT, "客户已停用",
+                        Map.of("status", "停用客户不能完成结账"));
+            }
+        }
         String paymentReference = SubscriptionRules.requirePaymentReference(
                 request.paymentReference());
         BillingInterval billingInterval = SubscriptionRules.parseBillingInterval(
@@ -281,6 +292,18 @@ public class SubscriptionService {
                         SubscriptionEventType.CREATED, checkoutSessionDetail(requiredSessionId))
                 .flatMap(event -> subscriptionRepository.findById(event.getSubscriptionId()))
                 .map(SubscriptionService::toView);
+    }
+
+    /**
+     * 校验客户存在且处于启用状态，供结账支付前检查。
+     */
+    @Transactional(readOnly = true)
+    public void requireActiveCustomer(UUID customerId) {
+        CustomerEntity customer = requireCustomer(customerId);
+        if (customer.getStatus() != CustomerStatus.ACTIVE) {
+            throw new BareZenException(CommonErrorCode.CONFLICT, "客户已停用",
+                    Map.of("status", "停用客户不能发起支付"));
+        }
     }
 
     /**

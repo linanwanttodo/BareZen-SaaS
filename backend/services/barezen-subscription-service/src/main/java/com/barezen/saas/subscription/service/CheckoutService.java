@@ -99,6 +99,7 @@ public class CheckoutService {
         if (status != CheckoutSessionStatus.OPEN) {
             throw sessionConflict("结账会话已失效");
         }
+        subscriptionService.requireActiveCustomer(session.customerId());
 
         String provider = request == null || request.provider() == null
                 || request.provider().isBlank() ? "manual"

@@ -572,6 +572,38 @@ class SubscriptionApiTest {
     }
 
     @Test
+    void disabledCustomerCannotCreateCheckoutSession() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "停用客户");
+        assertEquals(200, put(BASE + "/customers/" + customerId,
+                MAPPER.writeValueAsString(Map.of("name", "停用客户", "status", "DISABLED")))
+                .statusCode());
+
+        HttpResponse<String> response = post(BASE + "/checkout-sessions",
+                checkoutBody(tenantId, customerId, UUID.randomUUID(), UUID.randomUUID(),
+                        "https://example.com/success", "https://example.com/cancel"));
+
+        assertEquals(409, response.statusCode(), response.body());
+        assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void disabledCustomerCannotCompleteOpenCheckoutSession() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "停用客户");
+        String sessionId = createCheckoutSession(tenantId, customerId);
+        assertEquals(200, put(BASE + "/customers/" + customerId,
+                MAPPER.writeValueAsString(Map.of("name", "停用客户", "status", "DISABLED")))
+                .statusCode());
+
+        HttpResponse<String> response = post(BASE + "/checkout-sessions/" + sessionId
+                + "/complete", completeBody("pay_" + UUID.randomUUID(), "MONTH", 1));
+
+        assertEquals(409, response.statusCode(), response.body());
+        assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+    }
+
+    @Test
     void openApiReturnsCustomerAndSubscriptionsForTenant() throws Exception {
         Fixture fixture = newSubscription();
 
