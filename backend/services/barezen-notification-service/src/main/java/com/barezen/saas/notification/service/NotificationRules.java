@@ -172,6 +172,9 @@ public final class NotificationRules {
         } catch (RuntimeException exception) {
             return template;
         }
+        if (values == null) {
+            return template;
+        }
         Matcher matcher = PLACEHOLDER.matcher(template);
         StringBuilder result = new StringBuilder();
         while (matcher.find()) {

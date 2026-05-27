@@ -115,6 +115,7 @@ class NotificationRulesTest {
         assertEquals("你好 ", NotificationRules.render("你好 {{missing}}", "{}"));
         assertEquals("无变量", NotificationRules.render("无变量", null));
         assertEquals("无变量", NotificationRules.render("无变量", "not-json"));
+        assertEquals("无变量", NotificationRules.render("无变量", "null"));
     }
 
     @Test

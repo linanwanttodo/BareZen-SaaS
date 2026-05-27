@@ -206,10 +206,16 @@ public class NotificationService {
             throw messageConflict(requireMessage(requiredId).getStatus());
         }
 
-        NotificationRequest request = new NotificationRequest(template.getCode(),
-                message.getRecipient(),
-                NotificationRules.render(template.getSubject(), message.getPayload()),
-                NotificationRules.render(template.getBody(), message.getPayload()));
+        NotificationRequest request;
+        try {
+            request = new NotificationRequest(template.getCode(), message.getRecipient(),
+                    NotificationRules.render(template.getSubject(), message.getPayload()),
+                    NotificationRules.render(template.getBody(), message.getPayload()));
+        } catch (RuntimeException exception) {
+            messageRepository.finishSending(requiredId, NotificationRules.MESSAGE_FAILED,
+                    null, "通知模板渲染失败");
+            return toView(requireMessage(requiredId));
+        }
         Instant now = Instant.now();
         try {
             DeliveryResult result = provider.send(request);
