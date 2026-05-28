@@ -102,7 +102,13 @@ public class WebhookService {
                 : WebhookRules.requireSecret(request.secret());
         endpoint.setSecret(secret);
         endpoint.setUpdatedAt(Instant.now());
-        endpointRepository.saveAndFlush(endpoint);
+        try {
+            endpointRepository.saveAndFlush(endpoint);
+        } catch (org.springframework.dao.OptimisticLockingFailureException exception) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "端点已被其他操作更新",
+                    Map.of("endpointId", "并发轮换冲突，请重试"));
+        }
         return new RotatedSecretView(endpoint.getId(), secret);
     }
 
