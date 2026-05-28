@@ -117,41 +117,59 @@ async function openApplications(tenant: TenantView): Promise<void> {
   }
   appError.value = "";
   selectedTenant.value = tenant;
-  await loadApplications();
-  await loadMembers();
+  await Promise.all([loadApplications(tenant.id), loadMembers(tenant.id)]);
 }
 
-async function loadApplications(): Promise<void> {
-  if (!selectedTenant.value) {
+let appsSeq = 0;
+let membersSeq = 0;
+
+async function loadApplications(tenantId = selectedTenant.value?.id): Promise<void> {
+  if (!tenantId) {
     return;
   }
+  const seq = ++appsSeq;
   appState.value = "loading";
   appError.value = "";
   try {
-    applications.value = await getTenantApplications(
+    const result = await getTenantApplications(
       apiBase,
-      selectedTenant.value.id,
+      tenantId,
       token(),
       appPage.value,
       appPageSize,
     );
+    if (seq !== appsSeq) {
+      return;
+    }
+    applications.value = result;
     appState.value = "ready";
   } catch (error) {
+    if (seq !== appsSeq) {
+      return;
+    }
     appError.value = error instanceof PlatformApiError ? error.message : "应用加载失败";
     appState.value = "error";
   }
 }
 
-async function loadMembers(): Promise<void> {
-  if (!selectedTenant.value) {
+async function loadMembers(tenantId = selectedTenant.value?.id): Promise<void> {
+  if (!tenantId) {
     return;
   }
+  const seq = ++membersSeq;
   memberState.value = "loading";
   memberError.value = "";
   try {
-    members.value = await getTenantMembers(apiBase, selectedTenant.value.id, token());
+    const result = await getTenantMembers(apiBase, tenantId, token());
+    if (seq !== membersSeq) {
+      return;
+    }
+    members.value = result;
     memberState.value = "ready";
   } catch (error) {
+    if (seq !== membersSeq) {
+      return;
+    }
     memberError.value = error instanceof PlatformApiError ? error.message : "成员加载失败";
     memberState.value = "error";
   }
