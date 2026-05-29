@@ -13,13 +13,14 @@ import type {
   CheckoutPayResponse,
   CheckoutPublicSessionView,
 } from "@barezen/shared-types";
-import { PlatformApiError } from "@barezen/shared-utils";
+import { PlatformApiError, formatDateTime, formatMinorAmount } from "@barezen/shared-utils";
 import { StateBlock } from "@barezen/ui";
 
 type PageState = "loading" | "ready" | "completed" | "invalid" | "expired" | "error";
 
 const route = useRoute();
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
+const formatAmount = formatMinorAmount;
 
 const pageState = ref<PageState>("loading");
 const session = ref<CheckoutPublicSessionView | null>(null);
@@ -201,28 +202,6 @@ function payErrorMessage(error: unknown): string {
   return "支付未完成，请重试。";
 }
 
-const ZERO_DECIMAL_CURRENCIES = new Set(["JPY", "KRW", "VND", "CLP", "ISK"]);
-const THREE_DECIMAL_CURRENCIES = new Set(["BHD", "KWD", "JOD", "TND"]);
-
-function minorUnitDivisor(currency: string): number {
-  if (ZERO_DECIMAL_CURRENCIES.has(currency)) {
-    return 1;
-  }
-  if (THREE_DECIMAL_CURRENCIES.has(currency)) {
-    return 1000;
-  }
-  return 100;
-}
-
-function formatAmount(amount: number, currency: string): string {
-  const value = amount / minorUnitDivisor(currency);
-  try {
-    return new Intl.NumberFormat("zh-CN", { style: "currency", currency }).format(value);
-  } catch {
-    return `${value.toFixed(ZERO_DECIMAL_CURRENCIES.has(currency) ? 0 : 2)} ${currency}`;
-  }
-}
-
 function formatInterval(interval: string, count: number): string {
   if (interval === "MONTH") {
     return `每 ${count} 个月`;
@@ -231,17 +210,6 @@ function formatInterval(interval: string, count: number): string {
     return `每 ${count} 年`;
   }
   return `${interval} 周期 ${count}`;
-}
-
-function formatDateTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return new Intl.DateTimeFormat("zh-CN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
 }
 
 onMounted(async () => {

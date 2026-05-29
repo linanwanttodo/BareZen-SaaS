@@ -89,3 +89,44 @@ export async function requestPlatformApi<T>(
 export function fetchPlatformApi<T>(baseURL: string, path: string): Promise<T> {
   return requestPlatformApi<T>(baseURL, path);
 }
+
+const ZERO_DECIMAL_CURRENCIES = new Set(["JPY", "KRW", "VND", "CLP", "ISK"]);
+const THREE_DECIMAL_CURRENCIES = new Set(["BHD", "KWD", "JOD", "TND"]);
+
+/**
+ * 货币最小单位换算因子：默认两位小数，零小数与三位小数币种单独处理。
+ */
+export function minorUnitFactor(currency: string): number {
+  const code = (currency ?? "").trim().toUpperCase();
+  if (ZERO_DECIMAL_CURRENCIES.has(code)) {
+    return 1;
+  }
+  if (THREE_DECIMAL_CURRENCIES.has(code)) {
+    return 1000;
+  }
+  return 100;
+}
+
+/**
+ * 把最小货币单位金额格式化为带货币符号的本地化字符串。
+ */
+export function formatMinorAmount(amount: number, currency: string): string {
+  const code = (currency ?? "").trim().toUpperCase() || "CNY";
+  const value = amount / minorUnitFactor(code);
+  try {
+    return new Intl.NumberFormat("zh-CN", { style: "currency", currency: code }).format(value);
+  } catch {
+    return `${value.toFixed(ZERO_DECIMAL_CURRENCIES.has(code) ? 0 : 2)} ${code}`;
+  }
+}
+
+/**
+ * 统一日期时间展示。
+ */
+export function formatDateTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return date.toLocaleString("zh-CN");
+}

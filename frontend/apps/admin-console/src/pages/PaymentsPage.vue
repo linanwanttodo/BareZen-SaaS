@@ -12,7 +12,7 @@ import {
   getPaymentIntents,
 } from "@barezen/api-client";
 import type { PaymentIntentView } from "@barezen/shared-types";
-import { PlatformApiError } from "@barezen/shared-utils";
+import { PlatformApiError, formatMinorAmount } from "@barezen/shared-utils";
 import { StateBlock, StatusLabel } from "@barezen/ui";
 import { readSession } from "@/auth";
 
@@ -151,7 +151,7 @@ function replace(updated: PaymentIntentView): void {
 }
 
 function formatAmount(amount: number, currency: string): string {
-  return `${(amount / 100).toFixed(2)} ${currency}`;
+  return formatMinorAmount(amount, currency);
 }
 
 function formatTime(value: string): string {

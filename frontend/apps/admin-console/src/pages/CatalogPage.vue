@@ -13,7 +13,7 @@ import {
   getProducts,
 } from "@barezen/api-client";
 import type { ProductDetailView, ProductView } from "@barezen/shared-types";
-import { PlatformApiError } from "@barezen/shared-utils";
+import { PlatformApiError, formatMinorAmount, minorUnitFactor } from "@barezen/shared-utils";
 import { StateBlock, StatusLabel } from "@barezen/ui";
 import { readSession } from "@/auth";
 
@@ -151,7 +151,7 @@ async function submitPrice(): Promise<void> {
       pricePlanId.value,
       {
         currency: priceCurrency.value.trim().toUpperCase(),
-        unitAmount: Math.round(yuan * 100),
+        unitAmount: Math.round(yuan * minorUnitFactor(priceCurrency.value.trim().toUpperCase())),
         type: priceType.value,
       },
       token(),
@@ -167,7 +167,7 @@ async function submitPrice(): Promise<void> {
 }
 
 function formatAmount(amount: number, currency: string): string {
-  return `${(amount / 100).toFixed(2)} ${currency}`;
+  return formatMinorAmount(amount, currency);
 }
 
 function formatTime(value: string): string {
