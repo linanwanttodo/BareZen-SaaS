@@ -115,3 +115,8 @@
 | 90b | （同 90 教程） | feat: 管理端支持轮换 Webhook 密钥 | 524f9bc | 已提交 |
 | 91 | 91-tenant-members-ui.md | feat: 管理端支持租户成员管理 | 11d7a4c | 已提交 |
 | 92 | 92-observability-alerts-dashboard.md | feat: 添加 Prometheus 告警规则与 Grafana 概览看板 | 9d42ebb | 已提交 |
+| 93 | 93-refund-consistency-and-concurrency.md | fix: 停用客户不能创建或完成结账 | 88f1b5c | 已提交 |
+| 93b | （同 93 教程） | fix: 退款调用渠道前预登记可重试记录 | 47c9222 | 已提交 |
+| 93c | （同 93 教程） | fix: 通知模板渲染空值与失败落库 | 68ca30f | 已提交 |
+| 93d | （同 93 教程） | fix: Webhook 密钥轮换并发冲突返回 409 | 62b7b7b | 已提交 |
+| 93e | （同 93 教程） | fix: 租户页面加载增加竞态保护 | 6ecb5ea | 已提交 |
