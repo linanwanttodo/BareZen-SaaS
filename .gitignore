@@ -70,6 +70,3 @@ playwright-report/
 # 本地工具状态目录
 .mimosa/
 .v2c/
-
-# 审计工具输出
-/audit-report/
