@@ -120,3 +120,4 @@
 | 93c | （同 93 教程） | fix: 通知模板渲染空值与失败落库 | 68ca30f | 已提交 |
 | 93d | （同 93 教程） | fix: Webhook 密钥轮换并发冲突返回 409 | 62b7b7b | 已提交 |
 | 93e | （同 93 教程） | fix: 租户页面加载增加竞态保护 | 6ecb5ea | 已提交 |
+| 94 | 94-unified-amount-formatting.md | refactor: 统一前端金额与时间格式化 | aeeaec2 | 已提交 |

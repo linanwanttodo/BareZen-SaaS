@@ -130,6 +130,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 91 | [91-tenant-members-ui.md](91-tenant-members-ui.md) | 租户成员管理界面 | 已提交 |
 | 92 | [92-observability-alerts-dashboard.md](92-observability-alerts-dashboard.md) | 告警规则与 Grafana 仪表盘 | 已提交 |
 | 93 | [93-refund-consistency-and-concurrency.md](93-refund-consistency-and-concurrency.md) | 退款一致性、停用客户与并发修复 | 已提交 |
+| 94 | [94-unified-amount-formatting.md](94-unified-amount-formatting.md) | 统一前端金额与时间格式化 | 已提交 |
 
 ## 4. 教程结构
 
