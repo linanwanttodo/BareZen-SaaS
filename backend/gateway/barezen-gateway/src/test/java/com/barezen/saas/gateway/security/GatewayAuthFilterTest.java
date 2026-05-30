@@ -156,6 +156,65 @@ class GatewayAuthFilterTest {
     }
 
     @Test
+    void rejectsParentDirectoryTraversalBeforeRouting() {
+        AtomicBoolean called = new AtomicBoolean();
+        GatewayFilterChain chain = exchange -> {
+            called.set(true);
+            return Mono.empty();
+        };
+        ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/platform-api/v1/checkout/../open/subscriptions").build());
+
+        filter(false).filter(exchange, chain).block();
+
+        assertFalse(called.get());
+        assertEquals(HttpStatus.BAD_REQUEST, exchange.getResponse().getStatusCode());
+    }
+
+    @Test
+    void rejectsEncodedTraversalSegments() {
+        AtomicBoolean called = new AtomicBoolean();
+        GatewayFilterChain chain = exchange -> {
+            called.set(true);
+            return Mono.empty();
+        };
+        ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.method(org.springframework.http.HttpMethod.GET,
+                        java.net.URI.create(
+                                "http://localhost/platform-api/v1/checkout/%2e%2e/open/subscriptions"))
+                        .build());
+
+        filter(false).filter(exchange, chain).block();
+
+        assertEquals(HttpStatus.BAD_REQUEST, exchange.getResponse().getStatusCode(),
+                "raw=" + exchange.getRequest().getURI().getRawPath());
+        assertFalse(called.get());
+    }
+
+    @Test
+    void stripsForgedTenantAndApplicationHeadersOnPublicRoute() {
+        AtomicReference<String> tenant = new AtomicReference<>();
+        AtomicReference<String> application = new AtomicReference<>();
+        GatewayFilterChain capture = exchange -> {
+            tenant.set(exchange.getRequest().getHeaders()
+                    .getFirst(GatewayAuthFilter.TENANT_HEADER));
+            application.set(exchange.getRequest().getHeaders()
+                    .getFirst(GatewayAuthFilter.APPLICATION_HEADER));
+            return Mono.empty();
+        };
+        ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/platform-api/v1/auth/login")
+                        .header(GatewayAuthFilter.TENANT_HEADER, FORGED_TENANT)
+                        .header(GatewayAuthFilter.APPLICATION_HEADER, "forged-app")
+                        .build());
+
+        filter(false).filter(exchange, capture).block();
+
+        assertNull(tenant.get());
+        assertNull(application.get());
+    }
+
+    @Test
     void openApiRequiresValidKey() {
         AtomicBoolean called = new AtomicBoolean();
         GatewayFilterChain chain = exchange -> {

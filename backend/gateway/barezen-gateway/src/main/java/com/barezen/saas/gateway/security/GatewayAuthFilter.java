@@ -30,6 +30,9 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     static final String USER_HEADER = "X-BareZen-User-Id";
     static final String ROLES_HEADER = "X-BareZen-Roles";
     static final String PERMISSIONS_HEADER = "X-BareZen-Permissions";
+    static final String TENANT_HEADER = "X-BareZen-Tenant-Id";
+    static final String APPLICATION_HEADER = "X-BareZen-Application-Id";
+    private static final int MAX_PATH_LENGTH = 2048;
 
     private static final List<String> PROTECTED_PREFIXES = List.of(
             "/admin-api/", "/console-api/",
@@ -57,6 +60,9 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerWebExchange sanitized = stripInternalToken(exchange);
+        if (isUnsafePath(sanitized)) {
+            return badRequest(sanitized);
+        }
         String path = sanitized.getRequest().getURI().getPath();
         if (path.startsWith(OPEN_API_PREFIX)) {
             // 开放 API 始终要求 API Key，不受 dev 关闭 JWT 认证影响
@@ -79,6 +85,8 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                             headers.remove(USER_HEADER);
                             headers.remove(ROLES_HEADER);
                             headers.remove(PERMISSIONS_HEADER);
+                            headers.remove(TENANT_HEADER);
+                            headers.remove(APPLICATION_HEADER);
                             headers.set(USER_HEADER, caller.userId());
                             headers.set(ROLES_HEADER, String.join(",", caller.roles()));
                             headers.set(PERMISSIONS_HEADER,
@@ -105,11 +113,10 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                                     headers.remove(USER_HEADER);
                                     headers.remove(ROLES_HEADER);
                                     headers.remove(PERMISSIONS_HEADER);
-                                    headers.remove("X-BareZen-Tenant-Id");
-                                    headers.remove("X-BareZen-Application-Id");
-                                    headers.set("X-BareZen-Tenant-Id",
-                                            identity.tenantId().toString());
-                                    headers.set("X-BareZen-Application-Id",
+                                    headers.remove(TENANT_HEADER);
+                                    headers.remove(APPLICATION_HEADER);
+                                    headers.set(TENANT_HEADER, identity.tenantId().toString());
+                                    headers.set(APPLICATION_HEADER,
                                             identity.applicationId().toString());
                                 }))
                                 .build());
@@ -161,7 +168,9 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     private static ServerWebExchange stripCallerHeaders(ServerWebExchange exchange) {
         if (exchange.getRequest().getHeaders().getFirst(USER_HEADER) == null
                 && exchange.getRequest().getHeaders().getFirst(ROLES_HEADER) == null
-                && exchange.getRequest().getHeaders().getFirst(PERMISSIONS_HEADER) == null) {
+                && exchange.getRequest().getHeaders().getFirst(PERMISSIONS_HEADER) == null
+                && exchange.getRequest().getHeaders().getFirst(TENANT_HEADER) == null
+                && exchange.getRequest().getHeaders().getFirst(APPLICATION_HEADER) == null) {
             return exchange;
         }
         return exchange.mutate()
@@ -169,8 +178,26 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                     headers.remove(USER_HEADER);
                     headers.remove(ROLES_HEADER);
                     headers.remove(PERMISSIONS_HEADER);
+                    headers.remove(TENANT_HEADER);
+                    headers.remove(APPLICATION_HEADER);
                 }))
                 .build();
+    }
+
+    /**
+     * 拒绝包含目录穿越或编码斜杠的原始路径，避免经公开路由转到下游内部端点。
+     */
+    private static boolean isUnsafePath(ServerWebExchange exchange) {
+        String rawPath = exchange.getRequest().getURI().getRawPath();
+        if (rawPath == null || rawPath.length() > MAX_PATH_LENGTH) {
+            return true;
+        }
+        String lower = rawPath.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("..")
+                || lower.contains("%2e")
+                || lower.contains("%2f")
+                || lower.contains("%5c")
+                || lower.contains("\\");
     }
 
     private static Mono<Void> tooManyRequests(ServerWebExchange exchange) {
@@ -179,6 +206,17 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
         exchange.getResponse().getHeaders().set("Retry-After", "60");
         String body = "{\"data\":null,\"error\":{\"code\":\"COMMON_TOO_MANY_REQUESTS\","
                 + "\"message\":\"请求过于频繁\",\"traceId\":null,\"timestamp\":\""
+                + Instant.now() + "\",\"details\":{}}}";
+        DataBuffer buffer = exchange.getResponse().bufferFactory()
+                .wrap(body.getBytes(StandardCharsets.UTF_8));
+        return exchange.getResponse().writeWith(Mono.just(buffer));
+    }
+
+    private static Mono<Void> badRequest(ServerWebExchange exchange) {
+        exchange.getResponse().setStatusCode(HttpStatus.BAD_REQUEST);
+        exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        String body = "{\"data\":null,\"error\":{\"code\":\"COMMON_INVALID_ARGUMENT\","
+                + "\"message\":\"请求路径不合法\",\"traceId\":null,\"timestamp\":\""
                 + Instant.now() + "\",\"details\":{}}}";
         DataBuffer buffer = exchange.getResponse().bufferFactory()
                 .wrap(body.getBytes(StandardCharsets.UTF_8));
