@@ -63,10 +63,18 @@ public class RefreshTokenService {
      */
     @Transactional
     public UUID consume(String rawToken) {
-        RefreshTokenEntity entity = requireUsable(rawToken);
-        entity.setRevokedAt(Instant.now());
-        refreshTokenRepository.save(entity);
-        return entity.getUserId();
+        if (rawToken == null || rawToken.isBlank()) {
+            throw unauthorized();
+        }
+        String tokenHash = hash(rawToken);
+        Instant now = Instant.now();
+        // 条件更新抢占令牌，并发请求只有一个能把 revoked_at 从 null 改为时间
+        if (refreshTokenRepository.consumeIfActive(tokenHash, now) == 0) {
+            throw unauthorized();
+        }
+        return refreshTokenRepository.findByTokenHash(tokenHash)
+                .orElseThrow(RefreshTokenService::unauthorized)
+                .getUserId();
     }
 
     /**
