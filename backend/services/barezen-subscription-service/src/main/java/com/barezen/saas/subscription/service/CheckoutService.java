@@ -13,11 +13,14 @@ import com.barezen.saas.subscription.web.CheckoutSessionView;
 import com.barezen.saas.subscription.web.CompleteCheckoutSessionRequest;
 import com.barezen.saas.subscription.web.PayCheckoutRequest;
 import com.barezen.saas.subscription.web.PayCheckoutResponse;
+import com.barezen.saas.subscription.web.RenewSubscriptionRequest;
 import com.barezen.saas.subscription.web.SubscriptionView;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,6 +32,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class CheckoutService {
 
+    private static final Logger log = LoggerFactory.getLogger(CheckoutService.class);
     private static final String PAYMENT_IDEMPOTENCY_PREFIX = "checkout-";
     private static final String PAYMENT_REQUIRES_CONFIRMATION = "REQUIRES_CONFIRMATION";
     private static final String PAYMENT_SUCCEEDED = "SUCCEEDED";
@@ -184,8 +188,60 @@ public class CheckoutService {
         SubscriptionView subscription = expired
                 ? subscriptionService.completePaidCheckoutSession(sessionId, completeRequest)
                 : subscriptionService.completeCheckoutSession(sessionId, completeRequest);
+        // 关联失败不影响已完成的支付与订阅，退款回退为按客户匹配
+        try {
+            paymentClient.linkSubscription(intent.id(), subscription.id());
+        } catch (RuntimeException exception) {
+            log.warn("支付意图关联订阅失败: paymentIntentId={}, subscriptionId={}",
+                    intent.id(), subscription.id());
+        }
         return new PayCheckoutResponse(subscription.id().toString(), subscription.status(),
                 session.successUrl(), provider, null);
+    }
+
+    /**
+     * 管理端续费：校验支付意图成功且金额币种与当前价格一致后再顺延周期。
+     */
+    public SubscriptionView renewSubscription(UUID subscriptionId,
+                                             RenewSubscriptionRequest request) {
+        if (request == null) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "请求参数不合法", Map.of("request", "请求体不能为空"));
+        }
+        String paymentReference = SubscriptionRules.requirePaymentReference(
+                request.paymentReference());
+        UUID paymentIntentId;
+        try {
+            paymentIntentId = UUID.fromString(paymentReference);
+        } catch (IllegalArgumentException exception) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "请求参数不合法",
+                    Map.of("paymentReference", "支付引用必须是支付意图 ID"));
+        }
+        PaymentIntent intent = paymentClient.findById(paymentIntentId)
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.CONFLICT,
+                        "支付意图不存在",
+                        Map.of("paymentReference", "支付意图不存在")));
+        if (!PAYMENT_SUCCEEDED.equals(intent.status())) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付未成功", Map.of("paymentReference", "只有已成功的支付可以续费"));
+        }
+        SubscriptionView subscription = subscriptionService.findSubscriptionById(subscriptionId);
+        if (intent.customerId() != null
+                && !intent.customerId().equals(subscription.customerId())) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付不属于该客户",
+                    Map.of("paymentReference", "支付意图与订阅客户不一致"));
+        }
+        CatalogCheckoutDetail detail = catalogClient.findCheckoutDetail(
+                subscription.planId(), subscription.priceId());
+        if (!detail.currency().equalsIgnoreCase(intent.currency())
+                || detail.unitAmount() != intent.amount()) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付金额或币种与当前价格不一致",
+                    Map.of("paymentReference", "支付金额或币种不匹配"));
+        }
+        return subscriptionService.renewSubscription(subscriptionId, request);
     }
 
     private static void ensureDisplayable(CheckoutSessionView session) {

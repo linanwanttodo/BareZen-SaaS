@@ -28,6 +28,41 @@ public class RestPaymentClient implements PaymentClient {
     }
 
     @Override
+    public PaymentIntent linkSubscription(UUID paymentIntentId, UUID subscriptionId) {
+        try {
+            ApiEnvelope<PaymentIntent> envelope = restClient.post()
+                    .uri("/internal-api/v1/payments/intents/{id}/subscription", paymentIntentId)
+                    .body(Map.of("subscriptionId", subscriptionId))
+                    .retrieve()
+                    .body(INTENT_TYPE);
+            if (envelope == null || envelope.data() == null) {
+                throw unavailable(null);
+            }
+            return envelope.data();
+        } catch (RestClientException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    @Override
+    public Optional<PaymentIntent> findById(UUID paymentIntentId) {
+        try {
+            ApiEnvelope<PaymentIntent> envelope = restClient.get()
+                    .uri("/internal-api/v1/payments/intents/{id}", paymentIntentId)
+                    .retrieve()
+                    .body(INTENT_TYPE);
+            if (envelope == null || envelope.data() == null) {
+                throw unavailable(null);
+            }
+            return Optional.of(envelope.data());
+        } catch (HttpClientErrorException.NotFound exception) {
+            return Optional.empty();
+        } catch (RestClientException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    @Override
     public Optional<PaymentIntent> findByIdempotencyKey(String idempotencyKey) {
         try {
             ApiEnvelope<PaymentIntent> envelope = restClient.get()

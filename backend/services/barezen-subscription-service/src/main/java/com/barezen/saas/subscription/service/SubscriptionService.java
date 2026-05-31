@@ -345,7 +345,7 @@ public class SubscriptionService {
     @Transactional
     public SubscriptionView cancelSubscription(UUID subscriptionId,
                                                CancelSubscriptionRequest request) {
-        SubscriptionEntity subscription = requireSubscription(subscriptionId);
+        SubscriptionEntity subscription = requireSubscriptionForUpdate(subscriptionId);
         if (request == null || request.atPeriodEnd() == null) {
             throw invalid("atPeriodEnd", "atPeriodEnd 不能为空");
         }
@@ -389,7 +389,7 @@ public class SubscriptionService {
      */
     @Transactional
     public SubscriptionView resumeSubscription(UUID subscriptionId) {
-        SubscriptionEntity subscription = requireSubscription(subscriptionId);
+        SubscriptionEntity subscription = requireSubscriptionForUpdate(subscriptionId);
         if (subscription.getStatus() == SubscriptionStatus.ACTIVE
                 && !subscription.isCancelAtPeriodEnd()) {
             return toView(subscription);
@@ -490,6 +490,9 @@ public class SubscriptionService {
         }
         String paymentReference = SubscriptionRules.requirePaymentReference(
                 request.paymentReference());
+        if (paymentReference.equals(subscription.getLastPaymentReference())) {
+            return toView(subscription);
+        }
         Instant now = Instant.now();
         Instant periodStart = subscription.getCurrentPeriodStart();
         Instant periodEnd = subscription.getCurrentPeriodEnd();
@@ -506,6 +509,7 @@ public class SubscriptionService {
         subscription.setCanceledAt(null);
         subscription.setCurrentPeriodStart(newStart);
         subscription.setCurrentPeriodEnd(newEnd);
+        subscription.setLastPaymentReference(paymentReference);
         subscription.setUpdatedAt(now);
         subscriptionRepository.save(subscription);
         appendEvent(subscription.getId(), SubscriptionEventType.RENEWED,
@@ -643,6 +647,12 @@ public class SubscriptionService {
 
     private SubscriptionEntity requireSubscription(UUID subscriptionId) {
         return subscriptionRepository.findById(requireId(subscriptionId, "subscriptionId"))
+                .orElseThrow(SubscriptionService::subscriptionNotFound);
+    }
+
+    private SubscriptionEntity requireSubscriptionForUpdate(UUID subscriptionId) {
+        return subscriptionRepository.findByIdForUpdate(
+                        requireId(subscriptionId, "subscriptionId"))
                 .orElseThrow(SubscriptionService::subscriptionNotFound);
     }
 

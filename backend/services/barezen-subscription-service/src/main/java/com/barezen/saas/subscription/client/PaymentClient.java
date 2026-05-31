@@ -9,9 +9,19 @@ import java.util.UUID;
 public interface PaymentClient {
 
     /**
+     * 按 ID 查询支付意图，不存在时返回空。
+     */
+    Optional<PaymentIntent> findById(UUID paymentIntentId);
+
+    /**
      * 按幂等键查询支付意图，不存在时返回空。
      */
     Optional<PaymentIntent> findByIdempotencyKey(String idempotencyKey);
+
+    /**
+     * 把支付意图关联到订阅。
+     */
+    PaymentIntent linkSubscription(UUID paymentIntentId, UUID subscriptionId);
 
     /**
      * 创建支付意图。相同幂等键由支付服务返回已有记录。

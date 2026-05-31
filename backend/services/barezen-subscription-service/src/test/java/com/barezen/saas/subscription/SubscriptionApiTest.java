@@ -26,7 +26,14 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import com.barezen.saas.subscription.client.CatalogCheckoutDetail;
+import com.barezen.saas.subscription.client.CatalogClient;
+import com.barezen.saas.subscription.client.PaymentClient;
+import com.barezen.saas.subscription.client.PaymentIntent;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -448,7 +455,7 @@ class SubscriptionApiTest {
         HttpResponse<String> response = post(BASE + "/subscriptions/"
                 + fixture.subscriptionId() + "/renew",
                 MAPPER.writeValueAsString(Map.of(
-                        "paymentReference", "renew_" + UUID.randomUUID())));
+                        "paymentReference", UUID.randomUUID().toString())));
 
         assertEquals(200, response.statusCode(), response.body());
         Map<String, Object> data = dataOf(response.body());
@@ -469,7 +476,7 @@ class SubscriptionApiTest {
         HttpResponse<String> response = post(BASE + "/subscriptions/"
                 + fixture.subscriptionId() + "/renew",
                 MAPPER.writeValueAsString(Map.of(
-                        "paymentReference", "renew_" + UUID.randomUUID())));
+                        "paymentReference", UUID.randomUUID().toString())));
 
         assertEquals(409, response.statusCode(), response.body());
     }
@@ -601,6 +608,63 @@ class SubscriptionApiTest {
 
         assertEquals(409, response.statusCode(), response.body());
         assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void renewingWithSameReferenceIsIdempotent() throws Exception {
+        Fixture fixture = newSubscription();
+        String reference = UUID.randomUUID().toString();
+
+        HttpResponse<String> first = post(BASE + "/subscriptions/"
+                        + fixture.subscriptionId() + "/renew",
+                MAPPER.writeValueAsString(Map.of("paymentReference", reference)));
+        assertEquals(200, first.statusCode(), first.body());
+        Instant firstEnd = Instant.parse((String) dataOf(first.body()).get("currentPeriodEnd"));
+
+        HttpResponse<String> second = post(BASE + "/subscriptions/"
+                        + fixture.subscriptionId() + "/renew",
+                MAPPER.writeValueAsString(Map.of("paymentReference", reference)));
+        assertEquals(200, second.statusCode(), second.body());
+        Instant secondEnd = Instant.parse((String) dataOf(second.body()).get("currentPeriodEnd"));
+
+        assertEquals(firstEnd.truncatedTo(java.time.temporal.ChronoUnit.MICROS), secondEnd);
+    }
+
+    @Test
+    void renewingWithUnpaidIntentReturnsConflict() throws Exception {
+        Fixture fixture = newSubscription();
+
+        HttpResponse<String> response = post(BASE + "/subscriptions/"
+                        + fixture.subscriptionId() + "/renew",
+                MAPPER.writeValueAsString(Map.of("paymentReference",
+                        ClientStubs.PENDING_INTENT_ID.toString())));
+
+        assertEquals(409, response.statusCode(), response.body());
+        assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void renewingWithAmountMismatchReturnsConflict() throws Exception {
+        Fixture fixture = newSubscription();
+
+        HttpResponse<String> response = post(BASE + "/subscriptions/"
+                        + fixture.subscriptionId() + "/renew",
+                MAPPER.writeValueAsString(Map.of("paymentReference",
+                        ClientStubs.WRONG_AMOUNT_INTENT_ID.toString())));
+
+        assertEquals(409, response.statusCode(), response.body());
+    }
+
+    @Test
+    void renewingWithNonUuidReferenceReturnsInvalidArgument() throws Exception {
+        Fixture fixture = newSubscription();
+
+        HttpResponse<String> response = post(BASE + "/subscriptions/"
+                        + fixture.subscriptionId() + "/renew",
+                MAPPER.writeValueAsString(Map.of("paymentReference", "renew_not_a_uuid")));
+
+        assertEquals(400, response.statusCode(), response.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(response.body()).get("code"));
     }
 
     @Test
@@ -771,5 +835,46 @@ class SubscriptionApiTest {
     private static Map<String, Object> parse(String body) {
         return MAPPER.readValue(body, new TypeReference<Map<String, Object>>() {
         });
+    }
+
+    @TestConfiguration
+    static class ClientStubs {
+
+        static final java.util.UUID PENDING_INTENT_ID =
+                java.util.UUID.fromString("00000000-0000-0000-0000-00000000a001");
+        static final java.util.UUID WRONG_AMOUNT_INTENT_ID =
+                java.util.UUID.fromString("00000000-0000-0000-0000-00000000a002");
+
+        @Bean
+        @Primary
+        PaymentClient paymentClient() {
+            PaymentClient client = org.mockito.Mockito.mock(PaymentClient.class);
+            org.mockito.Mockito.when(client.findById(org.mockito.ArgumentMatchers.any(
+                            java.util.UUID.class)))
+                    .thenAnswer(invocation -> {
+                        java.util.UUID id = invocation.getArgument(0);
+                        if (PENDING_INTENT_ID.equals(id)) {
+                            return java.util.Optional.of(intent(id, "REQUIRES_CONFIRMATION", 9900));
+                        }
+                        if (WRONG_AMOUNT_INTENT_ID.equals(id)) {
+                            return java.util.Optional.of(intent(id, "SUCCEEDED", 100));
+                        }
+                        return java.util.Optional.of(intent(id, "SUCCEEDED", 9900));
+                    });
+            return client;
+        }
+
+        @Bean
+        @Primary
+        CatalogClient catalogClient() {
+            return (planId, priceId) -> new CatalogCheckoutDetail(
+                    java.util.UUID.randomUUID(), "产品", planId, "套餐", "MONTH", 1,
+                    priceId, 9900, "CNY", true);
+        }
+
+        private static PaymentIntent intent(java.util.UUID id, String status, long amount) {
+            return new PaymentIntent(id, null, null, null, amount, "CNY", status, "manual",
+                    null, null, null, null);
+        }
     }
 }

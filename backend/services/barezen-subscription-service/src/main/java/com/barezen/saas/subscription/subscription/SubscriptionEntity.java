@@ -6,6 +6,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -51,8 +52,15 @@ public class SubscriptionEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
+
     @Column(name = "canceled_at")
     private Instant canceledAt;
+
+    @Column(name = "last_payment_reference", length = 100)
+    private String lastPaymentReference;
 
     /**
      * 暂停时间点，恢复时用于顺延周期。非暂停状态为 null。
@@ -154,6 +162,14 @@ public class SubscriptionEntity {
 
     public void setCanceledAt(Instant canceledAt) {
         this.canceledAt = canceledAt;
+    }
+
+    public String getLastPaymentReference() {
+        return lastPaymentReference;
+    }
+
+    public void setLastPaymentReference(String lastPaymentReference) {
+        this.lastPaymentReference = lastPaymentReference;
     }
 
     public Instant getPausedAt() {

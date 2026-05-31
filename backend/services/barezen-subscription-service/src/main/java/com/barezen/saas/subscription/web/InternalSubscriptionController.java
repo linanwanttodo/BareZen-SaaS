@@ -31,9 +31,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class InternalSubscriptionController {
 
     private final SubscriptionService subscriptionService;
+    private final com.barezen.saas.subscription.service.CheckoutService checkoutService;
 
-    public InternalSubscriptionController(SubscriptionService subscriptionService) {
+    public InternalSubscriptionController(
+            SubscriptionService subscriptionService,
+            com.barezen.saas.subscription.service.CheckoutService checkoutService) {
         this.subscriptionService = subscriptionService;
+        this.checkoutService = checkoutService;
     }
 
     @PostMapping("/customers")
@@ -140,7 +144,7 @@ public class InternalSubscriptionController {
     public ApiResponse<SubscriptionView> renewSubscription(
             @PathVariable String id,
             @RequestBody(required = false) RenewSubscriptionRequest request) {
-        return ApiResponse.ok(subscriptionService.renewSubscription(
+        return ApiResponse.ok(checkoutService.renewSubscription(
                 parseUuid(id, "subscriptionId"), request));
     }
 
