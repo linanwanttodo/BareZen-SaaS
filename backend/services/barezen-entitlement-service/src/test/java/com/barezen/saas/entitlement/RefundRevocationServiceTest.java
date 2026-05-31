@@ -27,7 +27,7 @@ class RefundRevocationServiceTest {
         UUID customerId = UUID.randomUUID();
         CustomerEntitlementEntity first = new CustomerEntitlementEntity();
         CustomerEntitlementEntity second = new CustomerEntitlementEntity();
-        when(repository.findByCustomerIdAndStatus(customerId, EntitlementRules.STATUS_ACTIVE))
+        when(repository.findByCustomerIdAndStatusForUpdate(customerId, EntitlementRules.STATUS_ACTIVE))
                 .thenReturn(List.of(first, second));
         RefundRevocationService service = new RefundRevocationService(repository);
 
@@ -39,7 +39,7 @@ class RefundRevocationServiceTest {
         verify(repository, times(2)).save(captor.capture());
         assertEquals(EntitlementRules.STATUS_REVOKED,
                 captor.getAllValues().get(0).getStatus());
-        verify(repository).findByCustomerIdAndStatus(customerId,
+        verify(repository).findByCustomerIdAndStatusForUpdate(customerId,
                 EntitlementRules.STATUS_ACTIVE);
     }
 
@@ -47,7 +47,7 @@ class RefundRevocationServiceTest {
     void noActiveEntitlementsDoesNothing() {
         CustomerEntitlementRepository repository = mock(CustomerEntitlementRepository.class);
         UUID customerId = UUID.randomUUID();
-        when(repository.findByCustomerIdAndStatus(any(), any())).thenReturn(List.of());
+        when(repository.findByCustomerIdAndStatusForUpdate(any(), any())).thenReturn(List.of());
         RefundRevocationService service = new RefundRevocationService(repository);
 
         assertEquals(0, service.revokeActiveEntitlements(customerId));

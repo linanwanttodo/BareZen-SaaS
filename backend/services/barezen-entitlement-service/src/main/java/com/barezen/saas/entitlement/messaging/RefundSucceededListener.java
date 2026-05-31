@@ -43,13 +43,18 @@ public class RefundSucceededListener {
         if (!Boolean.TRUE.equals(fullRefund)) {
             return;
         }
+        UUID subscriptionId = parseUuid(envelope.data().get("subscriptionId"));
         UUID customerId = parseUuid(envelope.data().get("customerId"));
-        if (customerId == null) {
-            log.warn("退款事件缺少客户标识，跳过权益撤销: eventId={}", envelope.eventId());
+        if (subscriptionId == null && customerId == null) {
+            log.warn("退款事件缺少归属标识，跳过权益撤销: eventId={}", envelope.eventId());
             return;
         }
         try {
-            refundRevocationService.revokeActiveEntitlements(customerId);
+            if (subscriptionId != null) {
+                refundRevocationService.revokeActiveEntitlementsBySubscription(subscriptionId);
+            } else {
+                refundRevocationService.revokeActiveEntitlements(customerId);
+            }
         } catch (RuntimeException exception) {
             log.error("退款权益撤销失败: eventId={}", envelope.eventId(), exception);
             throw exception;

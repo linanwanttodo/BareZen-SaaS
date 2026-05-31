@@ -49,6 +49,49 @@ public interface CustomerEntitlementRepository
                     UUID customerId, String featureCode, String status,
                     Instant periodStart, Instant periodEnd);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select e from CustomerEntitlementEntity e
+            where e.subscriptionId = :subscriptionId
+              and e.status = :status
+            """)
+    List<CustomerEntitlementEntity> findBySubscriptionIdAndStatusForUpdate(
+            @Param("subscriptionId") UUID subscriptionId,
+            @Param("status") String status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select e from CustomerEntitlementEntity e
+            where e.customerId = :customerId
+              and e.status = :status
+            """)
+    List<CustomerEntitlementEntity> findByCustomerIdAndStatusForUpdate(
+            @Param("customerId") UUID customerId,
+            @Param("status") String status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select e from CustomerEntitlementEntity e
+            where e.subscriptionId = :subscriptionId
+              and e.featureCode = :featureCode
+            order by e.periodStart desc
+            """)
+    List<CustomerEntitlementEntity> findBySubscriptionIdAndFeatureCodeForUpdate(
+            @Param("subscriptionId") UUID subscriptionId,
+            @Param("featureCode") String featureCode);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select e from CustomerEntitlementEntity e
+            where e.subscriptionId = :subscriptionId
+              and e.featureCode = :featureCode
+              and e.periodStart = :periodStart
+            """)
+    Optional<CustomerEntitlementEntity> findForUpdateBySubscriptionAndFeatureAndPeriod(
+            @Param("subscriptionId") UUID subscriptionId,
+            @Param("featureCode") String featureCode,
+            @Param("periodStart") Instant periodStart);
+
     /**
      * 悲观锁读取当前有效的权益行，扣减时使用。
      */

@@ -51,10 +51,10 @@ class SubscriptionEntitlementServiceTest {
         when(planFeatureRepository.findByPlanIdOrderByFeatureCodeAsc(planId))
                 .thenReturn(List.of(planFeature("api_calls", 1000L), planFeature("sso", null)));
         when(customerEntitlementRepository
-                .findBySubscriptionIdAndFeatureCodeAndPeriodStart(subscriptionId, "api_calls", start))
+                .findForUpdateBySubscriptionAndFeatureAndPeriod(subscriptionId, "api_calls", start))
                 .thenReturn(Optional.empty());
         when(customerEntitlementRepository
-                .findBySubscriptionIdAndFeatureCodeAndPeriodStart(subscriptionId, "sso", start))
+                .findForUpdateBySubscriptionAndFeatureAndPeriod(subscriptionId, "sso", start))
                 .thenReturn(Optional.empty());
 
         int granted = service.grantForSubscription(
@@ -81,7 +81,7 @@ class SubscriptionEntitlementServiceTest {
                 .thenReturn(List.of(planFeature("api_calls", 1000L)));
         CustomerEntitlementEntity existing = entitlement(EntitlementRules.STATUS_ACTIVE);
         when(customerEntitlementRepository
-                .findBySubscriptionIdAndFeatureCodeAndPeriodStart(subscriptionId, "api_calls", start))
+                .findForUpdateBySubscriptionAndFeatureAndPeriod(subscriptionId, "api_calls", start))
                 .thenReturn(Optional.of(existing));
 
         int granted = service.grantForSubscription(
@@ -103,7 +103,7 @@ class SubscriptionEntitlementServiceTest {
                 .thenReturn(List.of(planFeature("api_calls", 1000L)));
         CustomerEntitlementEntity revoked = entitlement(EntitlementRules.STATUS_REVOKED);
         when(customerEntitlementRepository
-                .findBySubscriptionIdAndFeatureCodeAndPeriodStart(subscriptionId, "api_calls", start))
+                .findForUpdateBySubscriptionAndFeatureAndPeriod(subscriptionId, "api_calls", start))
                 .thenReturn(Optional.of(revoked));
 
         int granted = service.grantForSubscription(
@@ -128,11 +128,11 @@ class SubscriptionEntitlementServiceTest {
         existing.setUsedValue(900L);
         existing.setPeriodStart(oldStart);
         when(customerEntitlementRepository
-                .findFirstBySubscriptionIdAndFeatureCodeOrderByPeriodStartDesc(
-                        subscriptionId, "api_calls"))
-                .thenReturn(Optional.of(existing));
+                .findBySubscriptionIdAndFeatureCodeForUpdate(subscriptionId, "api_calls"))
+                .thenReturn(List.of(existing));
         when(customerEntitlementRepository
-                .findBySubscriptionIdAndFeatureCodeAndPeriodStart(subscriptionId, "api_calls", newStart))
+                .findForUpdateBySubscriptionAndFeatureAndPeriod(
+                        subscriptionId, "api_calls", newStart))
                 .thenReturn(Optional.empty());
 
         int resumed = service.resumeForSubscription(

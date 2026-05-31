@@ -50,7 +50,7 @@ public class SubscriptionEntitlementService {
         int granted = 0;
         for (PlanFeatureEntity planFeature : planFeatures) {
             Optional<CustomerEntitlementEntity> existing = customerEntitlementRepository
-                    .findBySubscriptionIdAndFeatureCodeAndPeriodStart(
+                    .findForUpdateBySubscriptionAndFeatureAndPeriod(
                             subscriptionId, planFeature.getFeatureCode(), periodStart);
             if (existing.isPresent()) {
                 CustomerEntitlementEntity entitlement = existing.get();
@@ -91,8 +91,9 @@ public class SubscriptionEntitlementService {
         int resumed = 0;
         for (PlanFeatureEntity planFeature : planFeatures) {
             Optional<CustomerEntitlementEntity> latest = customerEntitlementRepository
-                    .findFirstBySubscriptionIdAndFeatureCodeOrderByPeriodStartDesc(
-                            subscriptionId, planFeature.getFeatureCode());
+                    .findBySubscriptionIdAndFeatureCodeForUpdate(
+                            subscriptionId, planFeature.getFeatureCode())
+                    .stream().findFirst();
             if (latest.isEmpty()) {
                 customerEntitlementRepository.save(newEntitlement(tenantId, customerId,
                         subscriptionId, planFeature, periodStart, periodEnd, now));
@@ -101,7 +102,7 @@ public class SubscriptionEntitlementService {
             }
             CustomerEntitlementEntity entitlement = latest.get();
             Optional<CustomerEntitlementEntity> collision = customerEntitlementRepository
-                    .findBySubscriptionIdAndFeatureCodeAndPeriodStart(
+                    .findForUpdateBySubscriptionAndFeatureAndPeriod(
                             subscriptionId, planFeature.getFeatureCode(), periodStart);
             if (collision.isPresent() && !collision.get().getId().equals(entitlement.getId())) {
                 entitlement = collision.get();

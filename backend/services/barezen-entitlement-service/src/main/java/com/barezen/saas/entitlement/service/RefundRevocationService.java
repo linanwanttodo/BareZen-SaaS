@@ -29,7 +29,7 @@ public class RefundRevocationService {
     @Transactional
     public int revokeActiveEntitlements(UUID customerId) {
         List<CustomerEntitlementEntity> active = customerEntitlementRepository
-                .findByCustomerIdAndStatus(customerId, EntitlementRules.STATUS_ACTIVE);
+                .findByCustomerIdAndStatusForUpdate(customerId, EntitlementRules.STATUS_ACTIVE);
         int revoked = revoke(active);
         if (revoked > 0) {
             log.info("撤销客户有效权益 {} 条: customerId={}", revoked, customerId);
@@ -43,7 +43,8 @@ public class RefundRevocationService {
     @Transactional
     public int revokeActiveEntitlementsBySubscription(UUID subscriptionId) {
         List<CustomerEntitlementEntity> active = customerEntitlementRepository
-                .findBySubscriptionIdAndStatus(subscriptionId, EntitlementRules.STATUS_ACTIVE);
+                .findBySubscriptionIdAndStatusForUpdate(
+                        subscriptionId, EntitlementRules.STATUS_ACTIVE);
         int revoked = revoke(active);
         if (revoked > 0) {
             log.info("撤销订阅权益 {} 条: subscriptionId={}", revoked, subscriptionId);
