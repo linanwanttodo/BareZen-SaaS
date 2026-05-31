@@ -237,6 +237,28 @@ class PaymentApiTest {
     }
 
     @Test
+    void linksIntentToSubscriptionIdempotently() throws Exception {
+        String intentId = createConfirmedIntent(1000L);
+        UUID subscriptionId = UUID.randomUUID();
+
+        HttpResponse<String> linked = post(BASE + "/intents/" + intentId + "/subscription",
+                MAPPER.writeValueAsString(Map.of(
+                        "subscriptionId", subscriptionId.toString())));
+        assertEquals(200, linked.statusCode(), linked.body());
+        assertEquals(subscriptionId.toString(), dataOf(linked.body()).get("subscriptionId"));
+
+        HttpResponse<String> again = post(BASE + "/intents/" + intentId + "/subscription",
+                MAPPER.writeValueAsString(Map.of(
+                        "subscriptionId", subscriptionId.toString())));
+        assertEquals(200, again.statusCode(), again.body());
+
+        HttpResponse<String> conflict = post(BASE + "/intents/" + intentId + "/subscription",
+                MAPPER.writeValueAsString(Map.of(
+                        "subscriptionId", UUID.randomUUID().toString())));
+        assertEquals(409, conflict.statusCode(), conflict.body());
+    }
+
+    @Test
     void refundExceedingAmountReturnsInvalidArgument() throws Exception {
         String intentId = createConfirmedIntent(1000L);
 

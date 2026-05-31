@@ -60,6 +60,15 @@ public class InternalPaymentController {
         return ApiResponse.ok(paymentService.createIntent(request));
     }
 
+    @PostMapping("/intents/{id}/subscription")
+    @RequiresPermission("PAYMENT.WRITE")
+    public ApiResponse<com.barezen.saas.payment.web.PaymentIntentView> linkSubscription(
+            @PathVariable String id,
+            @jakarta.validation.Valid @RequestBody LinkSubscriptionRequest request) {
+        return ApiResponse.ok(paymentService.linkSubscription(
+                parseUuid(id, "支付意图 ID"), request.subscriptionId()));
+    }
+
     @GetMapping("/intents/{id}")
     @RequiresPermission("PAYMENT.READ")
     public ApiResponse<PaymentIntentView> findIntentById(@PathVariable String id) {

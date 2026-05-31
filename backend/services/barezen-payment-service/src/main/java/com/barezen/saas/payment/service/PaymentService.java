@@ -117,6 +117,25 @@ public class PaymentService {
     }
 
     /**
+     * 结账完成后把支付意图关联到订阅；重复关联同一订阅幂等，冲突返回 409。
+     */
+    @Transactional
+    public PaymentIntentView linkSubscription(UUID paymentIntentId, UUID subscriptionId) {
+        PaymentIntentEntity intent = requireIntentForUpdate(paymentIntentId);
+        UUID requiredSubscriptionId = requireId(subscriptionId, "subscriptionId");
+        if (intent.getSubscriptionId() == null) {
+            intent.setSubscriptionId(requiredSubscriptionId);
+            intent.setUpdatedAt(Instant.now());
+            paymentIntentRepository.save(intent);
+        } else if (!intent.getSubscriptionId().equals(requiredSubscriptionId)) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付意图已关联其他订阅",
+                    Map.of("subscriptionId", "支付意图已关联其他订阅"));
+        }
+        return toView(intent);
+    }
+
+    /**
      * 按 ID 查询支付意图。
      */
     @Transactional(readOnly = true)
