@@ -45,13 +45,15 @@ public class RefundSucceededBillingListener {
             return;
         }
         UUID customerId = parseUuid(envelope.data().get("customerId"));
+        UUID subscriptionId = parseUuid(envelope.data().get("subscriptionId"));
         Object paidAmount = envelope.data().get("paidAmount");
         if (customerId == null || !(paidAmount instanceof Number number)) {
             log.warn("退款事件字段不完整，跳过账单冲正: eventId={}", envelope.eventId());
             return;
         }
         try {
-            refundInvoiceService.markRefunded(customerId, number.longValue(), true);
+            refundInvoiceService.markRefunded(customerId, subscriptionId,
+                    number.longValue(), true);
         } catch (RuntimeException exception) {
             log.error("退款账单冲正失败: eventId={}", envelope.eventId(), exception);
             throw exception;

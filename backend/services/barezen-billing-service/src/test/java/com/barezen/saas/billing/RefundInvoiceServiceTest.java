@@ -37,6 +37,27 @@ class RefundInvoiceServiceTest {
     }
 
     @Test
+    void matchesInvoiceBySubscriptionBeforeCustomerAmount() {
+        InvoiceRepository repository = mock(InvoiceRepository.class);
+        UUID customerId = UUID.randomUUID();
+        UUID subscriptionId = UUID.randomUUID();
+        InvoiceEntity matched = new InvoiceEntity();
+        InvoiceEntity sameAmountOtherSubscription = new InvoiceEntity();
+        when(repository.findFirstBySubscriptionIdAndTotalAndStatusOrderByCreatedAtDesc(
+                subscriptionId, 9900, InvoiceStatus.PAID)).thenReturn(Optional.of(matched));
+        when(repository.findFirstByCustomerIdAndTotalAndStatusOrderByCreatedAtDesc(
+                customerId, 9900, InvoiceStatus.PAID))
+                .thenReturn(Optional.of(sameAmountOtherSubscription));
+        RefundInvoiceService service = new RefundInvoiceService(repository);
+
+        assertTrue(service.markRefunded(customerId, subscriptionId, 9900, true));
+        assertTrue(matched.getStatus() == InvoiceStatus.REFUNDED);
+        assertTrue(sameAmountOtherSubscription.getStatus() != InvoiceStatus.REFUNDED);
+        verify(repository).save(matched);
+        verify(repository, never()).save(sameAmountOtherSubscription);
+    }
+
+    @Test
     void partialRefundDoesNotTouchInvoice() {
         InvoiceRepository repository = mock(InvoiceRepository.class);
         RefundInvoiceService service = new RefundInvoiceService(repository);

@@ -29,16 +29,28 @@ public class RefundInvoiceService {
 
     @Transactional
     public boolean markRefunded(UUID customerId, long paidAmount, boolean fullRefund) {
+        return markRefunded(customerId, null, paidAmount, fullRefund);
+    }
+
+    /**
+     * 优先按订阅匹配账单；没有订阅归属时才回退到客户与金额启发式匹配。
+     */
+    @Transactional
+    public boolean markRefunded(UUID customerId, UUID subscriptionId, long paidAmount,
+                                boolean fullRefund) {
         if (!fullRefund) {
             return false;
         }
-        InvoiceEntity invoice = invoiceRepository
-                .findFirstByCustomerIdAndTotalAndStatusOrderByCreatedAtDesc(
+        InvoiceEntity invoice = (subscriptionId == null
+                ? invoiceRepository.findFirstByCustomerIdAndTotalAndStatusOrderByCreatedAtDesc(
                         customerId, paidAmount, InvoiceStatus.PAID)
+                : invoiceRepository
+                        .findFirstBySubscriptionIdAndTotalAndStatusOrderByCreatedAtDesc(
+                                subscriptionId, paidAmount, InvoiceStatus.PAID))
                 .orElse(null);
         if (invoice == null) {
-            log.warn("全额退款未找到匹配的已付款账单: customerId={}, amount={}", customerId,
-                    paidAmount);
+            log.warn("全额退款未找到匹配的已付款账单: customerId={}, subscriptionId={}, amount={}",
+                    customerId, subscriptionId, paidAmount);
             return false;
         }
         invoice.setStatus(InvoiceStatus.REFUNDED);
