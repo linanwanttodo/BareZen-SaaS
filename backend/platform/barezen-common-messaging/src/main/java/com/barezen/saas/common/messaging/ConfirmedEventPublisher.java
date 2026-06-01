@@ -21,11 +21,22 @@ public final class ConfirmedEventPublisher {
         CorrelationData correlation = new CorrelationData(envelope.eventId().toString());
         rabbitTemplate.convertAndSend(TopologyNames.EVENTS_EXCHANGE, envelope.eventType(),
                 EventMessages.toMessage(envelope), correlation);
+        awaitDelivered(correlation);
+    }
+
+    /**
+     * 等待确认并检查退回：不可路由的消息 broker 仍会 ack，但会挂 returned，
+     * 必须视为投递失败，避免 Outbox 标记已发布后静默丢失。
+     */
+    static void awaitDelivered(CorrelationData correlation) {
         try {
             CorrelationData.Confirm confirm = correlation.getFuture()
                     .get(CONFIRM_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             if (confirm == null || !confirm.isAck()) {
                 throw new IllegalStateException("broker 未确认事件");
+            }
+            if (correlation.getReturned() != null) {
+                throw new IllegalStateException("事件不可路由，broker 已退回");
             }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();

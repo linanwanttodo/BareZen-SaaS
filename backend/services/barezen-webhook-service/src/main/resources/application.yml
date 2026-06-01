@@ -14,7 +14,7 @@ spring:
   datasource:
     url: ${BAREZEN_DB_URL:jdbc:postgresql://127.0.0.1:5432/webhook_db}
     username: ${BAREZEN_DB_USERNAME:webhook_user}
-    password: ${BAREZEN_DB_PASSWORD:barezen_local_dev_2026}
+    password: ${BAREZEN_DB_PASSWORD:}
     hikari:
       maximum-pool-size: 5
       connection-timeout: 5000
@@ -26,13 +26,19 @@ spring:
     host: ${BAREZEN_RABBITMQ_HOST:127.0.0.1}
     port: ${BAREZEN_RABBITMQ_PORT:5672}
     username: ${BAREZEN_RABBITMQ_USERNAME:barezen}
-    password: ${BAREZEN_RABBITMQ_PASSWORD:barezen_local_dev_2026}
+    password: ${BAREZEN_RABBITMQ_PASSWORD:}
     listener:
       simple:
         # 失败消息进入死信队列，不在本地无限重投
         default-requeue-rejected: false
         auto-startup: ${BAREZEN_WEBHOOK_EVENTS_ENABLED:true}
         prefetch: 10
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+          max-interval: 8s
 
 server:
   port: ${SERVER_PORT:8080}
