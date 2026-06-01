@@ -56,6 +56,9 @@ public class NotificationMessageEntity {
     @Column(name = "sent_at")
     private Instant sentAt;
 
+    @Column(name = "sending_started_at")
+    private Instant sendingStartedAt;
+
     public UUID getId() {
         return id;
     }
@@ -134,5 +137,13 @@ public class NotificationMessageEntity {
 
     public void setSentAt(Instant sentAt) {
         this.sentAt = sentAt;
+    }
+
+    public Instant getSendingStartedAt() {
+        return sendingStartedAt;
+    }
+
+    public void setSendingStartedAt(Instant sendingStartedAt) {
+        this.sendingStartedAt = sendingStartedAt;
     }
 }

@@ -37,7 +37,7 @@ public interface NotificationMessageRepository
             set m.status = 'FAILED',
                 m.lastError = '发送超时'
             where m.status = 'SENDING'
-              and m.createdAt < :threshold
+              and coalesce(m.sendingStartedAt, m.createdAt) < :threshold
             """)
     int recoverStaleSending(@Param("threshold") Instant threshold);
 
@@ -48,11 +48,12 @@ public interface NotificationMessageRepository
     @Transactional
     @Query("""
             update NotificationMessageEntity m
-            set m.status = 'SENDING'
+            set m.status = 'SENDING',
+                m.sendingStartedAt = :now
             where m.id = :id
               and m.status in ('PENDING', 'FAILED')
             """)
-    int claimForSending(@Param("id") UUID id);
+    int claimForSending(@Param("id") UUID id, @Param("now") Instant now);
 
     /**
      * 保存发送结果后更新状态与时间。

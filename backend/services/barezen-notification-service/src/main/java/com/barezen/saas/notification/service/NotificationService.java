@@ -20,6 +20,8 @@ import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class NotificationService {
 
+    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
     private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
 
     private final NotificationTemplateRepository templateRepository;
@@ -202,7 +205,7 @@ public class NotificationService {
         NotificationTemplateEntity template = requireTemplate(message.getTemplateCode());
 
         // 先原子抢占发送权，并发请求只有一个能进入发送
-        if (messageRepository.claimForSending(requiredId) == 0) {
+        if (messageRepository.claimForSending(requiredId, Instant.now()) == 0) {
             throw messageConflict(requireMessage(requiredId).getStatus());
         }
 
@@ -220,17 +223,23 @@ public class NotificationService {
         try {
             DeliveryResult result = provider.send(request);
             if (result.success()) {
-                messageRepository.finishSending(requiredId, NotificationRules.MESSAGE_SENT,
-                        now, null);
+                finishSending(requiredId, NotificationRules.MESSAGE_SENT, now, null);
             } else {
-                messageRepository.finishSending(requiredId, NotificationRules.MESSAGE_FAILED,
-                        null, NotificationRules.truncateError(result.errorMessage()));
+                finishSending(requiredId, NotificationRules.MESSAGE_FAILED, null,
+                        NotificationRules.truncateError(result.errorMessage()));
             }
         } catch (RuntimeException exception) {
-            messageRepository.finishSending(requiredId, NotificationRules.MESSAGE_FAILED,
-                    null, "发送渠道暂时不可用");
+            finishSending(requiredId, NotificationRules.MESSAGE_FAILED, null,
+                    "发送渠道暂时不可用");
         }
         return toView(requireMessage(requiredId));
+    }
+
+    private void finishSending(UUID messageId, String status, Instant sentAt, String error) {
+        int updated = messageRepository.finishSending(messageId, status, sentAt, error);
+        if (updated == 0) {
+            log.warn("通知发送结果未写入，消息可能已被回收: messageId={}", messageId);
+        }
     }
 
     private NotificationTemplateEntity requireTemplate(String code) {

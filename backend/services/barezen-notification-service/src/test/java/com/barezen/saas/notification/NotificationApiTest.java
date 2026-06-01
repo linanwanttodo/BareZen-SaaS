@@ -9,12 +9,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.barezen.saas.notification.delivery.DeliveryResult;
 import com.barezen.saas.notification.delivery.NotificationProvider;
 import com.barezen.saas.notification.delivery.NotificationRequest;
+import com.barezen.saas.notification.message.NotificationMessageEntity;
+import com.barezen.saas.notification.message.NotificationMessageRepository;
+import com.barezen.saas.notification.service.NotificationRules;
+import com.barezen.saas.notification.service.NotificationService;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +79,12 @@ class NotificationApiTest {
 
     @Autowired
     private FakeNotificationProvider fakeProvider;
+
+    @Autowired
+    private NotificationMessageRepository messageRepository;
+
+    @Autowired
+    private NotificationService notificationService;
 
     @BeforeEach
     void resetProvider() {
@@ -325,6 +336,37 @@ class NotificationApiTest {
 
     private static String uniqueCode(String prefix) {
         return prefix + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+    }
+
+    @Test
+    void recoveryUsesSendingStartedAtInsteadOfCreatedAt() {
+        Instant now = Instant.now();
+        NotificationMessageEntity fresh = messageRepository.save(sendingMessage(
+                now.minusSeconds(3600), now.minusSeconds(30)));
+        NotificationMessageEntity stale = messageRepository.save(sendingMessage(
+                now.minusSeconds(3600), now.minusSeconds(1200)));
+
+        notificationService.recoverStaleSending();
+
+        assertEquals(NotificationRules.MESSAGE_SENDING,
+                messageRepository.findById(fresh.getId()).orElseThrow().getStatus());
+        NotificationMessageEntity recovered = messageRepository.findById(stale.getId())
+                .orElseThrow();
+        assertEquals(NotificationRules.MESSAGE_FAILED, recovered.getStatus());
+        assertEquals("发送超时", recovered.getLastError());
+    }
+
+    private static NotificationMessageEntity sendingMessage(Instant createdAt,
+                                                            Instant sendingStartedAt) {
+        NotificationMessageEntity message = new NotificationMessageEntity();
+        message.setId(UUID.randomUUID());
+        message.setTenantId(UUID.randomUUID());
+        message.setRecipient("recover@example.com");
+        message.setTemplateCode("payment-receipt");
+        message.setStatus(NotificationRules.MESSAGE_SENDING);
+        message.setCreatedAt(createdAt);
+        message.setSendingStartedAt(sendingStartedAt);
+        return message;
     }
 
     private HttpResponse<String> post(String path, String body) throws Exception {
