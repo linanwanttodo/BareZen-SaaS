@@ -131,6 +131,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 92 | [92-observability-alerts-dashboard.md](92-observability-alerts-dashboard.md) | 告警规则与 Grafana 仪表盘 | 已提交 |
 | 93 | [93-refund-consistency-and-concurrency.md](93-refund-consistency-and-concurrency.md) | 退款一致性、停用客户与并发修复 | 已提交 |
 | 94 | [94-unified-amount-formatting.md](94-unified-amount-formatting.md) | 统一前端金额与时间格式化 | 已提交 |
+| 95 | [95-launch-blockers-fixes.md](95-launch-blockers-fixes.md) | 上线体检阻断项修复 | 已提交 |
 
 ## 4. 教程结构
 
