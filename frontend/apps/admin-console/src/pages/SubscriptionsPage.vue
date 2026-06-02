@@ -29,6 +29,7 @@ const subscriptionPage = ref(0);
 const subscriptionPageSize = 20;
 const actionError = ref("");
 const renewReference = ref("");
+const renewSubmitting = ref(false);
 
 function token(): string | undefined {
   return readSession()?.accessToken;
@@ -99,6 +100,10 @@ async function renew(subscription: SubscriptionView): Promise<void> {
     actionError.value = "续费需要填写支付凭据";
     return;
   }
+  if (renewSubmitting.value) {
+    return;
+  }
+  renewSubmitting.value = true;
   try {
     const updated = await renewSubscription(
       apiBase,
@@ -110,6 +115,8 @@ async function renew(subscription: SubscriptionView): Promise<void> {
     renewReference.value = "";
   } catch (error) {
     actionError.value = error instanceof PlatformApiError ? error.message : "续费失败";
+  } finally {
+    renewSubmitting.value = false;
   }
 }
 
@@ -234,6 +241,7 @@ function formatTime(value: string): string {
               <button
                 v-if="item.status === 'ACTIVE' || item.status === 'PAST_DUE'"
                 type="button"
+                :disabled="renewSubmitting"
                 @click="renew(item)"
               >
                 续费
