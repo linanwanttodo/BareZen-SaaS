@@ -179,6 +179,37 @@ class TenantApiTest {
     }
 
     @Test
+    void listsTenantsForCurrentUser() throws Exception {
+        UUID userId = UUID.randomUUID();
+        String tenantId = createTenant("My Tenant");
+        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/members",
+                MAPPER.writeValueAsString(Map.of("userId", userId.toString(), "role", "MEMBER")))
+                .statusCode());
+        String otherTenant = createTenant("Other Tenant");
+
+        HttpResponse<String> mine = getWithUser("/internal-api/v1/tenants/my", userId);
+        assertEquals(200, mine.statusCode(), mine.body());
+        List<Map<String, Object>> tenants = dataListOf(mine.body());
+        assertEquals(1, tenants.size());
+        assertEquals(tenantId, tenants.get(0).get("id"));
+
+        HttpResponse<String> applications = getWithUser(
+                "/internal-api/v1/tenants/my/" + tenantId + "/applications", userId);
+        assertEquals(200, applications.statusCode(), applications.body());
+
+        HttpResponse<String> otherApplications = getWithUser(
+                "/internal-api/v1/tenants/my/" + otherTenant + "/applications", userId);
+        assertEquals(404, otherApplications.statusCode(), otherApplications.body());
+    }
+
+    @Test
+    void myTenantsWithoutUserReturnsUnauthorized() throws Exception {
+        HttpResponse<String> response = get("/internal-api/v1/tenants/my");
+
+        assertEquals(401, response.statusCode(), response.body());
+    }
+
+    @Test
     void duplicateMemberReturnsConflict() throws Exception {
         String tenantId = createTenant("Duplicate Member Tenant");
         String userId = UUID.randomUUID().toString();
@@ -333,6 +364,16 @@ class TenantApiTest {
                 .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> getWithUser(String path, UUID userId) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("X-BareZen-User-Id", userId.toString())
+                .GET()
                 .build();
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
     }

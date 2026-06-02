@@ -162,6 +162,30 @@ export async function addTenantMember(
   );
 }
 
+export async function getMyTenants(
+  apiBase: string,
+  accessToken?: string,
+): Promise<TenantView[]> {
+  return requestPlatformApi<TenantView[]>(apiBase, "/admin-api/v1/tenants/my", {
+    headers: authHeaders(accessToken),
+  });
+}
+
+export async function getMyTenantApplications(
+  apiBase: string,
+  tenantId: string,
+  accessToken?: string,
+  page = 0,
+  size = 20,
+): Promise<ApplicationView[]> {
+  const query = `?page=${page}&size=${size}`;
+  return requestPlatformApi<ApplicationView[]>(
+    apiBase,
+    `/admin-api/v1/tenants/my/${encodeURIComponent(tenantId)}/applications${query}`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
 export async function getTenantApplications(
   apiBase: string,
   tenantId: string,

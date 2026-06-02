@@ -12,4 +12,6 @@ public interface TenantMemberRepository extends JpaRepository<TenantMemberEntity
     List<TenantMemberEntity> findByTenantIdOrderByCreatedAtAsc(UUID tenantId);
 
     boolean existsByTenantIdAndUserId(UUID tenantId, UUID userId);
+
+    List<TenantMemberEntity> findByUserIdOrderByCreatedAtDesc(UUID userId);
 }

@@ -42,6 +42,27 @@ public class InternalTenantController {
         return ApiResponse.ok(tenantService.createTenant(request));
     }
 
+    @GetMapping("/my")
+    public ApiResponse<List<TenantView>> myTenants(
+            @RequestHeader(value = "X-BareZen-User-Id", required = false) String userId) {
+        return ApiResponse.ok(tenantService.listTenantsForUser(parseUserId(userId)));
+    }
+
+    @GetMapping("/my/{id}/applications")
+    public ResponseEntity<ApiResponse<List<ApplicationView>>> myApplications(
+            @PathVariable String id,
+            @RequestHeader(value = "X-BareZen-User-Id", required = false) String userId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Page<ApplicationView> result = tenantService.listApplicationsForUser(
+                parseTenantId(id), parseUserId(userId), page, size);
+        return ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Page", String.valueOf(result.getNumber()))
+                .header("X-Page-Size", String.valueOf(result.getSize()))
+                .body(ApiResponse.ok(result.getContent()));
+    }
+
     @GetMapping("/{id}")
     @RequiresPermission("TENANT.READ")
     public ApiResponse<TenantView> findById(@PathVariable String id) {
@@ -145,6 +166,15 @@ public class InternalTenantController {
         } catch (IllegalArgumentException | NullPointerException exception) {
             throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
                     "请求参数不合法", Map.of(field, "标识格式不正确"));
+        }
+    }
+
+    private static UUID parseUserId(String rawId) {
+        try {
+            return UUID.fromString(rawId);
+        } catch (IllegalArgumentException | NullPointerException exception) {
+            throw new BareZenException(CommonErrorCode.UNAUTHORIZED,
+                    "未认证或认证已失效", Map.of("userId", "缺少有效的调用者身份"));
         }
     }
 

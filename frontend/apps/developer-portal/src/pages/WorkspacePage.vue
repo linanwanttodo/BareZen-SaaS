@@ -5,7 +5,7 @@
  * 展示真实环境配置；登录后加载租户列表与所选租户的开发者应用。
  */
 import { onMounted, ref } from "vue";
-import { getPlatformEnvironment, getTenantApplications, getTenants } from "@barezen/api-client";
+import { getMyTenantApplications, getMyTenants, getPlatformEnvironment } from "@barezen/api-client";
 import type {
   ApplicationView,
   PlatformEnvironmentResponse,
@@ -45,7 +45,7 @@ async function loadTenants(): Promise<void> {
   tenantState.value = "loading";
   errorMessage.value = "";
   try {
-    tenants.value = await getTenants(apiBase, accessToken);
+    tenants.value = await getMyTenants(apiBase, accessToken);
     selectedTenantId.value = tenants.value[0]?.id ?? "";
     tenantState.value = "ready";
     if (selectedTenantId.value) {
@@ -65,7 +65,7 @@ async function loadApplications(tenantId: string): Promise<void> {
   applicationState.value = "loading";
   appErrorMessage.value = "";
   try {
-    applications.value = await getTenantApplications(apiBase, tenantId, accessToken);
+    applications.value = await getMyTenantApplications(apiBase, tenantId, accessToken);
     applicationState.value = "ready";
   } catch (error) {
     appErrorMessage.value = error instanceof PlatformApiError ? error.message : "应用加载失败";

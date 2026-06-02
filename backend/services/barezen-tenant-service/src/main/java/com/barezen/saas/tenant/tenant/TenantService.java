@@ -153,6 +153,37 @@ public class TenantService {
     }
 
     /**
+     * 按当前用户所属租户列出，供开发者门户使用。
+     */
+    @Transactional(readOnly = true)
+    public List<TenantView> listTenantsForUser(UUID userId) {
+        List<UUID> tenantIds = memberRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .map(TenantMemberEntity::getTenantId)
+                .distinct()
+                .toList();
+        if (tenantIds.isEmpty()) {
+            return List.of();
+        }
+        return tenantRepository.findAllById(tenantIds).stream()
+                .sorted((left, right) -> right.getCreatedAt().compareTo(left.getCreatedAt()))
+                .map(TenantService::toView)
+                .toList();
+    }
+
+    /**
+     * 查询用户所属租户的应用；非成员按租户不存在处理，避免枚举。
+     */
+    @Transactional(readOnly = true)
+    public Page<ApplicationView> listApplicationsForUser(UUID tenantId, UUID userId,
+                                                         int page, int size) {
+        if (!memberRepository.existsByTenantIdAndUserId(tenantId, userId)) {
+            throw new BareZenException(CommonErrorCode.NOT_FOUND,
+                    "租户不存在", Map.of("id", "租户不存在"));
+        }
+        return listApplications(tenantId, page, size);
+    }
+
+    /**
      * 查询租户成员列表。
      */
     @Transactional(readOnly = true)
