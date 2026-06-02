@@ -54,6 +54,20 @@ public class SecurityStartupGuard {
         if (properties.getInternalToken() == null || properties.getInternalToken().isBlank()) {
             problems.add("barezen.security.internal-token 必须配置，否则内部服务调用会被拒绝");
         }
+        String datasourceUrl = environment.getProperty("spring.datasource.url");
+        if (datasourceUrl != null && !datasourceUrl.isBlank()) {
+            String dbPassword = environment.getProperty("spring.datasource.password");
+            if (dbPassword == null || dbPassword.isBlank()) {
+                problems.add("spring.datasource.password 必须通过环境变量配置");
+            }
+        }
+        String rabbitHost = environment.getProperty("spring.rabbitmq.host");
+        if (rabbitHost != null && !rabbitHost.isBlank()) {
+            String rabbitPassword = environment.getProperty("spring.rabbitmq.password");
+            if (rabbitPassword == null || rabbitPassword.isBlank()) {
+                problems.add("spring.rabbitmq.password 必须通过环境变量配置");
+            }
+        }
 
         if (!problems.isEmpty()) {
             // 缺少安全配置时直接失败，不提供无认证回退

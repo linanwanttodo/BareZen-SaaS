@@ -40,10 +40,38 @@ class SecurityStartupGuardTest {
 
     @Test
     void prodWithFullSecurityConfigPasses() {
-        MockEnvironment environment = new MockEnvironment();
+        MockEnvironment environment = new MockEnvironment()
+                .withProperty("spring.datasource.url", "jdbc:postgresql://db/service")
+                .withProperty("spring.datasource.password", "configured-password")
+                .withProperty("spring.rabbitmq.host", "rabbit")
+                .withProperty("spring.rabbitmq.password", "configured-password");
         environment.setActiveProfiles("prod");
 
         assertDoesNotThrow(() -> new SecurityStartupGuard(fullProperties(), environment).check());
+    }
+
+    @Test
+    void prodWithoutDatabasePasswordFails() {
+        MockEnvironment environment = new MockEnvironment()
+                .withProperty("spring.datasource.url", "jdbc:postgresql://db/service");
+        environment.setActiveProfiles("prod");
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> new SecurityStartupGuard(fullProperties(), environment).check());
+        assertTrue(exception.getMessage().contains("spring.datasource.password"));
+    }
+
+    @Test
+    void prodWithoutRabbitPasswordFails() {
+        MockEnvironment environment = new MockEnvironment()
+                .withProperty("spring.datasource.url", "jdbc:postgresql://db/service")
+                .withProperty("spring.datasource.password", "configured-password")
+                .withProperty("spring.rabbitmq.host", "rabbit");
+        environment.setActiveProfiles("prod");
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> new SecurityStartupGuard(fullProperties(), environment).check());
+        assertTrue(exception.getMessage().contains("spring.rabbitmq.password"));
     }
 
     @Test

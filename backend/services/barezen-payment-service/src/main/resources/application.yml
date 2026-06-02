@@ -14,7 +14,7 @@ spring:
   datasource:
     url: ${BAREZEN_DB_URL:jdbc:postgresql://127.0.0.1:5432/payment_db}
     username: ${BAREZEN_DB_USERNAME:payment_user}
-    password: ${BAREZEN_DB_PASSWORD:barezen_local_dev_2026}
+    password: ${BAREZEN_DB_PASSWORD:}
     hikari:
       maximum-pool-size: 5
       connection-timeout: 5000
@@ -26,7 +26,7 @@ spring:
     host: ${BAREZEN_RABBITMQ_HOST:127.0.0.1}
     port: ${BAREZEN_RABBITMQ_PORT:5672}
     username: ${BAREZEN_RABBITMQ_USERNAME:barezen}
-    password: ${BAREZEN_RABBITMQ_PASSWORD:barezen_local_dev_2026}
+    password: ${BAREZEN_RABBITMQ_PASSWORD:}
     # 生产者开启确认与退回，保证消息可靠投递
     publisher-confirm-type: correlated
     publisher-returns: true
