@@ -99,6 +99,13 @@ public class InternalWebhookController {
                 parseUuid(id, "deliveryId", "投递记录 ID")));
     }
 
+    @GetMapping("/deliveries/{id}/attempts")
+    @RequiresPermission("WEBHOOK.READ")
+    public ApiResponse<List<DeliveryAttemptView>> listAttempts(@PathVariable String id) {
+        return ApiResponse.ok(webhookService.listAttempts(
+                parseUuid(id, "deliveryId", "投递 ID")));
+    }
+
     @PostMapping("/deliveries/{id}/retry")
     @RequiresPermission("WEBHOOK.WRITE")
     public ApiResponse<DeliveryView> retryDelivery(@PathVariable String id) {

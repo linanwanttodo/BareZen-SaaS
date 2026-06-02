@@ -6,6 +6,8 @@ import com.barezen.saas.common.messaging.EnvelopeCodec;
 import com.barezen.saas.contracts.event.EventEnvelope;
 import com.barezen.saas.webhook.delivery.DeliveryResult;
 import com.barezen.saas.webhook.delivery.EndpointTarget;
+import com.barezen.saas.webhook.delivery.WebhookDeliveryAttemptEntity;
+import com.barezen.saas.webhook.delivery.WebhookDeliveryAttemptRepository;
 import com.barezen.saas.webhook.delivery.WebhookDeliveryEntity;
 import com.barezen.saas.webhook.delivery.WebhookDeliveryRepository;
 import com.barezen.saas.webhook.delivery.WebhookSender;
@@ -14,6 +16,7 @@ import com.barezen.saas.webhook.endpoint.WebhookEndpointRepository;
 import com.barezen.saas.webhook.web.CreateDeliveryRequest;
 import com.barezen.saas.webhook.web.CreateEndpointRequest;
 import com.barezen.saas.webhook.web.DeliveryView;
+import com.barezen.saas.webhook.web.DeliveryAttemptView;
 import com.barezen.saas.webhook.web.EndpointView;
 import com.barezen.saas.webhook.web.RotateSecretRequest;
 import com.barezen.saas.webhook.web.RotatedSecretView;
@@ -42,13 +45,16 @@ public class WebhookService {
 
     private final WebhookEndpointRepository endpointRepository;
     private final WebhookDeliveryRepository deliveryRepository;
+    private final WebhookDeliveryAttemptRepository attemptRepository;
     private final WebhookSender sender;
 
     public WebhookService(WebhookEndpointRepository endpointRepository,
                           WebhookDeliveryRepository deliveryRepository,
+                          WebhookDeliveryAttemptRepository attemptRepository,
                           WebhookSender sender) {
         this.endpointRepository = endpointRepository;
         this.deliveryRepository = deliveryRepository;
+        this.attemptRepository = attemptRepository;
         this.sender = sender;
     }
 
@@ -248,6 +254,16 @@ public class WebhookService {
 
         Instant now = Instant.now();
         int attempts = delivery.getAttempts() + 1;
+        WebhookDeliveryAttemptEntity attempt = new WebhookDeliveryAttemptEntity();
+        attempt.setId(UUID.randomUUID());
+        attempt.setDeliveryId(deliveryId);
+        attempt.setAttempt(attempts);
+        attempt.setSuccess(result.success());
+        attempt.setResponseStatus(result.responseStatus());
+        attempt.setError(result.success() ? null
+                : WebhookRules.truncateError(result.errorMessage()));
+        attempt.setCreatedAt(now);
+        attemptRepository.save(attempt);
         delivery.setAttempts(attempts);
         delivery.setUpdatedAt(now);
         if (result.success()) {
@@ -267,6 +283,17 @@ public class WebhookService {
         }
         deliveryRepository.saveAndFlush(delivery);
         return toView(delivery);
+    }
+
+    /**
+     * 按投递列出逐次尝试记录。
+     */
+    @Transactional(readOnly = true)
+    public List<DeliveryAttemptView> listAttempts(UUID deliveryId) {
+        requireDelivery(WebhookRules.requireId(deliveryId, "deliveryId", "投递 ID"));
+        return attemptRepository.findByDeliveryIdOrderByAttemptAsc(deliveryId).stream()
+                .map(WebhookService::toView)
+                .toList();
     }
 
     /**
@@ -352,6 +379,12 @@ public class WebhookService {
         byte[] bytes = new byte[32];
         SecureRandomHolder.RANDOM.nextBytes(bytes);
         return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static DeliveryAttemptView toView(WebhookDeliveryAttemptEntity attempt) {
+        return new DeliveryAttemptView(attempt.getId(), attempt.getDeliveryId(),
+                attempt.getAttempt(), attempt.isSuccess(), attempt.getResponseStatus(),
+                attempt.getError(), attempt.getCreatedAt());
     }
 
     private static EndpointView toView(WebhookEndpointEntity endpoint) {

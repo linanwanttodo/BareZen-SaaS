@@ -293,6 +293,27 @@ class WebhookApiTest {
     }
 
     @Test
+    void recordsEachDeliveryAttempt() throws Exception {
+        UUID endpointId = createEndpoint();
+        fakeSender.failNext(1);
+        String deliveryId = createDelivery(endpointId);
+
+        List<Map<String, Object>> first = dataListOf(
+                get(BASE + "/deliveries/" + deliveryId + "/attempts").body());
+        assertEquals(1, first.size());
+        assertEquals(false, first.get(0).get("success"));
+        assertEquals(500, ((Number) first.get(0).get("responseStatus")).intValue());
+
+        assertEquals(200, post(BASE + "/deliveries/" + deliveryId + "/retry", "").statusCode());
+
+        List<Map<String, Object>> afterRetry = dataListOf(
+                get(BASE + "/deliveries/" + deliveryId + "/attempts").body());
+        assertEquals(2, afterRetry.size());
+        assertEquals(true, afterRetry.get(1).get("success"));
+        assertEquals(200, ((Number) afterRetry.get(1).get("responseStatus")).intValue());
+    }
+
+    @Test
     void rotatesEndpointSecretAndReturnsPlaintextOnce() throws Exception {
         UUID endpointId = createEndpoint();
 
