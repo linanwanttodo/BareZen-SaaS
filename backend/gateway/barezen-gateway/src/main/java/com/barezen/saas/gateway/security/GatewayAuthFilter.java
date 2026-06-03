@@ -68,8 +68,11 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
             // 开放 API 始终要求 API Key，不受 dev 关闭 JWT 认证影响
             return verifyApiKey(sanitized, chain);
         }
-        if (!securityProperties.isAuthenticationEnabled() || isPublic(path)) {
+        if (isPublic(path)) {
             return chain.filter(stripCallerHeaders(sanitized));
+        }
+        if (!securityProperties.isAuthenticationEnabled()) {
+            return optionalCaller(sanitized, chain);
         }
         if (!isProtected(path)) {
             return chain.filter(stripCallerHeaders(sanitized));
@@ -80,21 +83,37 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
             return unauthorized(sanitized);
         }
         return verifier.verify(token)
-                .map(caller -> sanitized.mutate()
-                        .request(builder -> builder.headers(headers -> {
-                            headers.remove(USER_HEADER);
-                            headers.remove(ROLES_HEADER);
-                            headers.remove(PERMISSIONS_HEADER);
-                            headers.remove(TENANT_HEADER);
-                            headers.remove(APPLICATION_HEADER);
-                            headers.set(USER_HEADER, caller.userId());
-                            headers.set(ROLES_HEADER, String.join(",", caller.roles()));
-                            headers.set(PERMISSIONS_HEADER,
-                                    String.join(",", caller.permissions()));
-                        }))
-                        .build())
-                .map(chain::filter)
+                .map(caller -> chain.filter(withCallerHeaders(sanitized, caller)))
                 .orElseGet(() -> unauthorized(sanitized));
+    }
+
+    /**
+     * 认证关闭时仍尝试解析有效令牌并注入调用者头，便于本地联调按用户维度查询。
+     */
+    private Mono<Void> optionalCaller(ServerWebExchange exchange, GatewayFilterChain chain) {
+        String token = bearerToken(exchange.getRequest().getHeaders());
+        if (token == null) {
+            return chain.filter(stripCallerHeaders(exchange));
+        }
+        return verifier.verify(token)
+                .map(caller -> chain.filter(withCallerHeaders(exchange, caller)))
+                .orElseGet(() -> chain.filter(stripCallerHeaders(exchange)));
+    }
+
+    private static ServerWebExchange withCallerHeaders(ServerWebExchange exchange,
+                                                       GatewayJwtVerifier.Caller caller) {
+        return exchange.mutate()
+                .request(builder -> builder.headers(headers -> {
+                    headers.remove(USER_HEADER);
+                    headers.remove(ROLES_HEADER);
+                    headers.remove(PERMISSIONS_HEADER);
+                    headers.remove(TENANT_HEADER);
+                    headers.remove(APPLICATION_HEADER);
+                    headers.set(USER_HEADER, caller.userId());
+                    headers.set(ROLES_HEADER, String.join(",", caller.roles()));
+                    headers.set(PERMISSIONS_HEADER, String.join(",", caller.permissions()));
+                }))
+                .build();
     }
 
     private Mono<Void> verifyApiKey(ServerWebExchange exchange, GatewayFilterChain chain) {

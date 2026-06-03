@@ -68,6 +68,23 @@ class GatewayAuthFilterTest {
     }
 
     @Test
+    void authenticationDisabledStillPropagatesValidCallerHeaders() {
+        AtomicReference<String> userId = new AtomicReference<>();
+        GatewayFilterChain capture = exchange -> {
+            userId.set(exchange.getRequest().getHeaders().getFirst(GatewayAuthFilter.USER_HEADER));
+            return Mono.empty();
+        };
+        ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/admin-api/v1/tenants/my")
+                        .header("Authorization", "Bearer " + token("user-1", "ADMIN"))
+                        .build());
+
+        filter(false).filter(exchange, capture).block();
+
+        assertEquals("user-1", userId.get());
+    }
+
+    @Test
     void protectedPathWithoutTokenReturnsUnauthorized() {
         AtomicBoolean called = new AtomicBoolean();
         GatewayFilterChain chain = exchange -> {
