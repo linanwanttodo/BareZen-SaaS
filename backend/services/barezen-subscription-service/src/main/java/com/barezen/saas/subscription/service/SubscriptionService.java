@@ -288,7 +288,7 @@ public class SubscriptionService {
     public Optional<SubscriptionView> findSubscriptionByCheckoutSessionId(UUID checkoutSessionId) {
         UUID requiredSessionId = requireId(checkoutSessionId, "checkoutSessionId");
         return subscriptionEventRepository
-                .findFirstByTypeAndDetailOrderByCreatedAtAsc(
+                .findFirstByTypeAndDetailStartingWithOrderByCreatedAtAsc(
                         SubscriptionEventType.CREATED, checkoutSessionDetail(requiredSessionId))
                 .flatMap(event -> subscriptionRepository.findById(event.getSubscriptionId()))
                 .map(SubscriptionService::toView);

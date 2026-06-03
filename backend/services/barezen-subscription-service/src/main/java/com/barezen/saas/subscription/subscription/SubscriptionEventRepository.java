@@ -11,4 +11,7 @@ public interface SubscriptionEventRepository extends JpaRepository<SubscriptionE
 
     Optional<SubscriptionEventEntity> findFirstByTypeAndDetailOrderByCreatedAtAsc(
             SubscriptionEventType type, String detail);
+
+    Optional<SubscriptionEventEntity> findFirstByTypeAndDetailStartingWithOrderByCreatedAtAsc(
+            SubscriptionEventType type, String detailPrefix);
 }

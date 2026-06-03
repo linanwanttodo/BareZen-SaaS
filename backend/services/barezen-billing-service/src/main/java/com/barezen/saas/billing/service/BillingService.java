@@ -175,6 +175,12 @@ public class BillingService {
                 .findByIdAndInvoiceId(requiredLineId, invoice.getId())
                 .orElseThrow(BillingService::lineNotFound);
         invoiceLineRepository.delete(line);
+        long subtotal = 0L;
+        for (InvoiceLineEntity remaining : linesOf(invoice.getId())) {
+            subtotal = BillingRules.addAmount(subtotal, remaining.getAmount());
+        }
+        invoice.setSubtotal(subtotal);
+        invoice.setTotal(subtotal);
 
         invoice.setUpdatedAt(Instant.now());
         invoiceRepository.save(invoice);

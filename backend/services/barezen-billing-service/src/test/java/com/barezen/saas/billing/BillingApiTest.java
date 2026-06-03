@@ -188,7 +188,10 @@ class BillingApiTest {
 
         assertEquals(200, deleted.statusCode(), deleted.body());
         HttpResponse<String> invoice = get(BASE + "/invoices/" + invoiceId);
-        assertTrue(dataListOf(mapValue(dataOf(invoice.body()), "lines")).isEmpty());
+        Map<String, Object> invoiceData = dataOf(invoice.body());
+        assertTrue(dataListOf(mapValue(invoiceData, "lines")).isEmpty());
+        assertEquals(0L, ((Number) invoiceData.get("subtotal")).longValue());
+        assertEquals(0L, ((Number) invoiceData.get("total")).longValue());
 
         HttpResponse<String> again = delete(BASE + "/invoices/" + invoiceId
                 + "/lines/" + lineId);

@@ -611,6 +611,28 @@ class SubscriptionApiTest {
     }
 
     @Test
+    void trialCheckoutRetryReturnsSameSubscription() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "Trial Retry");
+        String sessionId = createCheckoutSession(tenantId, customerId);
+        String body = MAPPER.writeValueAsString(Map.of(
+                "paymentReference", "pay_trial_retry",
+                "billingInterval", "MONTH",
+                "intervalCount", 1,
+                "trial", true));
+
+        HttpResponse<String> first = post(BASE + "/checkout-sessions/" + sessionId
+                + "/complete", body);
+        assertEquals(200, first.statusCode(), first.body());
+        String subscriptionId = (String) dataOf(first.body()).get("id");
+
+        HttpResponse<String> second = post(BASE + "/checkout-sessions/" + sessionId
+                + "/complete", body);
+        assertEquals(200, second.statusCode(), second.body());
+        assertEquals(subscriptionId, dataOf(second.body()).get("id"));
+    }
+
+    @Test
     void renewingWithSameReferenceIsIdempotent() throws Exception {
         Fixture fixture = newSubscription();
         String reference = UUID.randomUUID().toString();
