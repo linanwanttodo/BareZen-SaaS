@@ -3,6 +3,21 @@ import { expect, test } from "@playwright/test";
 /**
  * 预置会话，使工作区在未启动网关时也能渲染错误状态。
  */
+async function mockWorkspaceApi(page: import("@playwright/test").Page): Promise<void> {
+  await page.route("**/admin-api/v1/tenants/my", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: [], error: null }),
+    }));
+  await page.route("**/admin-api/v1/tenants/my/*/applications*", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: [], error: null }),
+    }));
+}
+
 async function seedSession(page: import("@playwright/test").Page): Promise<void> {
   await page.addInitScript(() => {
     sessionStorage.setItem("barezen.developer.session", JSON.stringify({
@@ -24,6 +39,7 @@ async function seedSession(page: import("@playwright/test").Page): Promise<void>
 test("开发者门户渲染工作区与文档页", async ({ page }) => {
   test.skip(test.info().project.name !== "developer-portal", "仅限 developer-portal 项目");
   await seedSession(page);
+  await mockWorkspaceApi(page);
   await page.goto("/workspace");
   await expect(page.locator("h1")).toHaveText("工作区");
   await expect(page.locator("main")).not.toBeEmpty();
@@ -39,6 +55,7 @@ test("移动端环境选择器不横向溢出", async ({ page }) => {
   test.skip(test.info().project.name !== "developer-portal", "仅限 developer-portal 项目");
   await page.setViewportSize({ width: 360, height: 800 });
   await seedSession(page);
+  await mockWorkspaceApi(page);
   await page.goto("/workspace");
   await expect(page.locator("h1")).toHaveText("工作区");
 
