@@ -67,6 +67,7 @@
 | `BAREZEN_RABBITMQ_*` | 消息连接 |
 | `BAREZEN_IDENTITY_JWT_SECRET` | 身份服务签名密钥，至少 32 字节 |
 | `BAREZEN_GATEWAY_JWT_SECRET` | 网关验签密钥，与身份服务一致 |
+| `BAREZEN_INTERNAL_TOKEN` | 全部后端服务与网关共享的内部令牌，生产必填 |
 | `BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS` | 允许的浏览器来源，逗号分隔 |
 | `BAREZEN_PLATFORM_API_BASE` / `BAREZEN_PLATFORM_DOCS_URL` | 对外地址 |
 | `BAREZEN_NOTIFICATION_PROVIDER` | `logging`（仅 dev）或 `smtp`（生产必须） |
