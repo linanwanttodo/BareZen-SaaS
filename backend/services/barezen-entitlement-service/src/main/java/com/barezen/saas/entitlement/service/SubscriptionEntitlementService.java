@@ -53,14 +53,7 @@ public class SubscriptionEntitlementService {
                     .findForUpdateBySubscriptionAndFeatureAndPeriod(
                             subscriptionId, planFeature.getFeatureCode(), periodStart);
             if (existing.isPresent()) {
-                CustomerEntitlementEntity entitlement = existing.get();
-                if (EntitlementRules.STATUS_REVOKED.equals(entitlement.getStatus())) {
-                    entitlement.setStatus(EntitlementRules.statusFor(periodEnd, now));
-                    entitlement.setLimitValue(planFeature.getLimitValue());
-                    entitlement.setUpdatedAt(now);
-                    customerEntitlementRepository.save(entitlement);
-                    granted++;
-                }
+                // 已撤销的同周期权益不因重复投递的 created/renewed 事件复活
                 continue;
             }
             customerEntitlementRepository.save(newEntitlement(tenantId, customerId,

@@ -93,7 +93,7 @@ class SubscriptionEntitlementServiceTest {
     }
 
     @Test
-    void reactivatesRevokedEntitlementForSamePeriod() {
+    void doesNotReactivateRevokedEntitlementForSamePeriod() {
         UUID planId = UUID.randomUUID();
         UUID customerId = UUID.randomUUID();
         UUID subscriptionId = UUID.randomUUID();
@@ -109,9 +109,9 @@ class SubscriptionEntitlementServiceTest {
         int granted = service.grantForSubscription(
                 UUID.randomUUID(), customerId, subscriptionId, planId, start, end);
 
-        assertEquals(1, granted);
-        assertEquals(EntitlementRules.STATUS_ACTIVE, revoked.getStatus());
-        verify(customerEntitlementRepository).save(revoked);
+        assertEquals(0, granted);
+        assertEquals(EntitlementRules.STATUS_REVOKED, revoked.getStatus());
+        verify(customerEntitlementRepository, never()).save(revoked);
     }
 
     @Test
