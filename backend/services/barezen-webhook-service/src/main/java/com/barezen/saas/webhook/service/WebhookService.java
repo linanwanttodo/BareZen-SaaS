@@ -224,7 +224,17 @@ public class WebhookService {
                                             existing.getStatus())
                                     || WebhookRules.DELIVERY_RETRYING.equals(
                                             existing.getStatus()))
-                            .ifPresent(existing -> attemptDelivery(existing.getId()));
+                            .ifPresent(existing -> {
+                                try {
+                                    attemptDelivery(existing.getId());
+                                } catch (BareZenException nested) {
+                                    if (nested.errorCode() != CommonErrorCode.CONFLICT) {
+                                        throw nested;
+                                    }
+                                    log.warn("并发补投冲突，跳过: deliveryId={}",
+                                            existing.getId());
+                                }
+                            });
                     continue;
                 }
                 throw exception;
