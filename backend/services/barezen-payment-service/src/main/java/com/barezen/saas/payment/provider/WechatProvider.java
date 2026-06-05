@@ -190,8 +190,12 @@ public class WechatProvider implements PaymentProvider {
                 return Optional.empty();
             }
             String outTradeNo = payload.path("out_trade_no").asString("");
-            long amount = payload.path("amount").path("total").asLong(0);
-            String currency = payload.path("amount").path("currency").asString("CNY");
+            var amountNode = payload.path("amount");
+            long amount = amountNode.path("payer_total").asLong(0);
+            if (amount <= 0) {
+                amount = amountNode.path("total").asLong(0);
+            }
+            String currency = amountNode.path("currency").asString("CNY");
             if (outTradeNo.isBlank() || amount <= 0) {
                 return Optional.empty();
             }

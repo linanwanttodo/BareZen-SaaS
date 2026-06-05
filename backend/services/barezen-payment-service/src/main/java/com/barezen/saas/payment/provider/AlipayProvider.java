@@ -164,8 +164,12 @@ public class AlipayProvider implements PaymentProvider {
             return Optional.empty();
         }
         long amount;
+        String receivedAmount = params.get("receipt_amount");
+        if (receivedAmount == null || receivedAmount.isBlank()) {
+            receivedAmount = params.getOrDefault("total_amount", "");
+        }
         try {
-            amount = new java.math.BigDecimal(params.getOrDefault("total_amount", ""))
+            amount = new java.math.BigDecimal(receivedAmount)
                     .movePointRight(2).longValueExact();
         } catch (NumberFormatException | ArithmeticException exception) {
             log.warn("支付宝通知金额格式不合法");
