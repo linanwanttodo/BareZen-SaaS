@@ -1,8 +1,11 @@
 package com.barezen.saas.notification.client;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.security.PermissionInterceptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -64,9 +68,12 @@ public class CustomerClientConfiguration {
                         .retrieve()
                         .body(CustomerEnvelope.class);
                 return Optional.ofNullable(response).map(CustomerEnvelope::data);
+            } catch (HttpClientErrorException.NotFound exception) {
+                return Optional.empty();
             } catch (RestClientException exception) {
                 log.warn("读取客户联系方式失败: customerId={}", customerId);
-                return Optional.empty();
+                throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
+                        "订阅服务暂时不可用", Map.of("service", "订阅服务"), exception);
             }
         }
     }
