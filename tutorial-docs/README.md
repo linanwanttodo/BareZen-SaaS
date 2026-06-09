@@ -133,6 +133,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 94 | [94-unified-amount-formatting.md](94-unified-amount-formatting.md) | 统一前端金额与时间格式化 | 已提交 |
 | 95 | [95-launch-blockers-fixes.md](95-launch-blockers-fixes.md) | 上线体检阻断项修复 | 已提交 |
 | 96 | [96-launch-followups.md](96-launch-followups.md) | 体检跟进项修复 | 已提交 |
+| 97 | [97-reliability-and-session-races.md](97-reliability-and-session-races.md) | 通知可靠性、实付金额与前端会话竞态 | 已提交 |
 
 ## 4. 教程结构
 
