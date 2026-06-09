@@ -1,6 +1,7 @@
 import type { LoginResponse } from "@barezen/shared-types";
 
 const STORAGE_KEY = "barezen.developer.session";
+let generation = 0;
 
 export interface DeveloperSession {
   accessToken: string;
@@ -15,6 +16,7 @@ export interface DeveloperSession {
  * 门户会话只存在当前标签页，关闭标签页即失效。
  */
 export function saveSession(login: LoginResponse): DeveloperSession {
+  generation += 1;
   const session: DeveloperSession = {
     accessToken: login.accessToken,
     refreshToken: login.refreshToken,
@@ -47,5 +49,10 @@ export function readSession(): DeveloperSession | null {
 }
 
 export function clearSession(): void {
+  generation += 1;
   sessionStorage.removeItem(STORAGE_KEY);
+}
+
+export function currentGeneration(): number {
+  return generation;
 }
