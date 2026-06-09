@@ -6,6 +6,7 @@ const STORAGE_KEY = "barezen.admin.session";
 // 全局唯一的续期 Promise：路由守卫与外壳定时器共享，
 // 避免两个调用方并发用同一个单次刷新令牌，导致其中一方 401 被登出。
 let refreshPromise: Promise<void> | null = null;
+let generation = 0;
 
 /**
  * 需要续期时发起全局唯一的一次刷新。
@@ -20,9 +21,12 @@ export function ensureRefreshed(
     return Promise.resolve();
   }
   if (!refreshPromise) {
+    const startedAt = generation;
     refreshPromise = refreshLogin(apiBase, session.refreshToken)
       .then((response) => {
-        saveSession(response);
+        if (generation === startedAt) {
+          saveSession(response);
+        }
       })
       .catch(() => {
         clearSession();
@@ -49,6 +53,7 @@ export interface AdminSession {
  * 不把令牌写入 localStorage，避免长期驻留。
  */
 export function saveSession(login: LoginResponse): AdminSession {
+  generation += 1;
   const session: AdminSession = {
     accessToken: login.accessToken,
     refreshToken: login.refreshToken,
@@ -82,5 +87,6 @@ export function readSession(): AdminSession | null {
 }
 
 export function clearSession(): void {
+  generation += 1;
   sessionStorage.removeItem(STORAGE_KEY);
 }
