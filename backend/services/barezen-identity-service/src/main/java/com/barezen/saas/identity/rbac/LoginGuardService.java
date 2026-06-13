@@ -55,12 +55,20 @@ public class LoginGuardService {
     @Transactional(readOnly = true)
     public java.util.Optional<Long> lockedSecondsRemaining(String email) {
         Instant since = Instant.now().minus(window);
-        long failures = loginRecordRepository.countFailuresByEmailSince(
-                normalizeEmail(email), since);
+        String normalized = normalizeEmail(email);
+        long failures = loginRecordRepository.countFailuresByEmailSince(normalized, since);
         if (failures < maxFailures) {
             return java.util.Optional.empty();
         }
-        return java.util.Optional.of(window.getSeconds());
+        Instant now = Instant.now();
+        Instant lockedUntil = loginRecordRepository
+                .findFirstByEmailAndSuccessFalseOrderByCreatedAtDesc(normalized)
+                .map(record -> record.getCreatedAt().plus(lockDuration))
+                .orElse(now.plus(lockDuration));
+        if (!lockedUntil.isAfter(now)) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(Duration.between(now, lockedUntil).getSeconds() + 1);
     }
 
     /**

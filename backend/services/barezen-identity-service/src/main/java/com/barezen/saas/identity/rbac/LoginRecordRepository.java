@@ -2,6 +2,7 @@ package com.barezen.saas.identity.rbac;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -13,6 +14,8 @@ import org.springframework.data.repository.query.Param;
 public interface LoginRecordRepository extends JpaRepository<LoginRecordEntity, UUID> {
 
     List<LoginRecordEntity> findByUserIdOrderByCreatedAtDesc(UUID userId, Instant since);
+
+    Optional<LoginRecordEntity> findFirstByEmailAndSuccessFalseOrderByCreatedAtDesc(String email);
 
     /**
      * 统计邮箱在时间窗口内的失败次数。
