@@ -15,6 +15,7 @@ import com.barezen.saas.payment.refund.RefundRepository;
 import com.barezen.saas.payment.refund.RefundStatus;
 import com.barezen.saas.payment.service.PaymentService;
 import com.barezen.saas.payment.service.RefundReconciliationService;
+import com.barezen.saas.payment.service.RefundRetryService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -76,6 +77,9 @@ class PaymentApiTest {
 
     @Autowired
     private RefundReconciliationService reconciliationService;
+
+    @Autowired
+    private RefundRetryService refundRetryService;
 
     @Test
     void createsIntentWithRequiresConfirmationStatus() throws Exception {
@@ -289,6 +293,35 @@ class PaymentApiTest {
     }
 
     @Test
+    void replaysSucceededRefundIdempotently() throws Exception {
+        String intentId = createConfirmedIntent(1000L);
+        String key = uniqueKey();
+        String body = refundBody(400L, "idem", key);
+
+        HttpResponse<String> first = post(BASE + "/intents/" + intentId + "/refunds", body);
+        HttpResponse<String> second = post(BASE + "/intents/" + intentId + "/refunds", body);
+
+        assertEquals(200, first.statusCode(), first.body());
+        assertEquals(200, second.statusCode(), second.body());
+        assertEquals(dataOf(first.body()).get("id"), dataOf(second.body()).get("id"));
+        assertEquals(400L, ((Number) dataOf(get(BASE + "/intents/" + intentId).body())
+                .get("refundedAmount")).longValue());
+    }
+
+    @Test
+    void retriesFailedRefundThroughProviderQuery() throws Exception {
+        String intentId = createConfirmedIntent(1000L);
+        String refundId = insertRefund(intentId, 400L, RefundStatus.FAILED, 1);
+
+        assertEquals(1, refundRetryService.retryDueRefunds());
+
+        assertEquals(RefundStatus.SUCCEEDED,
+                refundRepository.findById(UUID.fromString(refundId)).orElseThrow().getStatus());
+        assertEquals("PARTIALLY_REFUNDED",
+                dataOf(get(BASE + "/intents/" + intentId).body()).get("status"));
+    }
+
+    @Test
     void reconcilesPendingRefundThroughChannelQuery() throws Exception {
         String intentId = createConfirmedIntent(1000L);
         String refundId = insertPendingRefund(intentId, 400L);
@@ -371,14 +404,19 @@ class PaymentApiTest {
     }
 
     private String insertPendingRefund(String intentId, long amount) {
+        return insertRefund(intentId, amount, RefundStatus.PENDING, 0);
+    }
+
+    private String insertRefund(String intentId, long amount, RefundStatus status,
+                                int retryCount) {
         RefundEntity refund = new RefundEntity();
         refund.setId(UUID.randomUUID());
         refund.setPaymentIntentId(UUID.fromString(intentId));
         refund.setAmount(amount);
-        refund.setReason("pending-test");
+        refund.setReason("test-" + status.name().toLowerCase());
         refund.setIdempotencyKey(uniqueKey());
-        refund.setStatus(RefundStatus.PENDING);
-        refund.setRetryCount(0);
+        refund.setStatus(status);
+        refund.setRetryCount(retryCount);
         refund.setNextRetryAt(Instant.now().minusSeconds(1));
         refund.setCreatedAt(Instant.now());
         refundRepository.saveAndFlush(refund);
