@@ -84,7 +84,7 @@ public class AlipayProvider implements PaymentProvider {
     }
 
     @Override
-    public void refund(PaymentIntentEntity intent, RefundEntity refund) {
+    public RefundOutcome refund(PaymentIntentEntity intent, RefundEntity refund) {
         requireConfigured();
         Map<String, String> params = baseParams("alipay.trade.refund", intent, null);
         String amount = BigDecimal.valueOf(refund.getAmount(), 2).toPlainString();
@@ -109,8 +109,45 @@ public class AlipayProvider implements PaymentProvider {
                 throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
                         "支付宝退款失败", Map.of("provider", NAME));
             }
+            String tradeNo = body.path("trade_no").asString("");
+            return RefundOutcome.succeeded(
+                    tradeNo.isBlank() ? refund.getId().toString() : tradeNo);
         } catch (RestClientException exception) {
             log.warn("支付宝退款请求失败");
+            throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
+                    "支付宝渠道暂时不可用", Map.of("provider", NAME), exception);
+        }
+    }
+
+    @Override
+    public Optional<RefundOutcome> queryRefund(PaymentIntentEntity intent, RefundEntity refund) {
+        requireConfigured();
+        Map<String, String> params = baseParams("alipay.trade.fastpay.refund.query", intent, null);
+        params.put("biz_content", "{\"out_trade_no\":\"" + intent.getId()
+                + "\",\"out_request_no\":\"" + refund.getId() + "\"}");
+        params.put("sign", sign(params));
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        params.forEach(form::add);
+        try {
+            byte[] response = restClient.post()
+                    .uri(gateway)
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(form)
+                    .retrieve()
+                    .body(byte[].class);
+            JsonNode root = MAPPER.readTree(response == null ? "{}"
+                    : new String(response, StandardCharsets.UTF_8));
+            JsonNode body = root.path("alipay_trade_fastpay_refund_query_response");
+            String code = body.path("code").asString("");
+            String refundAmount = body.path("refund_amount").asString("");
+            if ("10000".equals(code) && !refundAmount.isBlank()) {
+                String tradeNo = body.path("trade_no").asString("");
+                return Optional.of(RefundOutcome.succeeded(
+                        tradeNo.isBlank() ? refund.getId().toString() : tradeNo));
+            }
+            return Optional.empty();
+        } catch (RestClientException exception) {
+            log.warn("支付宝退款查询失败");
             throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
                     "支付宝渠道暂时不可用", Map.of("provider", NAME), exception);
         }

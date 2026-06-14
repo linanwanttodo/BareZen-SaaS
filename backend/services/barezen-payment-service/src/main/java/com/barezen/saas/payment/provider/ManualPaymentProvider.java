@@ -33,7 +33,15 @@ public class ManualPaymentProvider implements PaymentProvider {
     }
 
     @Override
-    public void refund(PaymentIntentEntity intent, RefundEntity refund) {
+    public RefundOutcome refund(PaymentIntentEntity intent, RefundEntity refund) {
         // 本地渠道没有外部退款请求，退款直接视为成功
+        return RefundOutcome.succeeded("manual-refund-" + refund.getId());
+    }
+
+    @Override
+    public java.util.Optional<RefundOutcome> queryRefund(PaymentIntentEntity intent,
+                                                         RefundEntity refund) {
+        return java.util.Optional.of(
+                RefundOutcome.succeeded("manual-refund-" + refund.getId()));
     }
 }

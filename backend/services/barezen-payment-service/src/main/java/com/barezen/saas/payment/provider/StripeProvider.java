@@ -72,12 +72,13 @@ public class StripeProvider implements PaymentProvider {
     }
 
     @Override
-    public void refund(PaymentIntentEntity intent, RefundEntity refund) {
+    public RefundOutcome refund(PaymentIntentEntity intent, RefundEntity refund) {
         requireConfigured();
         String paymentIntent = paymentIntentOf(intent);
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("payment_intent", paymentIntent);
         form.add("amount", String.valueOf(refund.getAmount()));
+        form.add("metadata[local_refund_id]", refund.getId().toString());
         try {
             byte[] response = restClient.post()
                     .uri("/v1/refunds")
@@ -92,12 +93,77 @@ public class StripeProvider implements PaymentProvider {
             if (node.path("id").asString("").isBlank()) {
                 throw unavailable(null);
             }
+            return mapRefund(node);
         } catch (HttpClientErrorException exception) {
             log.warn("Stripe 退款失败: status={}", exception.getStatusCode().value());
             throw unavailable(exception);
         } catch (RestClientException exception) {
             throw unavailable(exception);
         }
+    }
+
+    @Override
+    public java.util.Optional<RefundOutcome> queryRefund(PaymentIntentEntity intent,
+                                                         RefundEntity refund) {
+        requireConfigured();
+        if (refund.getProviderReference() != null && !refund.getProviderReference().isBlank()) {
+            return queryRefundById(refund.getProviderReference());
+        }
+        try {
+            String paymentIntent = paymentIntentOf(intent);
+            byte[] response = restClient.get()
+                    .uri(uriBuilder -> uriBuilder.path("/v1/refunds")
+                            .queryParam("payment_intent", paymentIntent)
+                            .queryParam("limit", 100)
+                            .build())
+                    .header("Authorization", "Bearer " + secretKey)
+                    .retrieve()
+                    .body(byte[].class);
+            JsonNode root = MAPPER.readTree(response == null ? "{}"
+                    : new String(response, java.nio.charset.StandardCharsets.UTF_8));
+            for (JsonNode node : root.path("data")) {
+                if (refund.getId().toString().equals(
+                        node.path("metadata").path("local_refund_id").asString(""))) {
+                    return java.util.Optional.of(mapRefund(node));
+                }
+            }
+            return java.util.Optional.empty();
+        } catch (HttpClientErrorException.NotFound exception) {
+            return java.util.Optional.empty();
+        } catch (RestClientException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    private java.util.Optional<RefundOutcome> queryRefundById(String refundId) {
+        try {
+            byte[] response = restClient.get()
+                    .uri("/v1/refunds/{id}", refundId)
+                    .header("Authorization", "Bearer " + secretKey)
+                    .retrieve()
+                    .body(byte[].class);
+            JsonNode node = MAPPER.readTree(response == null ? "{}"
+                    : new String(response, java.nio.charset.StandardCharsets.UTF_8));
+            if (node.path("id").asString("").isBlank()) {
+                return java.util.Optional.empty();
+            }
+            return java.util.Optional.of(mapRefund(node));
+        } catch (HttpClientErrorException.NotFound exception) {
+            return java.util.Optional.empty();
+        } catch (RestClientException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    private static RefundOutcome mapRefund(JsonNode node) {
+        String id = node.path("id").asString("");
+        String status = node.path("status").asString("");
+        com.barezen.saas.payment.refund.RefundStatus mapped = switch (status) {
+            case "succeeded" -> com.barezen.saas.payment.refund.RefundStatus.SUCCEEDED;
+            case "failed", "canceled" -> com.barezen.saas.payment.refund.RefundStatus.FAILED;
+            default -> com.barezen.saas.payment.refund.RefundStatus.PENDING;
+        };
+        return new RefundOutcome(mapped, id);
     }
 
     private String paymentIntentOf(PaymentIntentEntity intent) {

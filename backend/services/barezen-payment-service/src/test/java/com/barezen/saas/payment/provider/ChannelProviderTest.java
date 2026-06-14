@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.barezen.saas.payment.intent.PaymentIntentEntity;
+import com.barezen.saas.payment.refund.RefundEntity;
+import com.barezen.saas.payment.refund.RefundStatus;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -37,8 +39,13 @@ class ChannelProviderTest {
         server.createContext("/gateway.do", exchange -> {
             String requestBody = new String(exchange.getRequestBody().readAllBytes(),
                     StandardCharsets.UTF_8);
-            if (requestBody.contains("alipay.trade.refund")) {
-                respond(exchange, "{\"alipay_trade_refund_response\":{\"code\":\"10000\"}}");
+            if (requestBody.contains("alipay.trade.fastpay.refund.query")) {
+                respond(exchange, "{\"alipay_trade_fastpay_refund_query_response\":"
+                        + "{\"code\":\"10000\",\"refund_amount\":\"10.00\","
+                        + "\"trade_no\":\"trade_1\"}}");
+            } else if (requestBody.contains("alipay.trade.refund")) {
+                respond(exchange, "{\"alipay_trade_refund_response\":"
+                        + "{\"code\":\"10000\",\"trade_no\":\"trade_1\"}}");
             } else {
                 respond(exchange,
                         "{\"alipay_trade_query_response\":{\"trade_status\":\"TRADE_SUCCESS\"}}");
@@ -52,7 +59,7 @@ class ChannelProviderTest {
         server.createContext("/v3/pay/transactions/out-trade-no", exchange ->
                 respond(exchange, "{\"trade_state\":\"SUCCESS\"}"));
         server.createContext("/v3/refund/domestic/refunds", exchange ->
-                respond(exchange, "{\"status\":\"SUCCESS\"}"));
+                respond(exchange, "{\"status\":\"SUCCESS\",\"refund_id\":\"wx_refund_1\"}"));
         server.start();
     }
 
@@ -171,8 +178,30 @@ class ChannelProviderTest {
         refund.setId(UUID.randomUUID());
         refund.setAmount(1000);
 
-        alipay.refund(intent(), refund);
-        wechat.refund(intent(), refund);
+        RefundOutcome alipayOutcome = alipay.refund(intent(), refund);
+        RefundOutcome wechatOutcome = wechat.refund(intent(), refund);
+        assertEquals(RefundStatus.SUCCEEDED, alipayOutcome.status());
+        assertEquals(RefundStatus.SUCCEEDED, wechatOutcome.status());
+    }
+
+    @Test
+    void queriesAlipayAndWechatRefund() {
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        AlipayProvider alipay = new AlipayProvider("2021000000000000", privateKey, publicKey,
+                "https://example.com/notify", base + "/gateway.do");
+        WechatProvider wechat = new WechatProvider("1900000001", "wx1", "SERIAL123",
+                privateKey, "https://example.com/notify", "", "", base);
+        RefundEntity refund = new RefundEntity();
+        refund.setId(UUID.randomUUID());
+        refund.setAmount(1000);
+
+        Optional<RefundOutcome> alipayOutcome = alipay.queryRefund(intent(), refund);
+        Optional<RefundOutcome> wechatOutcome = wechat.queryRefund(intent(), refund);
+
+        assertTrue(alipayOutcome.isPresent());
+        assertEquals(RefundStatus.SUCCEEDED, alipayOutcome.get().status());
+        assertTrue(wechatOutcome.isPresent());
+        assertEquals("wx_refund_1", wechatOutcome.get().providerReference());
     }
 
     private static PaymentIntentEntity intent() {

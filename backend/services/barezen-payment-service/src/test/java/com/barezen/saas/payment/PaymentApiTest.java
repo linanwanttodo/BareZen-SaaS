@@ -10,12 +10,19 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import com.barezen.saas.payment.refund.RefundEntity;
+import com.barezen.saas.payment.refund.RefundRepository;
+import com.barezen.saas.payment.refund.RefundStatus;
+import com.barezen.saas.payment.service.PaymentService;
+import com.barezen.saas.payment.service.RefundReconciliationService;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import tools.jackson.core.type.TypeReference;
@@ -60,6 +67,15 @@ class PaymentApiTest {
 
     @LocalServerPort
     private int serverPort;
+
+    @Autowired
+    private RefundRepository refundRepository;
+
+    @Autowired
+    private PaymentService paymentService;
+
+    @Autowired
+    private RefundReconciliationService reconciliationService;
 
     @Test
     void createsIntentWithRequiresConfirmationStatus() throws Exception {
@@ -259,6 +275,34 @@ class PaymentApiTest {
     }
 
     @Test
+    void pendingReservationCountsTowardRefundableAmount() throws Exception {
+        String intentId = createConfirmedIntent(1000L);
+        insertPendingRefund(intentId, 400L);
+
+        HttpResponse<String> tooMuch = post(BASE + "/intents/" + intentId + "/refunds",
+                refundBody(700L, "too-much", uniqueKey()));
+        assertEquals(400, tooMuch.statusCode(), tooMuch.body());
+
+        HttpResponse<String> allowed = post(BASE + "/intents/" + intentId + "/refunds",
+                refundBody(600L, "remaining", uniqueKey()));
+        assertEquals(200, allowed.statusCode(), allowed.body());
+    }
+
+    @Test
+    void reconcilesPendingRefundThroughChannelQuery() throws Exception {
+        String intentId = createConfirmedIntent(1000L);
+        String refundId = insertPendingRefund(intentId, 400L);
+
+        assertEquals(1, reconciliationService.reconcilePending());
+
+        assertEquals(RefundStatus.SUCCEEDED,
+                refundRepository.findById(UUID.fromString(refundId)).orElseThrow().getStatus());
+        Map<String, Object> intent = dataOf(get(BASE + "/intents/" + intentId).body());
+        assertEquals("PARTIALLY_REFUNDED", intent.get("status"));
+        assertEquals(400L, ((Number) intent.get("refundedAmount")).longValue());
+    }
+
+    @Test
     void refundExceedingAmountReturnsInvalidArgument() throws Exception {
         String intentId = createConfirmedIntent(1000L);
 
@@ -324,6 +368,21 @@ class PaymentApiTest {
         assertEquals(404, confirm.statusCode(), confirm.body());
         assertEquals(404, refund.statusCode(), refund.body());
         assertEquals("COMMON_NOT_FOUND", errorOf(byId.body()).get("code"));
+    }
+
+    private String insertPendingRefund(String intentId, long amount) {
+        RefundEntity refund = new RefundEntity();
+        refund.setId(UUID.randomUUID());
+        refund.setPaymentIntentId(UUID.fromString(intentId));
+        refund.setAmount(amount);
+        refund.setReason("pending-test");
+        refund.setIdempotencyKey(uniqueKey());
+        refund.setStatus(RefundStatus.PENDING);
+        refund.setRetryCount(0);
+        refund.setNextRetryAt(Instant.now().minusSeconds(1));
+        refund.setCreatedAt(Instant.now());
+        refundRepository.saveAndFlush(refund);
+        return refund.getId().toString();
     }
 
     private String createIntent(UUID tenantId, UUID customerId, long amount) throws Exception {

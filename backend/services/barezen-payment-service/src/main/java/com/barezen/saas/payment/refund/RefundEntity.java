@@ -38,6 +38,9 @@ public class RefundEntity {
     @Column(name = "idempotency_key", nullable = false, unique = true, length = 100)
     private String idempotencyKey;
 
+    @Column(name = "provider_reference", length = 100)
+    private String providerReference;
+
     @Column(name = "last_error", length = 300)
     private String lastError;
 
@@ -80,6 +83,14 @@ public class RefundEntity {
 
     public void setStatus(RefundStatus status) {
         this.status = status;
+    }
+
+    public String getProviderReference() {
+        return providerReference;
+    }
+
+    public void setProviderReference(String providerReference) {
+        this.providerReference = providerReference;
     }
 
     public String getLastError() {

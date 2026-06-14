@@ -23,9 +23,17 @@ public interface PaymentProvider {
     String confirm(PaymentIntentEntity intent, String providerReference);
 
     /**
-     * 发起退款。
+     * 发起退款。渠道以退款 ID 作为幂等键，重复调用必须返回同一笔退款。
      */
-    void refund(PaymentIntentEntity intent, RefundEntity refund);
+    RefundOutcome refund(PaymentIntentEntity intent, RefundEntity refund);
+
+    /**
+     * 查询渠道退款结果。渠道不支持或查无记录时返回空。
+     */
+    default Optional<RefundOutcome> queryRefund(PaymentIntentEntity intent,
+                                                RefundEntity refund) {
+        return Optional.empty();
+    }
 
     /**
      * 创建渠道支付。手工渠道不支持，默认返回空。

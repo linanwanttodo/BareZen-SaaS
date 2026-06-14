@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.payment.intent.PaymentIntentEntity;
+import com.barezen.saas.payment.refund.RefundEntity;
+import com.barezen.saas.payment.refund.RefundStatus;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +21,9 @@ import org.junit.jupiter.api.Test;
  * Stripe 渠道协议测试，使用本地 HTTP 桩，不访问真实 Stripe。
  */
 class StripeProviderTest {
+
+    private static final UUID LOCAL_REFUND_ID =
+            UUID.fromString("00000000-0000-0000-0000-00000000b001");
 
     private HttpServer server;
     private StripeProvider provider;
@@ -45,11 +50,19 @@ class StripeProviderTest {
             exchange.getResponseBody().write(body);
             exchange.close();
         });
+        server.createContext("/v1/refunds/re_test_1", exchange ->
+                respond(exchange, "{\"id\":\"re_test_1\",\"status\":\"succeeded\"}"));
         server.createContext("/v1/refunds", exchange -> {
-            String requestBody = new String(exchange.getRequestBody().readAllBytes(),
-                    StandardCharsets.UTF_8);
-            assertTrue(requestBody.contains("payment_intent=pi_test_1"));
-            respond(exchange, "{\"id\":\"re_test_1\",\"status\":\"succeeded\"}");
+            if ("POST".equals(exchange.getRequestMethod())) {
+                String requestBody = new String(exchange.getRequestBody().readAllBytes(),
+                        StandardCharsets.UTF_8);
+                assertTrue(requestBody.contains("payment_intent=pi_test_1"));
+                assertTrue(requestBody.contains("local_refund_id"));
+                respond(exchange, "{\"id\":\"re_test_1\",\"status\":\"succeeded\"}");
+            } else {
+                respond(exchange, "{\"data\":[{\"id\":\"re_test_1\",\"status\":\"succeeded\","
+                        + "\"metadata\":{\"local_refund_id\":\"" + LOCAL_REFUND_ID + "\"}}]}");
+            }
         });
         server.start();
         provider = new StripeProvider("sk_test_local", "whsec_test_local",
@@ -146,7 +159,32 @@ class StripeProviderTest {
         refund.setId(UUID.randomUUID());
         refund.setAmount(500);
 
-        provider.refund(intent, refund);
+        RefundOutcome outcome = provider.refund(intent, refund);
+
+        assertEquals(RefundStatus.SUCCEEDED, outcome.status());
+        assertEquals("re_test_1", outcome.providerReference());
+    }
+
+    @Test
+    void queriesRefundByProviderReferenceAndLocalMetadata() {
+        PaymentIntentEntity intent = intent();
+        intent.setProviderReference("cs_test_1");
+        RefundEntity byReference = new RefundEntity();
+        byReference.setId(LOCAL_REFUND_ID);
+        byReference.setAmount(500);
+        byReference.setProviderReference("re_test_1");
+
+        Optional<RefundOutcome> queriedByReference =
+                provider.queryRefund(intent, byReference);
+        assertTrue(queriedByReference.isPresent());
+        assertEquals(RefundStatus.SUCCEEDED, queriedByReference.get().status());
+
+        RefundEntity byMetadata = new RefundEntity();
+        byMetadata.setId(LOCAL_REFUND_ID);
+        byMetadata.setAmount(500);
+        Optional<RefundOutcome> queriedByMetadata = provider.queryRefund(intent, byMetadata);
+        assertTrue(queriedByMetadata.isPresent());
+        assertEquals("re_test_1", queriedByMetadata.get().providerReference());
     }
 
     private static void respond(com.sun.net.httpserver.HttpExchange exchange, String json)

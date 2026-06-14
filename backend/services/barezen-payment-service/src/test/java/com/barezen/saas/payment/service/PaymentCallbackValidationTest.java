@@ -40,8 +40,7 @@ class PaymentCallbackValidationTest {
     @BeforeEach
     void setUp() {
         service = new PaymentService(intentRepository, refundRepository,
-                Map.of("alipay", provider), publisher, mock(RefundFailureRecorder.class),
-                mock(RefundRegistrationService.class));
+                Map.of("alipay", provider), publisher, mock(RefundStateService.class));
         intent = new PaymentIntentEntity();
         intent.setId(UUID.randomUUID());
         intent.setTenantId(UUID.randomUUID());

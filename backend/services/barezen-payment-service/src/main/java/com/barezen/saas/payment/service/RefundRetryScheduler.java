@@ -14,9 +14,12 @@ public class RefundRetryScheduler {
     private static final Logger log = LoggerFactory.getLogger(RefundRetryScheduler.class);
 
     private final RefundRetryService refundRetryService;
+    private final RefundReconciliationService reconciliationService;
 
-    public RefundRetryScheduler(RefundRetryService refundRetryService) {
+    public RefundRetryScheduler(RefundRetryService refundRetryService,
+                                RefundReconciliationService reconciliationService) {
         this.refundRetryService = refundRetryService;
+        this.reconciliationService = reconciliationService;
     }
 
     @Scheduled(fixedDelayString = "${barezen.payment.refund-retry-interval-ms:60000}",
@@ -24,8 +27,9 @@ public class RefundRetryScheduler {
     public void retryDueRefunds() {
         try {
             int retried = refundRetryService.retryDueRefunds();
-            if (retried > 0) {
-                log.info("本轮自动重试失败退款 {} 条", retried);
+            int reconciled = reconciliationService.reconcilePending();
+            if (retried > 0 || reconciled > 0) {
+                log.info("本轮退款处理: 重试 {} 条, 对账 {} 条", retried, reconciled);
             }
         } catch (RuntimeException exception) {
             log.error("退款自动重试扫描失败，等待下一轮", exception);

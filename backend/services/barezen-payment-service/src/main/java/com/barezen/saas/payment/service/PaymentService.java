@@ -9,9 +9,11 @@ import com.barezen.saas.payment.messaging.PaymentEventPublisher;
 import com.barezen.saas.payment.provider.PaymentInitiation;
 import com.barezen.saas.payment.provider.PaymentNotification;
 import com.barezen.saas.payment.provider.PaymentProvider;
+import com.barezen.saas.payment.provider.RefundOutcome;
 import com.barezen.saas.payment.provider.ProviderCheckout;
 import com.barezen.saas.payment.refund.RefundEntity;
 import com.barezen.saas.payment.refund.RefundRepository;
+import com.barezen.saas.payment.refund.RefundRetryPolicy;
 import com.barezen.saas.payment.refund.RefundStatus;
 import com.barezen.saas.payment.web.ConfirmPaymentIntentRequest;
 import com.barezen.saas.payment.web.CreatePaymentIntentRequest;
@@ -21,6 +23,7 @@ import com.barezen.saas.payment.web.PaymentIntentView;
 import com.barezen.saas.payment.web.RefundView;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -37,25 +40,25 @@ public class PaymentService {
     private static final String DEFAULT_PROVIDER = "manual";
     private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
 
+    private static final org.slf4j.Logger log =
+            org.slf4j.LoggerFactory.getLogger(PaymentService.class);
+
     private final PaymentIntentRepository paymentIntentRepository;
     private final RefundRepository refundRepository;
     private final Map<String, PaymentProvider> paymentProviders;
     private final PaymentEventPublisher paymentEventPublisher;
-    private final RefundFailureRecorder refundFailureRecorder;
-    private final RefundRegistrationService refundRegistrationService;
+    private final RefundStateService refundStateService;
 
     public PaymentService(PaymentIntentRepository paymentIntentRepository,
                           RefundRepository refundRepository,
                           Map<String, PaymentProvider> paymentProviders,
                           PaymentEventPublisher paymentEventPublisher,
-                          RefundFailureRecorder refundFailureRecorder,
-                          RefundRegistrationService refundRegistrationService) {
+                          RefundStateService refundStateService) {
         this.paymentIntentRepository = paymentIntentRepository;
         this.refundRepository = refundRepository;
         this.paymentProviders = paymentProviders;
         this.paymentEventPublisher = paymentEventPublisher;
-        this.refundFailureRecorder = refundFailureRecorder;
-        this.refundRegistrationService = refundRegistrationService;
+        this.refundStateService = refundStateService;
     }
 
     /**
@@ -301,92 +304,118 @@ public class PaymentService {
     }
 
     /**
-     * 创建退款。累计退款不得超过原金额，同一幂等键返回已有退款。
+     * 创建退款。先预占额度并落 PENDING，再调用渠道；渠道结果由状态机收敛。
      */
-    @Transactional
     public RefundView createRefund(UUID paymentIntentId, CreateRefundRequest request) {
-        PaymentIntentEntity intent = requireIntentForUpdate(paymentIntentId);
+        if (request == null) {
+            throw invalid("request", "请求体不能为空");
+        }
         long amount = PaymentRules.requireAmount(request.amount());
         String reason = PaymentRules.normalizeReason(request.reason());
         String idempotencyKey = PaymentRules.requireIdempotencyKey(request.idempotencyKey());
 
-        RefundEntity existing = refundRepository.findByIdempotencyKey(idempotencyKey)
-                .orElse(null);
-        if (existing != null) {
-            if (!existing.getPaymentIntentId().equals(intent.getId())
-                    || existing.getAmount() != amount) {
-                throw new BareZenException(CommonErrorCode.CONFLICT,
-                        "幂等键已被使用",
-                        Map.of("idempotencyKey", "该幂等键已用于其他退款或金额不一致"));
+        RefundStateService.Reservation reservation = refundStateService.reserve(
+                paymentIntentId, amount, reason, idempotencyKey);
+        RefundEntity refund = reservation.refund();
+        if (refund.getStatus() == RefundStatus.SUCCEEDED) {
+            return toView(refund);
+        }
+
+        PaymentIntentEntity intent = requireIntent(paymentIntentId);
+        PaymentProvider provider = requireProvider(intent.getProvider());
+        if (reservation.replayed()) {
+            // 重放同一幂等键：先查询渠道，避免幂等键过期后重复退款
+            try {
+                Optional<RefundOutcome> existing = provider.queryRefund(intent, refund);
+                if (existing.isPresent()) {
+                    return applyRefundOutcome(intent, refund, existing.get());
+                }
+            } catch (RuntimeException exception) {
+                log.warn("退款状态查询失败，等待对账: refundId={}", refund.getId());
+                return toView(refundStateService.markPending(refund.getId(), null,
+                        "渠道退款状态查询失败"));
             }
-            if (existing.getStatus() == RefundStatus.SUCCEEDED) {
-                return toView(existing);
-            }
         }
 
-        if (!PaymentRules.canRefund(intent.getStatus())) {
-            throw invalid("status", "只有已支付或部分退款的支付可以退款");
-        }
-        long refunded = refundRepository.sumAmountByPaymentIntentIdAndStatus(
-                intent.getId(), RefundStatus.SUCCEEDED);
-        if (amount > intent.getAmount() - refunded) {
-            throw invalid("amount", "退款金额不能超过可退金额");
-        }
-
-        Instant now = Instant.now();
-        RefundEntity refund;
-        if (existing != null) {
-            refund = existing;
-        } else {
-            refund = new RefundEntity();
-            refund.setId(UUID.randomUUID());
-            refund.setPaymentIntentId(intent.getId());
-            refund.setAmount(amount);
-            refund.setReason(reason);
-            refund.setIdempotencyKey(idempotencyKey);
-            refund.setCreatedAt(now);
-        }
-
-        refundRegistrationService.reserve(refund);
         try {
-            requireProvider(intent.getProvider()).refund(intent, refund);
+            return applyRefundOutcome(intent, refund, provider.refund(intent, refund));
+        } catch (BareZenException exception) {
+            if (exception.errorCode() == CommonErrorCode.SERVICE_UNAVAILABLE) {
+                return toView(refundStateService.markPending(refund.getId(), null,
+                        exception.getMessage()));
+            }
+            return toView(refundStateService.markFailed(paymentIntentId, refund.getId(),
+                    exception.getMessage(), true));
         } catch (RuntimeException exception) {
-            String message = exception instanceof BareZenException bareZen
-                    ? bareZen.getMessage() : "渠道退款失败";
-            refundFailureRecorder.record(intent, refund.getId(), amount, reason,
-                    idempotencyKey, message);
-            if (exception instanceof BareZenException bareZen) {
-                throw bareZen;
-            }
-            throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
-                    "退款渠道暂时不可用", Map.of("provider", intent.getProvider()), exception);
+            return toView(refundStateService.markPending(refund.getId(), null,
+                    "渠道退款状态未知"));
         }
-        refund.setStatus(RefundStatus.SUCCEEDED);
-        refund.setLastError(null);
-        refund.setRetryCount(0);
-        refund.setNextRetryAt(null);
-        try {
-            refundRepository.saveAndFlush(refund);
-        } catch (DataIntegrityViolationException exception) {
-            RefundEntity raced = refundRepository.findByIdempotencyKey(idempotencyKey)
-                    .orElse(null);
-            if (raced == null) {
-                throw exception;
-            }
-            if (!raced.getPaymentIntentId().equals(intent.getId())
-                    || raced.getAmount() != amount) {
-                throw new BareZenException(CommonErrorCode.CONFLICT,
-                        "幂等键已被使用",
-                        Map.of("idempotencyKey", "该幂等键已用于其他退款或金额不一致"));
-            }
-            return toView(raced);
-        }
+    }
 
-        intent.setStatus(PaymentRules.refundedStatus(intent.getAmount(), refunded + amount));
-        intent.setUpdatedAt(now);
-        paymentIntentRepository.save(intent);
-        paymentEventPublisher.publishRefundSucceeded(intent, refund, refunded + amount);
-        return toView(refund);
+    /**
+     * 对账单条 PENDING 退款：查询渠道最终状态，查无记录且超过等待期时幂等重试。
+     */
+    public void reconcileRefund(UUID refundId) {
+        RefundEntity refund = refundRepository.findById(refundId).orElse(null);
+        if (refund == null || refund.getStatus() != RefundStatus.PENDING) {
+            return;
+        }
+        PaymentIntentEntity intent = requireIntent(refund.getPaymentIntentId());
+        PaymentProvider provider = requireProvider(intent.getProvider());
+        Optional<RefundOutcome> queried;
+        try {
+            queried = provider.queryRefund(intent, refund);
+        } catch (RuntimeException exception) {
+            log.warn("退款对账查询失败，稍后重试: refundId={}", refundId);
+            refundStateService.markPending(refundId, null, "渠道退款状态查询失败");
+            return;
+        }
+        if (queried.isPresent()) {
+            if (queried.get().status() == RefundStatus.PENDING
+                    && refund.getCreatedAt().isBefore(
+                            Instant.now().minus(java.time.Duration.ofHours(24)))) {
+                refundStateService.markFailed(intent.getId(), refundId,
+                        "渠道处理超时，需人工核对", false);
+                return;
+            }
+            applyRefundOutcome(intent, refund, queried.get());
+            return;
+        }
+        if (refund.getCreatedAt().isBefore(Instant.now().minus(
+                java.time.Duration.ofHours(24)))) {
+            refundStateService.markFailed(intent.getId(), refundId,
+                    "渠道退款状态未知，需人工核对", false);
+            return;
+        }
+        if (refund.getRetryCount() >= RefundRetryPolicy.MAX_AUTO_RETRIES + 1) {
+            refundStateService.markFailed(intent.getId(), refundId,
+                    "渠道退款状态未知，需人工核对", false);
+            return;
+        }
+        try {
+            applyRefundOutcome(intent, refund, provider.refund(intent, refund));
+        } catch (BareZenException exception) {
+            if (exception.errorCode() == CommonErrorCode.SERVICE_UNAVAILABLE) {
+                refundStateService.markPending(refundId, null, exception.getMessage());
+            } else {
+                refundStateService.markFailed(intent.getId(), refundId,
+                        exception.getMessage(), true);
+            }
+        } catch (RuntimeException exception) {
+            refundStateService.markPending(refundId, null, "渠道退款状态未知");
+        }
+    }
+
+    private RefundView applyRefundOutcome(PaymentIntentEntity intent, RefundEntity refund,
+                                          RefundOutcome outcome) {
+        return switch (outcome.status()) {
+            case SUCCEEDED -> toView(refundStateService.finalizeSuccess(
+                    intent.getId(), refund.getId(), outcome.providerReference()));
+            case PENDING -> toView(refundStateService.markPending(
+                    refund.getId(), outcome.providerReference(), null));
+            case FAILED -> toView(refundStateService.markFailed(
+                    intent.getId(), refund.getId(), "渠道退款失败", true));
+        };
     }
 
     /**

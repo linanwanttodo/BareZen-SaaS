@@ -85,7 +85,7 @@ public class WechatProvider implements PaymentProvider {
     }
 
     @Override
-    public void refund(PaymentIntentEntity intent, RefundEntity refund) {
+    public RefundOutcome refund(PaymentIntentEntity intent, RefundEntity refund) {
         requireConfigured();
         String path = "/v3/refund/domestic/refunds";
         String body = "{\"out_trade_no\":\"" + intent.getId()
@@ -105,14 +105,47 @@ public class WechatProvider implements PaymentProvider {
             JsonNode node = MAPPER.readTree(response == null ? "{}"
                     : new String(response, StandardCharsets.UTF_8));
             String status = node.path("status").asString("");
-            if (!"SUCCESS".equals(status) && !"PROCESSING".equals(status)) {
-                log.warn("微信支付退款失败: status={}", status);
-                throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
-                        "微信支付退款失败", Map.of("provider", NAME));
+            String refundId = node.path("refund_id").asString("");
+            if ("SUCCESS".equals(status)) {
+                return RefundOutcome.succeeded(refundId);
             }
+            if ("PROCESSING".equals(status)) {
+                return RefundOutcome.pending(refundId);
+            }
+            log.warn("微信支付退款失败: status={}", status);
+            throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
+                    "微信支付退款失败", Map.of("provider", NAME));
         } catch (HttpClientErrorException exception) {
             log.warn("微信支付退款失败: http={}", exception.getStatusCode().value());
             throw unavailable(exception);
+        } catch (RestClientException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    @Override
+    public Optional<RefundOutcome> queryRefund(PaymentIntentEntity intent, RefundEntity refund) {
+        requireConfigured();
+        String path = "/v3/refund/domestic/refunds/" + refund.getId();
+        String authorization = authorization("GET", path, "");
+        try {
+            byte[] response = restClient.get()
+                    .uri(apiBase + path)
+                    .header("Authorization", authorization)
+                    .retrieve()
+                    .body(byte[].class);
+            JsonNode node = MAPPER.readTree(response == null ? "{}"
+                    : new String(response, StandardCharsets.UTF_8));
+            String status = node.path("status").asString("");
+            String refundId = node.path("refund_id").asString("");
+            return switch (status) {
+                case "SUCCESS" -> Optional.of(RefundOutcome.succeeded(refundId));
+                case "PROCESSING" -> Optional.of(RefundOutcome.pending(refundId));
+                case "CLOSED", "ABNORMAL" -> Optional.of(RefundOutcome.failed(refundId));
+                default -> Optional.empty();
+            };
+        } catch (HttpClientErrorException.NotFound exception) {
+            return Optional.empty();
         } catch (RestClientException exception) {
             throw unavailable(exception);
         }
