@@ -12,7 +12,7 @@ import {
   getPaymentIntents,
 } from "@barezen/api-client";
 import type { PaymentIntentView } from "@barezen/shared-types";
-import { PlatformApiError, formatMinorAmount } from "@barezen/shared-utils";
+import { PlatformApiError, formatMinorAmount, minorUnitFactor } from "@barezen/shared-utils";
 import { StateBlock, StatusLabel } from "@barezen/ui";
 import { readSession } from "@/auth";
 
@@ -25,6 +25,7 @@ const paymentPage = ref(0);
 const paymentPageSize = 20;
 const amountYuan = ref("99.00");
 const description = ref("本地演示支付");
+const refundAmountYuan = ref("");
 const actionError = ref("");
 const submitting = ref(false);
 
@@ -119,19 +120,43 @@ async function confirm(intent: PaymentIntentView): Promise<void> {
   }
 }
 
+function refundAmountOf(intent: PaymentIntentView): number {
+  const raw = refundAmountYuan.value.trim();
+  if (!raw) {
+    return remainingOf(intent);
+  }
+  const yuan = Number(raw);
+  if (!Number.isFinite(yuan) || yuan <= 0) {
+    throw new Error("退款金额必须大于 0");
+  }
+  const amount = Math.round(yuan * minorUnitFactor(intent.currency));
+  if (amount > remainingOf(intent)) {
+    throw new Error("退款金额不能超过剩余可退金额");
+  }
+  return amount;
+}
+
 async function refund(intent: PaymentIntentView): Promise<void> {
   actionError.value = "";
+  let amount: number;
+  try {
+    amount = refundAmountOf(intent);
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : "退款金额不合法";
+    return;
+  }
   try {
     await createRefund(
       apiBase,
       intent.id,
       {
-        amount: remainingOf(intent),
+        amount,
         reason: "本地演示退款",
         idempotencyKey: newKey("refund"),
       },
       token(),
     );
+    refundAmountYuan.value = "";
     await load();
   } catch (error) {
     actionError.value = error instanceof PlatformApiError ? error.message : "退款失败";
@@ -184,6 +209,13 @@ function formatTime(value: string): string {
       <button type="submit" :disabled="submitting">创建支付</button>
     </form>
 
+    <div class="payment-form">
+      <label>
+        <span>退款金额（元，留空退剩余）</span>
+        <input v-model="refundAmountYuan" type="number" min="0" step="0.01" />
+      </label>
+    </div>
+
     <p v-if="actionError" class="form-error" role="alert">{{ actionError }}</p>
 
     <StateBlock v-if="state === 'idle'" kind="empty" title="输入客户 ID 后查询支付" />
@@ -223,7 +255,7 @@ function formatTime(value: string): string {
                 && remainingOf(intent) > 0"
               type="button"
               class="danger"
-              @click="confirmThen(() => refund(intent), `退款 ${formatAmount(remainingOf(intent), intent.currency)}？该操作立即执行。`)"
+              @click="confirmThen(() => refund(intent), '确认退款？留空退剩余金额，填写则按部分退款。该操作立即执行。')"
             >
               退款
             </button>
