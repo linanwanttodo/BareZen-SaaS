@@ -7,6 +7,8 @@ target/
 ### IntelliJ IDEA ###
 .idea/modules.xml
 .idea/encodings.xml
+.idea/dataSources.xml
+.idea/db-forest-config.xml
 .idea/jarRepositories.xml
 .idea/compiler.xml
 .idea/libraries/
