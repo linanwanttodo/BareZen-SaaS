@@ -304,6 +304,24 @@ class GatewayAuthFilterTest {
     }
 
     @Test
+    void openApiRateLimitAppliesBeforeKeyVerification() {
+        GatewayAuthFilter filter = apiKeyFilter(1);
+        GatewayFilterChain chain = exchange -> Mono.empty();
+
+        ServerWebExchange first = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/open-api/v1/me")
+                        .header("X-Api-Key", "invalid-key").build());
+        filter.filter(first, chain).block();
+        assertEquals(HttpStatus.UNAUTHORIZED, first.getResponse().getStatusCode());
+
+        ServerWebExchange second = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/open-api/v1/me")
+                        .header("X-Api-Key", "invalid-key").build());
+        filter.filter(second, chain).block();
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, second.getResponse().getStatusCode());
+    }
+
+    @Test
     void openApiRateLimitReturnsTooManyRequests() {
         GatewayAuthFilter filter = apiKeyFilter(1);
         GatewayFilterChain chain = exchange -> Mono.empty();

@@ -34,6 +34,14 @@ public class ApiKeyRateLimiter {
         }
         long now = System.currentTimeMillis();
         long threshold = now - WINDOW_MILLIS;
+        if (windows.size() > 10_000) {
+            windows.entrySet().removeIf(entry -> {
+                synchronized (entry.getValue()) {
+                    return entry.getValue().isEmpty()
+                            || entry.getValue().peekFirst() < threshold;
+                }
+            });
+        }
         Deque<Long> window = windows.computeIfAbsent(key, ignored -> new ArrayDeque<>());
         synchronized (window) {
             while (!window.isEmpty() && window.peekFirst() < threshold) {

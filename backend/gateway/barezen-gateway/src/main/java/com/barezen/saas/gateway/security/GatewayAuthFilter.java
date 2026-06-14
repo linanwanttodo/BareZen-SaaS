@@ -121,12 +121,13 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
         if (apiKey == null) {
             return unauthorized(exchange);
         }
+        // 限流在验签之前：无效 Key 的爆破同样受每分钟配额约束
+        if (!rateLimiter.allow(apiKeyClientKey(exchange, apiKey))) {
+            return tooManyRequests(exchange);
+        }
         return apiKeyVerifier.verify(apiKey)
                 .flatMap(optional -> optional
                         .map(identity -> {
-                            if (!rateLimiter.allow(identity.applicationId().toString())) {
-                                return tooManyRequests(exchange);
-                            }
                             return chain.filter(exchange.mutate()
                                 .request(builder -> builder.headers(headers -> {
                                     headers.remove(USER_HEADER);
@@ -141,6 +142,13 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                                 .build());
                         })
                         .orElseGet(() -> unauthorized(exchange)));
+    }
+
+    private static String apiKeyClientKey(ServerWebExchange exchange, String apiKey) {
+        String address = exchange.getRequest().getRemoteAddress() == null
+                ? "unknown"
+                : exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
+        return address + ":" + Integer.toHexString(apiKey.hashCode());
     }
 
     private static String apiKeyOf(HttpHeaders headers) {
