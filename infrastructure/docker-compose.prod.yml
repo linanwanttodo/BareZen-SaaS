@@ -1,0 +1,74 @@
+# 生产覆盖文件：与 docker-compose.yml 叠加使用。
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+#     --profile infra --profile backend up -d
+# 所有密钥必须来自环境文件或密钥管理，不在仓库内提供默认值。
+x-prod-env: &prod-env
+  SPRING_PROFILES_ACTIVE: prod
+  BAREZEN_INTERNAL_TOKEN: ${BAREZEN_INTERNAL_TOKEN:?set in .env}
+  BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS: ${BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS:?set in .env}
+
+services:
+  gateway:
+    environment:
+      <<: *prod-env
+
+  identity-service:
+    environment:
+      <<: *prod-env
+
+  tenant-service:
+    environment:
+      <<: *prod-env
+
+  catalog-service:
+    environment:
+      <<: *prod-env
+
+  subscription-service:
+    environment:
+      <<: *prod-env
+
+  payment-service:
+    environment:
+      <<: *prod-env
+      BAREZEN_PAYMENTS_STRIPE_SECRET_KEY: ${BAREZEN_PAYMENTS_STRIPE_SECRET_KEY:-}
+      BAREZEN_PAYMENTS_STRIPE_WEBHOOK_SECRET: ${BAREZEN_PAYMENTS_STRIPE_WEBHOOK_SECRET:-}
+      BAREZEN_PAYMENTS_ALIPAY_APP_ID: ${BAREZEN_PAYMENTS_ALIPAY_APP_ID:-}
+      BAREZEN_PAYMENTS_ALIPAY_PRIVATE_KEY: ${BAREZEN_PAYMENTS_ALIPAY_PRIVATE_KEY:-}
+      BAREZEN_PAYMENTS_ALIPAY_PUBLIC_KEY: ${BAREZEN_PAYMENTS_ALIPAY_PUBLIC_KEY:-}
+      BAREZEN_PAYMENTS_ALIPAY_NOTIFY_URL: ${BAREZEN_PAYMENTS_ALIPAY_NOTIFY_URL:-}
+      BAREZEN_PAYMENTS_WECHAT_MCH_ID: ${BAREZEN_PAYMENTS_WECHAT_MCH_ID:-}
+      BAREZEN_PAYMENTS_WECHAT_APP_ID: ${BAREZEN_PAYMENTS_WECHAT_APP_ID:-}
+      BAREZEN_PAYMENTS_WECHAT_SERIAL_NO: ${BAREZEN_PAYMENTS_WECHAT_SERIAL_NO:-}
+      BAREZEN_PAYMENTS_WECHAT_PRIVATE_KEY: ${BAREZEN_PAYMENTS_WECHAT_PRIVATE_KEY:-}
+      BAREZEN_PAYMENTS_WECHAT_NOTIFY_URL: ${BAREZEN_PAYMENTS_WECHAT_NOTIFY_URL:-}
+      BAREZEN_PAYMENTS_WECHAT_API_V3_KEY: ${BAREZEN_PAYMENTS_WECHAT_API_V3_KEY:-}
+      BAREZEN_PAYMENTS_WECHAT_PLATFORM_PUBLIC_KEY: ${BAREZEN_PAYMENTS_WECHAT_PLATFORM_PUBLIC_KEY:-}
+
+  billing-service:
+    environment:
+      <<: *prod-env
+
+  usage-service:
+    environment:
+      <<: *prod-env
+
+  entitlement-service:
+    environment:
+      <<: *prod-env
+
+  webhook-service:
+    environment:
+      <<: *prod-env
+
+  notification-service:
+    environment:
+      <<: *prod-env
+      BAREZEN_NOTIFICATION_PROVIDER: smtp
+      BAREZEN_NOTIFICATION_FROM: ${BAREZEN_NOTIFICATION_FROM:-no-reply@barezen.local}
+      BAREZEN_SMTP_HOST: ${BAREZEN_SMTP_HOST:?set in .env}
+      BAREZEN_SMTP_PORT: ${BAREZEN_SMTP_PORT:-587}
+      BAREZEN_SMTP_USERNAME: ${BAREZEN_SMTP_USERNAME:-}
+      BAREZEN_SMTP_PASSWORD: ${BAREZEN_SMTP_PASSWORD:-}
+      BAREZEN_SMTP_AUTH: ${BAREZEN_SMTP_AUTH:-true}
+      BAREZEN_SMTP_STARTTLS: ${BAREZEN_SMTP_STARTTLS:-true}

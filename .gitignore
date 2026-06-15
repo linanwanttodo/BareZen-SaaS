@@ -72,3 +72,7 @@ playwright-report/
 # 本地工具状态目录
 .mimosa/
 .v2c/
+
+# Python 脚本缓存
+__pycache__/
+*.pyc

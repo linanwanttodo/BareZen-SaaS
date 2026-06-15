@@ -31,11 +31,9 @@
 | 8080 | 网关 |
 | 5432 | PostgreSQL |
 | 5672 / 15672 | RabbitMQ |
-| 6379 | Redis |
 | 8848 / 9848 | Nacos |
 | 9090 | Prometheus |
 | 3000 | Grafana |
-| 4317 / 4318 | OTel Collector |
 | 5130 / 5131 / 5132 / 5176 | 管理后台、开发者门户、托管结账、文档站 |
 
 所有端口只绑定 `127.0.0.1`。业务服务的 8080 与 19090 只在容器网络内可达。
@@ -86,6 +84,30 @@
 
 生产必须通过密钥管理注入，不得提交到仓库。
 
+### 5.1 生产覆盖
+
+`docker-compose.prod.yml` 把所有服务切到 `prod` profile，并要求
+`BAREZEN_INTERNAL_TOKEN`、`BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS`、
+SMTP 与支付渠道密钥显式注入：
+
+    docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+      --profile infra --profile backend up -d
+
+生产 compose 不做任何默认值回退；缺少必填项时在启动阶段报错。
+
+### 5.2 死信重放
+
+死信队列保留 14 天。需要重放时使用仓库脚本（默认只读预览，`--yes` 才消费）：
+
+    python3 scripts/replay-dlq.py --list
+    python3 scripts/replay-dlq.py --queue <队列名> --limit 20
+    python3 scripts/replay-dlq.py --queue <队列名> --yes --limit 20
+
+脚本按 `x-death` 头把消息发回原交换机与原路由键；发布失败的消息会保存到
+当前目录的 `dlq-replay-failed-*.json`，不会静默丢失。
+管理接口地址与凭据通过 `RABBITMQ_MGMT_URL`、`RABBITMQ_USER`、
+`RABBITMQ_PASSWORD`（或 `BAREZEN_RABBITMQ_*`）注入。
+
 ## 6. 健康检查
 
 1. 所有服务准备就绪探针：`/actuator/health/liveness`、`/actuator/health/readiness`。
@@ -102,7 +124,7 @@
 2. 设置 `SPRING_PROFILES_ACTIVE=prod`，确认种子数据未加载。
 3. 配置 CORS 白名单，禁止通配符。
 4. 通过反向代理暴露网关，管理端口与业务端口不对外。
-5. 配置日志收集与告警，保留死信队列。
+5. 配置日志收集与告警；死信用 `scripts/replay-dlq.py` 重放。
 6. 关闭或替换日志通知渠道与手工支付渠道。
 7. 运行 `./mvnw verify`、前端构建与端到端冒烟。
 
