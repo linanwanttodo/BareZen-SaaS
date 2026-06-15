@@ -4,6 +4,7 @@ import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
 import com.barezen.saas.common.web.security.RequiresPermission;
+import com.barezen.saas.tenant.tenant.TenantRules;
 import com.barezen.saas.tenant.tenant.TenantService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -11,8 +12,10 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -43,6 +46,7 @@ public class InternalTenantController {
     }
 
     @GetMapping("/my")
+    @RequiresPermission("TENANT.READ")
     public ApiResponse<List<TenantView>> myTenants(
             @RequestHeader(value = "X-BareZen-User-Id", required = false) String userId) {
         return ApiResponse.ok(tenantService.listTenantsForUser(parseUserId(userId)));
@@ -99,6 +103,24 @@ public class InternalTenantController {
     @RequiresPermission("TENANT.READ")
     public ApiResponse<List<MemberView>> listMembers(@PathVariable String id) {
         return ApiResponse.ok(tenantService.listMembers(parseTenantId(id)));
+    }
+
+    @PatchMapping("/{id}/members/{memberId}/role")
+    @RequiresPermission("TENANT.WRITE")
+    public ApiResponse<MemberView> changeMemberRole(@PathVariable String id,
+                                                   @PathVariable String memberId,
+                                                   @Valid @RequestBody
+                                                   ChangeMemberRoleRequest request) {
+        return ApiResponse.ok(tenantService.changeMemberRole(parseTenantId(id),
+                parseTenantId(memberId), TenantRules.parseRole(request.role())));
+    }
+
+    @DeleteMapping("/{id}/members/{memberId}")
+    @RequiresPermission("TENANT.WRITE")
+    public ResponseEntity<Void> removeMember(@PathVariable String id,
+                                             @PathVariable String memberId) {
+        tenantService.removeMember(parseTenantId(id), parseTenantId(memberId));
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/applications/{applicationId}/rotate-key")

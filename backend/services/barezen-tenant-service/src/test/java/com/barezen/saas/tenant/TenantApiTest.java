@@ -5,15 +5,24 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import tools.jackson.core.type.TypeReference;
@@ -46,9 +55,69 @@ class TenantApiTest {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
 
+    /**
+     * 桩只把这个 ID 当作不存在的用户，其余 UUID 一律视为存在。
+     */
+    private static final String MISSING_USER_ID = "00000000-0000-0000-0000-00000000dead";
+
+    private static final String FAIL_USER_ID = "00000000-0000-0000-0000-00000000beef";
+
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .build();
+
+    /**
+     * 成员接口会向身份服务确认用户存在；测试内起一个桩替代真实身份服务。
+     */
+    private static final HttpServer IDENTITY_STUB = createIdentityStub();
+
+    private static HttpServer createIdentityStub() {
+        HttpServer server;
+        try {
+            server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        } catch (IOException exception) {
+            throw new IllegalStateException("无法启动身份服务测试桩", exception);
+        }
+        server.createContext("/internal-api/v1/identity/users/", exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            String requestedId = path.substring(path.lastIndexOf('/') + 1);
+            String body;
+            int status;
+            if (MISSING_USER_ID.equals(requestedId)) {
+                body = "{\"error\":{\"code\":\"COMMON_NOT_FOUND\",\"message\":\"用户不存在\"}}";
+                status = 404;
+            } else if (FAIL_USER_ID.equals(requestedId)) {
+                // 模拟身份服务故障：不响应直接断开连接
+                exchange.close();
+                return;
+            } else {
+                // 与真实身份服务一致，返回包含未知字段的完整用户视图
+                body = "{\"data\":{\"id\":\"" + requestedId + "\","
+                        + "\"email\":\"user@example.com\",\"displayName\":\"Test User\","
+                        + "\"status\":\"ACTIVE\",\"roles\":[\"TENANT_ADMIN\"],"
+                        + "\"createdAt\":\"2026-01-01T00:00:00Z\"}}";
+                status = 200;
+            }
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(status, bytes.length);
+            Channels.newChannel(exchange.getResponseBody()).write(ByteBuffer.wrap(bytes));
+            exchange.close();
+        });
+        server.start();
+        return server;
+    }
+
+    @DynamicPropertySource
+    private static void registerIdentityStub(DynamicPropertyRegistry registry) {
+        registry.add("barezen.clients.identity.base-url",
+                () -> "http://127.0.0.1:" + IDENTITY_STUB.getAddress().getPort());
+    }
+
+    @AfterAll
+    static void stopIdentityStub() {
+        IDENTITY_STUB.stop(0);
+    }
 
     @LocalServerPort
     private int serverPort;
@@ -176,6 +245,91 @@ class TenantApiTest {
         List<Map<String, Object>> members = dataListOf(list.body());
         assertEquals(1, members.size());
         assertEquals(userId, members.get(0).get("userId"));
+    }
+
+    @Test
+    void addMemberWithUnknownUserReturnsNotFound() throws Exception {
+        String tenantId = createTenant("Missing Member Tenant");
+        String userId = MISSING_USER_ID;
+
+        HttpResponse<String> response = post("/internal-api/v1/tenants/" + tenantId + "/members",
+                MAPPER.writeValueAsString(Map.of("userId", userId, "role", "MEMBER")));
+
+        assertEquals(404, response.statusCode(), response.body());
+        Map<String, Object> error = errorOf(response.body());
+        assertEquals("COMMON_NOT_FOUND", error.get("code"));
+        assertTrue(detailsOf(error).containsKey("userId"));
+    }
+
+    @Test
+    void addMemberWithUnreachableIdentityServiceReturnsServiceUnavailable() throws Exception {
+        String tenantId = createTenant("Identity Down Tenant");
+
+        HttpResponse<String> response = post("/internal-api/v1/tenants/" + tenantId + "/members",
+                MAPPER.writeValueAsString(Map.of("userId", FAIL_USER_ID, "role", "MEMBER")));
+
+        assertEquals(503, response.statusCode(), response.body());
+        assertEquals("COMMON_SERVICE_UNAVAILABLE", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void changesMemberRoleAndRemovesMember() throws Exception {
+        String tenantId = createTenant("Member Role Tenant");
+        String demotedUser = UUID.randomUUID().toString();
+        String keptOwner = UUID.randomUUID().toString();
+
+        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/members",
+                MAPPER.writeValueAsString(Map.of("userId", keptOwner, "role", "OWNER")))
+                .statusCode());
+        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/members",
+                MAPPER.writeValueAsString(Map.of("userId", demotedUser, "role", "OWNER")))
+                .statusCode());
+
+        Map<String, Object> member = dataListOf(
+                get("/internal-api/v1/tenants/" + tenantId + "/members").body()).stream()
+                .filter(item -> demotedUser.equals(item.get("userId")))
+                .findFirst().orElseThrow();
+        String memberId = (String) member.get("id");
+
+        HttpResponse<String> changed = patch(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + memberId + "/role",
+                MAPPER.writeValueAsString(Map.of("role", "MEMBER")));
+        assertEquals(200, changed.statusCode(), changed.body());
+        assertEquals("MEMBER", dataOf(changed.body()).get("role"));
+
+        HttpResponse<String> removed = delete(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + memberId);
+        assertEquals(204, removed.statusCode(), removed.body());
+
+        List<Map<String, Object>> remaining = dataListOf(
+                get("/internal-api/v1/tenants/" + tenantId + "/members").body());
+        assertEquals(1, remaining.size());
+        assertEquals(keptOwner, remaining.get(0).get("userId"));
+        assertEquals("OWNER", remaining.get(0).get("role"));
+    }
+
+    @Test
+    void keepsAtLeastOneOwner() throws Exception {
+        String tenantId = createTenant("Last Owner Tenant");
+        String ownerUser = UUID.randomUUID().toString();
+        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/members",
+                MAPPER.writeValueAsString(Map.of("userId", ownerUser, "role", "OWNER")))
+                .statusCode());
+
+        Map<String, Object> member = dataListOf(
+                get("/internal-api/v1/tenants/" + tenantId + "/members").body()).get(0);
+        String memberId = (String) member.get("id");
+
+        HttpResponse<String> changed = patch(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + memberId + "/role",
+                MAPPER.writeValueAsString(Map.of("role", "MEMBER")));
+        assertEquals(400, changed.statusCode(), changed.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(changed.body()).get("code"));
+
+        HttpResponse<String> removed = delete(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + memberId);
+        assertEquals(400, removed.statusCode(), removed.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(removed.body()).get("code"));
     }
 
     @Test
@@ -359,13 +513,25 @@ class TenantApiTest {
     }
 
     private HttpResponse<String> post(String path, String body) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder()
+        return request("POST", path, body);
+    }
+
+    private HttpResponse<String> request(String method, String path, String body)
+            throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create("http://127.0.0.1:" + serverPort + path))
                 .timeout(Duration.ofSeconds(10))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body))
-                .build();
-        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+                .header("Content-Type", "application/json");
+        builder.method(method, HttpRequest.BodyPublishers.ofString(body));
+        return httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> patch(String path, String body) throws Exception {
+        return request("PATCH", path, body);
+    }
+
+    private HttpResponse<String> delete(String path) throws Exception {
+        return request("DELETE", path, "");
     }
 
     private HttpResponse<String> getWithUser(String path, UUID userId) throws Exception {
@@ -419,15 +585,16 @@ class TenantApiTest {
         return error;
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> detailsOf(Map<String, Object> error) {
-        Object details = error.get("details");
-        assertTrue(details instanceof Map<?, ?>, "错误缺少 details: " + error);
-        return (Map<String, Object>) details;
-    }
-
     private static Map<String, Object> parse(String body) {
         return MAPPER.readValue(body, new TypeReference<Map<String, Object>>() {
         });
+    }
+
+    private static Map<String, Object> detailsOf(Map<String, Object> error) {
+        Object details = error.get("details");
+        assertTrue(details instanceof Map<?, ?>, "错误缺少 details: " + error);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> result = (Map<String, Object>) details;
+        return result;
     }
 }

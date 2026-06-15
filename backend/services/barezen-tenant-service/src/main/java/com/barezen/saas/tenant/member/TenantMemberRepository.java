@@ -13,5 +13,7 @@ public interface TenantMemberRepository extends JpaRepository<TenantMemberEntity
 
     boolean existsByTenantIdAndUserId(UUID tenantId, UUID userId);
 
+    long countByTenantIdAndRole(UUID tenantId, MemberRole role);
+
     List<TenantMemberEntity> findByUserIdOrderByCreatedAtDesc(UUID userId);
 }

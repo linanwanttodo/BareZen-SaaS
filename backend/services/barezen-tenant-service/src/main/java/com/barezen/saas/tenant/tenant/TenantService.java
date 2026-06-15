@@ -5,6 +5,7 @@ import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.tenant.application.ApplicationStatus;
 import com.barezen.saas.tenant.application.TenantApplicationEntity;
 import com.barezen.saas.tenant.application.TenantApplicationRepository;
+import com.barezen.saas.tenant.client.IdentityUserClient;
 import com.barezen.saas.tenant.member.MemberRole;
 import com.barezen.saas.tenant.member.MemberStatus;
 import com.barezen.saas.tenant.member.TenantMemberEntity;
@@ -44,16 +45,19 @@ public class TenantService {
     private final TenantMemberRepository memberRepository;
     private final TenantApplicationRepository applicationRepository;
     private final com.barezen.saas.tenant.application.ApplicationAuditRepository auditRepository;
+    private final IdentityUserClient identityUserClient;
 
     public TenantService(TenantRepository tenantRepository,
                          TenantMemberRepository memberRepository,
                          TenantApplicationRepository applicationRepository,
                          com.barezen.saas.tenant.application.ApplicationAuditRepository
-                                 auditRepository) {
+                                 auditRepository,
+                         IdentityUserClient identityUserClient) {
         this.tenantRepository = tenantRepository;
         this.memberRepository = memberRepository;
         this.applicationRepository = applicationRepository;
         this.auditRepository = auditRepository;
+        this.identityUserClient = identityUserClient;
     }
 
     /**
@@ -132,6 +136,10 @@ public class TenantService {
                     INVALID_ARGUMENT_MESSAGE, Map.of("userId", "用户 ID 不能为空"));
         }
         MemberRole role = TenantRules.parseRole(request.role());
+        if (!identityUserClient.exists(request.userId())) {
+            throw new BareZenException(CommonErrorCode.NOT_FOUND,
+                    "用户不存在", Map.of("userId", "身份服务中不存在该用户"));
+        }
         if (memberRepository.existsByTenantIdAndUserId(tenantId, request.userId())) {
             throw memberConflict();
         }
@@ -150,6 +158,52 @@ public class TenantService {
             throw memberConflict();
         }
         return toView(member);
+    }
+
+    /**
+     * 调整成员角色。
+     */
+    @Transactional
+    public MemberView changeMemberRole(UUID tenantId, UUID memberId, MemberRole role) {
+        TenantMemberEntity member = requireMember(tenantId, memberId);
+        if (member.getRole() == MemberRole.OWNER && role != MemberRole.OWNER) {
+            if (countOwners(tenantId) <= 1) {
+                throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                        INVALID_ARGUMENT_MESSAGE,
+                        Map.of("memberId", "租户必须保留一名 OWNER"));
+            }
+        }
+        member.setRole(role);
+        return toView(member);
+    }
+
+    /**
+     * 移除成员。
+     */
+    @Transactional
+    public void removeMember(UUID tenantId, UUID memberId) {
+        TenantMemberEntity member = requireMember(tenantId, memberId);
+        if (member.getRole() == MemberRole.OWNER && countOwners(tenantId) <= 1) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    INVALID_ARGUMENT_MESSAGE,
+                    Map.of("memberId", "租户必须保留一名 OWNER"));
+        }
+        memberRepository.delete(member);
+    }
+
+    private TenantMemberEntity requireMember(UUID tenantId, UUID memberId) {
+        TenantMemberEntity member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
+                        "成员不存在", Map.of("memberId", "成员不存在")));
+        if (!member.getTenantId().equals(tenantId)) {
+            throw new BareZenException(CommonErrorCode.NOT_FOUND,
+                    "成员不存在", Map.of("memberId", "成员不存在"));
+        }
+        return member;
+    }
+
+    private long countOwners(UUID tenantId) {
+        return memberRepository.countByTenantIdAndRole(tenantId, MemberRole.OWNER);
     }
 
     /**
