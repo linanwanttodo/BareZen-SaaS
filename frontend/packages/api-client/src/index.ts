@@ -162,6 +162,38 @@ export async function addTenantMember(
   );
 }
 
+export async function changeTenantMemberRole(
+  apiBase: string,
+  tenantId: string,
+  memberId: string,
+  role: string,
+  accessToken?: string,
+): Promise<MemberView> {
+  return requestPlatformApi<MemberView>(
+    apiBase,
+    `/admin-api/v1/tenants/${encodeURIComponent(tenantId)}/members/${encodeURIComponent(memberId)}/role`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+      headers: authHeaders(accessToken),
+    },
+  );
+}
+
+export async function removeTenantMember(
+  apiBase: string,
+  tenantId: string,
+  memberId: string,
+  accessToken?: string,
+): Promise<null> {
+  return requestPlatformApi<null>(
+    apiBase,
+    `/admin-api/v1/tenants/${encodeURIComponent(tenantId)}/members/${encodeURIComponent(memberId)}`,
+    { method: "DELETE", headers: authHeaders(accessToken) },
+    { allowNullData: true },
+  );
+}
+
 export async function getMyTenants(
   apiBase: string,
   accessToken?: string,

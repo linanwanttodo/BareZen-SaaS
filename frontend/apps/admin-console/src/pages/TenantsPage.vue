@@ -7,6 +7,7 @@
 import { onMounted, ref } from "vue";
 import {
   addTenantMember,
+  changeTenantMemberRole,
   createTenant,
   createTenantApplication,
   disableApplication,
@@ -14,6 +15,7 @@ import {
   getTenantApplications,
   getTenantMembers,
   getTenants,
+  removeTenantMember,
   rotateApplicationKey,
 } from "@barezen/api-client";
 import type {
@@ -198,6 +200,46 @@ async function submitMember(): Promise<void> {
     memberError.value = error instanceof PlatformApiError ? error.message : "添加成员失败";
   } finally {
     memberSubmitting.value = false;
+  }
+}
+
+function onMemberRoleChanged(member: MemberView, event: Event): void {
+  const role = (event.target as HTMLSelectElement).value;
+  if (role !== member.role) {
+    void changeMemberRole(member, role);
+  }
+}
+
+async function changeMemberRole(member: MemberView, role: string): Promise<void> {
+  if (!selectedTenant.value) {
+    return;
+  }
+  memberError.value = "";
+  try {
+    await changeTenantMemberRole(apiBase, selectedTenant.value.id, member.id, role, token());
+    await loadMembers();
+  } catch (error) {
+    memberError.value = error instanceof PlatformApiError ? error.message : "修改角色失败";
+  }
+}
+
+function removeMember(member: MemberView): void {
+  if (!selectedTenant.value) {
+    return;
+  }
+  confirmThen(() => deleteTenantMember(member), "移除该成员？移除后无法访问该租户。");
+}
+
+async function deleteTenantMember(member: MemberView): Promise<void> {
+  if (!selectedTenant.value) {
+    return;
+  }
+  memberError.value = "";
+  try {
+    await removeTenantMember(apiBase, selectedTenant.value.id, member.id, token());
+    await loadMembers();
+  } catch (error) {
+    memberError.value = error instanceof PlatformApiError ? error.message : "移除成员失败";
   }
 }
 
@@ -504,14 +546,28 @@ onMounted(load);
             <th scope="col">角色</th>
             <th scope="col">状态</th>
             <th scope="col">创建时间</th>
+            <th scope="col">操作</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="member in members" :key="member.id">
             <td data-label="用户 ID" class="mono">{{ member.userId }}</td>
-            <td data-label="角色">{{ member.role }}</td>
+            <td data-label="角色">
+              <select :value="member.role" @change="onMemberRoleChanged(member, $event)">
+                <option value="OWNER">所有者</option>
+                <option value="ADMIN">管理员</option>
+                <option value="MEMBER">成员</option>
+              </select>
+            </td>
             <td data-label="状态"><StatusLabel :status="member.status" :labels="{ ACTIVE: '已启用' }" /></td>
             <td data-label="创建时间">{{ formatTime(member.createdAt) }}</td>
+            <td data-label="操作">
+              <button
+                type="button"
+                class="link-button"
+                @click="removeMember(member)"
+              >移除</button>
+            </td>
           </tr>
         </tbody>
       </table>
