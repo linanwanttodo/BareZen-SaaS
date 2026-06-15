@@ -11,7 +11,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 订阅 Outbox 调度器。
@@ -35,7 +34,6 @@ public class SubscriptionOutboxDispatcher {
 
     @Scheduled(fixedDelayString = "${barezen.subscription.outbox-interval-ms:2000}",
             initialDelayString = "${barezen.subscription.outbox-initial-delay-ms:5000}")
-    @Transactional
     public void dispatchDueEvents() {
         List<OutboxEventEntity> due = outboxEventRepository
                 .findTop50ByPublishedAtIsNullAndNextAttemptAtLessThanEqualOrderByCreatedAtAsc(
@@ -50,6 +48,9 @@ public class SubscriptionOutboxDispatcher {
                 int attempts = event.getAttempts() + 1;
                 event.setAttempts(attempts);
                 if (attempts >= MAX_ATTEMPTS) {
+                    // 超过上限后停止重扫，保留记录等待人工重置
+                    event.setNextAttemptAt(Instant.now().plus(
+                            java.time.Duration.ofDays(365)));
                     log.error("订阅事件多次投递失败，保留待人工处理: eventId={}",
                             event.getEventId(), exception);
                 } else {
