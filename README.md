@@ -31,8 +31,7 @@ Webhook 服务已实现端点、签名投递、重试与事件消费；通知服
 | 网关 | Spring Cloud Gateway |
 | 数据 | PostgreSQL 16、Flyway |
 | 消息 | RabbitMQ 4.x |
-| 缓存 | Redis 7（按需接入） |
-| 可观测性 | Micrometer、Prometheus、Grafana、OpenTelemetry |
+| 可观测性 | Micrometer、Prometheus、Grafana、结构化日志 |
 | 前端 | Vue 3、Vite、TypeScript、Element Plus、Tailwind CSS、VitePress、Scalar |
 
 具体版本与兼容性依据见 [docs/TECH_STACK.md](docs/TECH_STACK.md)。

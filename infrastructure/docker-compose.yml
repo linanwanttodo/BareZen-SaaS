@@ -27,23 +27,6 @@ services:
     networks:
       - barezen
 
-  redis:
-    image: redis:7.4.1-alpine
-    container_name: barezen-redis
-    profiles: ["infra"]
-    command: ["redis-server", "--appendonly", "yes"]
-    ports:
-      - "127.0.0.1:${BAREZEN_REDIS_PORT:-6379}:6379"
-    volumes:
-      - barezen-redis-data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    networks:
-      - barezen
-
   rabbitmq:
     image: rabbitmq:4.0.5-management-alpine
     container_name: barezen-rabbitmq
@@ -126,16 +109,6 @@ services:
       - barezen-grafana-data:/var/lib/grafana
     depends_on:
       - prometheus
-    networks:
-      - barezen
-
-  otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.115.1
-    container_name: barezen-otel-collector
-    profiles: ["infra"]
-    command: ["--config=/etc/otelcol-contrib/config.yaml"]
-    volumes:
-      - ./otel/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
     networks:
       - barezen
 
@@ -535,7 +508,6 @@ services:
 
 volumes:
   barezen-postgres-data:
-  barezen-redis-data:
   barezen-rabbitmq-data:
   barezen-nacos-data:
   barezen-prometheus-data:
