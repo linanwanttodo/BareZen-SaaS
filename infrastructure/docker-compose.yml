@@ -201,6 +201,7 @@ services:
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-tenant-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_CLIENTS_IDENTITY_BASE_URL: http://identity-service:8080
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/tenant_db
       BAREZEN_DB_USERNAME: tenant_user
       BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
@@ -263,6 +264,8 @@ services:
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-subscription-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_CLIENTS_CATALOG_BASE_URL: http://catalog-service:8080
+      BAREZEN_CLIENTS_PAYMENT_BASE_URL: http://payment-service:8080
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/subscription_db
       BAREZEN_DB_USERNAME: subscription_user
       BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
@@ -339,6 +342,7 @@ services:
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-billing-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_CLIENTS_CATALOG_BASE_URL: http://catalog-service:8080
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/billing_db
       BAREZEN_DB_USERNAME: billing_user
       BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
@@ -482,6 +486,7 @@ services:
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-notification-service.yaml?group=DEFAULT_GROUP"
+      BAREZEN_CLIENTS_SUBSCRIPTION_BASE_URL: http://subscription-service:8080
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/notification_db
       BAREZEN_DB_USERNAME: notification_user
       BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
