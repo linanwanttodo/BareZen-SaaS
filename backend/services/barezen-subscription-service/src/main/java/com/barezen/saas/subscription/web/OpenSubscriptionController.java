@@ -4,6 +4,7 @@ import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
 import com.barezen.saas.subscription.service.SubscriptionService;
+import com.barezen.saas.common.web.security.PermittedInternal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>租户由网关根据 API Key 写入请求头，接口不信任客户端传入的租户标识。</p>
  */
 @RestController
+@PermittedInternal
 @RequestMapping("/internal-api/v1/open")
 public class OpenSubscriptionController {
 

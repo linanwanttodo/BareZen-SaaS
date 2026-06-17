@@ -3,6 +3,7 @@ package com.barezen.saas.tenant.web;
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.common.web.security.PermittedInternal;
 import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.tenant.tenant.TenantRules;
 import com.barezen.saas.tenant.tenant.TenantService;
@@ -46,13 +47,14 @@ public class InternalTenantController {
     }
 
     @GetMapping("/my")
-    @RequiresPermission("TENANT.READ")
+    @PermittedInternal
     public ApiResponse<List<TenantView>> myTenants(
             @RequestHeader(value = "X-BareZen-User-Id", required = false) String userId) {
         return ApiResponse.ok(tenantService.listTenantsForUser(parseUserId(userId)));
     }
 
     @GetMapping("/my/{id}/applications")
+    @PermittedInternal
     public ResponseEntity<ApiResponse<List<ApplicationView>>> myApplications(
             @PathVariable String id,
             @RequestHeader(value = "X-BareZen-User-Id", required = false) String userId,

@@ -2,6 +2,7 @@ package com.barezen.saas.tenant.serviceinfo;
 
 import com.barezen.saas.common.web.api.ApiResponse;
 import com.barezen.saas.contracts.api.platform.ServiceInfoResponse;
+import com.barezen.saas.common.web.security.PermittedInternal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>只允许内网访问，不进入网关路由表。</p>
  */
 @RestController
+@PermittedInternal
 @RequestMapping("/internal-api/v1")
 public class ServiceInfoController {
 

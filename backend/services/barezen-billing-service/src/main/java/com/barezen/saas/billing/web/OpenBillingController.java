@@ -4,6 +4,7 @@ import com.barezen.saas.billing.service.BillingService;
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.common.web.security.PermittedInternal;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import java.util.Map;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 开放 API：账单查询。
  */
 @RestController
+@PermittedInternal
 @RequestMapping("/internal-api/v1/open/billing")
 public class OpenBillingController {
 

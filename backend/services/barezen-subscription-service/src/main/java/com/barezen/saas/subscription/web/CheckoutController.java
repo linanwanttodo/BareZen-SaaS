@@ -4,6 +4,7 @@ import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
 import com.barezen.saas.subscription.service.CheckoutService;
+import com.barezen.saas.common.web.security.PermittedInternal;
 import jakarta.validation.Valid;
 import java.util.Map;
 import java.util.UUID;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 不直接暴露给外部。</p>
  */
 @RestController
+@PermittedInternal
 @RequestMapping("/internal-api/v1/checkout")
 public class CheckoutController {
 

@@ -1,6 +1,7 @@
 package com.barezen.saas.payment.web;
 
 import com.barezen.saas.common.core.error.BareZenException;
+import com.barezen.saas.common.web.security.PermittedInternal;
 import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
@@ -130,6 +131,7 @@ public class InternalPaymentController {
                 parseUuid(id, "支付意图 ID"), request));
     }
 
+    @PermittedInternal
     @PostMapping(value = "/callbacks/alipay",
             consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
     public ResponseEntity<String> alipayCallback(
@@ -143,6 +145,7 @@ public class InternalPaymentController {
         return ResponseEntity.ok("success");
     }
 
+    @PermittedInternal
     @PostMapping(value = "/callbacks/wechat",
             consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<java.util.Map<String, String>> wechatCallback(
@@ -158,6 +161,7 @@ public class InternalPaymentController {
         return ResponseEntity.ok(java.util.Map.of("code", "SUCCESS", "message", "成功"));
     }
 
+    @PermittedInternal
     @PostMapping(value = "/callbacks/stripe",
             consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> stripeCallback(

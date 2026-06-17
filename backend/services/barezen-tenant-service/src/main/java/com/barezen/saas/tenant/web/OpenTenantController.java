@@ -1,6 +1,7 @@
 package com.barezen.saas.tenant.web;
 
 import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.common.web.security.PermittedInternal;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 用于验证密钥是否有效。</p>
  */
 @RestController
+@PermittedInternal
 @RequestMapping("/internal-api/v1/open")
 public class OpenTenantController {
 

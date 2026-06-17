@@ -75,11 +75,6 @@ public class InternalIdentityController {
         return ApiResponse.ok(userService.assignRoles(parseUserId(id), request.roles()));
     }
 
-    @PostMapping("/authenticate")
-    public ApiResponse<TokenResponse> authenticate(@Valid @RequestBody CredentialsRequest request) {
-        return ApiResponse.ok(userService.login(request.email(), request.password()));
-    }
-
     @GetMapping("/users/{id}/login-records")
     @RequiresPermission("IDENTITY.USER.WRITE")
     public ApiResponse<List<LoginRecordEntity>> loginRecords(@PathVariable String id) {

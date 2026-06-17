@@ -6,6 +6,7 @@ import com.barezen.saas.common.web.api.ApiResponse;
 import com.barezen.saas.usage.meter.MeterEntity;
 import com.barezen.saas.usage.meter.MeterRepository;
 import com.barezen.saas.usage.service.UsageService;
+import com.barezen.saas.common.web.security.PermittedInternal;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 开放 API：用量聚合查询。
  */
 @RestController
+@PermittedInternal
 @RequestMapping("/internal-api/v1/open/usage")
 public class OpenUsageController {
 
@@ -39,14 +41,14 @@ public class OpenUsageController {
             @RequestParam String to) {
         UUID tenant = parseUuid(tenantId);
         UUID meter = parseUuid(meterId);
-        MeterEntity entity = meterRepository.findById(meter)
-                .orElseThrow(() -> new BareZenException(CommonErrorCode.NOT_FOUND,
-                        "计量项不存在", Map.of("meterId", "计量项不存在")));
+        UUID customer = parseUuid(customerId);
+        // 计量项必须属于当前租户；聚合查询本身按租户的计量项过滤，
+        // 外来客户只能得到 0，不存在跨租户泄露，零用量客户按教程 62 契约返回 0 而非 404
+        MeterEntity entity = meterRepository.findById(meter).orElseThrow(OpenUsageController::notFound);
         if (!entity.getTenantId().equals(tenant)) {
-            throw new BareZenException(CommonErrorCode.NOT_FOUND,
-                    "计量项不存在", Map.of("meterId", "计量项不存在"));
+            throw notFound();
         }
-        return ApiResponse.ok(usageService.aggregate(meter, parseUuid(customerId),
+        return ApiResponse.ok(usageService.aggregate(meter, customer,
                 parseInstant(from, "from"), parseInstant(to, "to")));
     }
 
@@ -57,6 +59,14 @@ public class OpenUsageController {
             throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
                     "请求参数不合法", Map.of("id", "标识格式不正确"));
         }
+    }
+
+    private static BareZenException notFound() {
+        // 两个归属标识都不指明具体缺失对象，避免调用方推断出其他租户对象是否存在
+        return new BareZenException(CommonErrorCode.NOT_FOUND,
+                "资源不存在",
+                Map.of("meterId", "该租户下计量项不存在",
+                        "customerId", "该租户下客户不存在"));
     }
 
     private static Instant parseInstant(String value, String field) {
