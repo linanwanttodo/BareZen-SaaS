@@ -120,6 +120,8 @@
 | GET | `/admin-api/v1/tenants?slug=` | 按 slug 查询 |
 | POST | `/admin-api/v1/tenants/{id}/members` | 添加成员 |
 | GET | `/admin-api/v1/tenants/{id}/members` | 成员列表 |
+| PATCH | `/admin-api/v1/tenants/{id}/members/{memberId}/role` | 调整成员角色 |
+| DELETE | `/admin-api/v1/tenants/{id}/members/{memberId}` | 移除成员 |
 | POST | `/admin-api/v1/tenants/{id}/applications` | 创建开发者应用 |
 | POST | `/admin-api/v1/tenants/{id}/applications/{applicationId}/rotate-key` | 轮换 API Key |
 | POST | `/admin-api/v1/tenants/{id}/applications/{applicationId}/disable` | 停用应用 |
@@ -137,8 +139,11 @@
 | GET | `/admin-api/v1/catalog/products/{id}/detail` | 产品、套餐与价格 |
 | POST | `/admin-api/v1/catalog/products/{id}/plans` | 创建套餐 |
 | GET | `/admin-api/v1/catalog/products/{id}/plans` | 套餐列表 |
-| POST | `/admin-api/v1/catalog/plans/{id}/prices` | 创建价格 |
-| GET | `/admin-api/v1/catalog/plans/{id}/prices` | 价格列表 |
+| POST | `/admin-api/v1/catalog/plans/{planId}/prices` | 创建价格 |
+| GET | `/admin-api/v1/catalog/plans/{planId}/prices` | 价格列表 |
+| POST | `/admin-api/v1/catalog/plans/{planId}/prices/{priceId}/archive` | 归档价格 |
+| GET | `/admin-api/v1/catalog/plans/{planId}/active-price?currency=&type=` | 查询生效价格 |
+| GET | `/admin-api/v1/catalog/checkout-detail?planId=&priceId=` | 结账详情 |
 
 ### 订阅与结账
 
