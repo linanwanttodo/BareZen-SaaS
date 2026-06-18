@@ -15,6 +15,7 @@
    用户创建/查询/角色分配/登录记录为 `IDENTITY.USER.WRITE`；
    角色创建、权限点创建/查询、角色权限查询/替换为 `IDENTITY.RBAC.WRITE`。
    `POST /authenticate` 保持开放，网关在登录时不会携带权限头。
+   （第 101 步已删除该端点，内部接口改为默认拒绝。）
 3. `InternalSubscriptionController` 的 `process-due` 与 `expire`
    为 `SUBSCRIPTION.WRITE`；调度器直接调用服务方法，不走 HTTP。
 

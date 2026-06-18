@@ -78,6 +78,9 @@ Flyway 在 Boot 4 中需要单独引入 spring-boot-flyway 自动配置模块，
 
     POST /platform-api/v1/auth/login
 
+> 第 101 步删除了 `POST /internal-api/v1/identity/authenticate`：
+> 它是公开登录的冗余副本且没有任何权限点，容器网络内可无鉴权登录任意账号。
+
 登录成功返回：
 
     {"data":{"accessToken":"...","tokenType":"Bearer","expiresIn":900,
