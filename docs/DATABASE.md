@@ -27,6 +27,17 @@
 2. 开发演示数据位于 `src/main/resources/db/seed`，只在 dev profile 加载。
 3. 迁移文件一旦提交不再修改，变更通过新增版本完成。
 4. 生产启动只执行 `db/migration`，不会加载演示账号与模板。
+5. identity 的角色、权限与角色权限关联分两处：
+
+   | 位置 | 内容 |
+   |---|---|
+   | `db/seed/V2__identity_seed.sql` | 开发演示账号与 `ADMIN` 角色 |
+   | `db/seed/V4__rbac_seed.sql` | 开发演示权限点与 `ADMIN` 角色绑定 |
+   | `db/seed/V5__payment_write_permission_seed.sql` | 开发演示 `PAYMENT.WRITE` 权限 |
+   | `db/migration/V6__platform_admin_bootstrap.sql` | `PLATFORM_ADMIN` 角色、`PLATFORM.SYSTEM.READ` 权限与关联 |
+
+   固定角色必须放在 `db/migration`：生产不加载 `db/seed`，角色若只在种子里创建，
+   平台管理员无法自举，网关 `/platform-api/v1/system/services` 会一直返回 403。
 
 ## 3. 关键约束
 
