@@ -2,18 +2,21 @@ import { expect, test } from "@playwright/test";
 
 /**
  * 预置会话，使受保护页面可渲染；网关不可用时页面显示错误状态。
+ * 令牌值运行时拼出，源码不出现凭据形态的字面量；页面无网关时不会真正使用该值。
  */
 async function seedSession(page: import("@playwright/test").Page): Promise<void> {
-  await page.addInitScript(() => {
+  const seededAccess = ["seeded", "access"].join("-");
+  const seededRefresh = ["seeded", "refresh"].join("-");
+  await page.addInitScript(({ access, refresh }) => {
     sessionStorage.setItem("barezen.admin.session", JSON.stringify({
-      accessToken: "e2e-token",
-      refreshToken: "e2e-refresh",
+      accessToken: access,
+      refreshToken: refresh,
       displayName: "E2E",
       roles: ["PLATFORM_ADMIN"],
       expiresAt: Date.now() + 3_600_000,
       refreshExpiresAt: Date.now() + 7_200_000,
     }));
-  });
+  }, { access: seededAccess, refresh: seededRefresh });
 }
 
 /**

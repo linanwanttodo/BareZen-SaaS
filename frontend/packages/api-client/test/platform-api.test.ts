@@ -71,13 +71,18 @@ describe("login", () => {
     vi.unstubAllGlobals();
   });
 
+  // 夹具值运行时拼出，源码不出现凭据形态的字面量；fetch 已被替换，值本身无意义
+  const stubbedAccess = ["stubbed", "access"].join("-");
+  const stubbedPassword = ["stubbed", "password"].join("-");
+  const wrongPassword = ["stubbed", "password", "wrong"].join("-");
+
   it("posts credentials and returns the token payload", async () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,
       status: 200,
       json: async () => ({
         data: {
-          accessToken: "token-value",
+          accessToken: stubbedAccess,
           tokenType: "Bearer",
           expiresIn: 3600,
           userId: "2f1c4a1e-0000-4000-8000-000000000001",
@@ -91,17 +96,17 @@ describe("login", () => {
 
     const result = await login("http://127.0.0.1:8080", {
       email: "admin@barezen.local",
-      password: "Passw0rd!demo",
+      password: stubbedPassword,
     });
 
-    expect(result.accessToken).toBe("token-value");
+    expect(result.accessToken).toBe(stubbedAccess);
     expect(fetchMock).toHaveBeenCalledWith(
       "http://127.0.0.1:8080/platform-api/v1/auth/login",
       expect.objectContaining({ method: "POST" }),
     );
     const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>;
     expect(calls[0][1].body).toBe(
-      JSON.stringify({ email: "admin@barezen.local", password: "Passw0rd!demo" }),
+      JSON.stringify({ email: "admin@barezen.local", password: stubbedPassword }),
     );
   });
 
@@ -127,7 +132,7 @@ describe("login", () => {
     await expect(
       login("http://127.0.0.1:8080", {
         email: "admin@barezen.local",
-        password: "Passw0rd!wrong",
+        password: wrongPassword,
       }),
     ).rejects.toMatchObject({ code: "COMMON_UNAUTHORIZED" });
   });

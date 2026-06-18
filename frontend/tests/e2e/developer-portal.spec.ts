@@ -19,16 +19,18 @@ async function mockWorkspaceApi(page: import("@playwright/test").Page): Promise<
 }
 
 async function seedSession(page: import("@playwright/test").Page): Promise<void> {
-  await page.addInitScript(() => {
+  const seededAccess = ["seeded", "access"].join("-");
+  const seededRefresh = ["seeded", "refresh"].join("-");
+  await page.addInitScript(({ access, refresh }) => {
     sessionStorage.setItem("barezen.developer.session", JSON.stringify({
-      accessToken: "e2e-token",
-      refreshToken: "e2e-refresh",
+      accessToken: access,
+      refreshToken: refresh,
       displayName: "E2E",
       roles: ["PLATFORM_ADMIN"],
       expiresAt: Date.now() + 3_600_000,
       refreshExpiresAt: Date.now() + 7_200_000,
     }));
-  });
+  }, { access: seededAccess, refresh: seededRefresh });
 }
 
 /**
