@@ -4,24 +4,30 @@
  *
  * 展示真实服务名、三态状态与检查时间；窄屏转为卡片列表。
  * 不展示 Nacos IP、端口、实例 ID 或数据库信息。
+ * 平台管理员权限不足时显示 403 专属文案，其余错误保留后端返回的信息。
  */
 import { onMounted, ref } from "vue";
 import { getServiceStatus } from "@barezen/api-client";
 import type { ServiceStatusResponse } from "@barezen/shared-types";
 import { StateBlock, StatusBadge } from "@barezen/ui";
 import { readSession } from "@/auth";
+import { toApiFailureState } from "./apiFailureState";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
-const state = ref<"loading" | "ready" | "error">("loading");
+const state = ref<"loading" | "ready" | "forbidden" | "error">("loading");
 const statuses = ref<ServiceStatusResponse | null>(null);
+const errorMessage = ref("");
 
 async function load() {
   state.value = "loading";
+  errorMessage.value = "";
   try {
     statuses.value = await getServiceStatus(apiBase, readSession()?.accessToken);
     state.value = "ready";
-  } catch {
-    state.value = "error";
+  } catch (error) {
+    const failure = toApiFailureState(error);
+    errorMessage.value = failure.message;
+    state.value = failure.forbidden ? "forbidden" : "error";
   }
 }
 
@@ -36,7 +42,20 @@ onMounted(load);
   <section>
     <h1 class="page-title">系统服务</h1>
     <StateBlock v-if="state === 'loading'" kind="loading" />
-    <StateBlock v-else-if="state === 'error'" kind="error" title="服务状态加载失败" @retry="load" />
+    <StateBlock
+      v-else-if="state === 'forbidden'"
+      kind="error"
+      title="需要平台管理员权限"
+      :message="errorMessage"
+      @retry="load"
+    />
+    <StateBlock
+      v-else-if="state === 'error'"
+      kind="error"
+      title="服务状态加载失败"
+      :message="errorMessage"
+      @retry="load"
+    />
     <StateBlock
       v-else-if="!statuses || statuses.services.length === 0"
       kind="empty"

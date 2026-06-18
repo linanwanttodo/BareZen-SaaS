@@ -30,13 +30,24 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 export class PlatformApiError extends Error {
   readonly code: string;
   readonly traceId: string | null;
+  /** HTTP 状态码；网络中断或超时等拿不到响应时为空。 */
+  readonly status: number | null;
 
-  constructor(error: ApiErrorShape) {
+  constructor(error: ApiErrorShape, status: number | null = null) {
     super(error.message);
     this.name = "PlatformApiError";
     this.code = error.code;
+    this.status = status;
     this.traceId = error.traceId;
   }
+}
+
+/**
+ * 权限不足判定：403 或统一错误码 COMMON_FORBIDDEN 都算，其余交给网络或业务错误分支。
+ */
+export function isForbiddenError(error: unknown): boolean {
+  return error instanceof PlatformApiError
+    && (error.status === 403 || error.code === "COMMON_FORBIDDEN");
 }
 
 /**
@@ -72,10 +83,19 @@ export async function requestPlatformApi<T>(
     if (errorPayload.code === "COMMON_UNAUTHORIZED") {
       unauthorizedHandler?.();
     }
-    throw new PlatformApiError(errorPayload);
+    throw new PlatformApiError(errorPayload, response.status);
   }
   if (!response.ok) {
-    throw new Error(`请求失败: HTTP ${response.status}`);
+    throw new PlatformApiError(
+      {
+        code: "COMMON_UPSTREAM_ERROR",
+        message: `请求失败: HTTP ${response.status}`,
+        traceId: null,
+        timestamp: new Date().toISOString(),
+        details: null,
+      },
+      response.status,
+    );
   }
   if (payload === null || payload.data === null) {
     if (options.allowNullData) {
