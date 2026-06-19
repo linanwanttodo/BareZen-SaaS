@@ -30,6 +30,10 @@ public class LoginGuardService {
     private static final Duration DEFAULT_WINDOW = Duration.ofMinutes(10);
     private static final Duration DEFAULT_LOCK_DURATION = Duration.ofMinutes(15);
 
+    // 与 login_records 中 ip_address varchar(64)、user_agent varchar(300) 对齐
+    static final int IP_ADDRESS_MAX_LENGTH = 64;
+    static final int USER_AGENT_MAX_LENGTH = 300;
+
     private final LoginRecordRepository loginRecordRepository;
     private final int maxFailures;
     private final Duration window;
@@ -83,8 +87,8 @@ public class LoginGuardService {
         record.setEmail(normalizeEmail(email));
         record.setSuccess(success);
         record.setFailureReason(failureReason);
-        record.setIpAddress(truncate(ipAddress, 64));
-        record.setUserAgent(truncate(userAgent, 300));
+        record.setIpAddress(truncate(ipAddress, IP_ADDRESS_MAX_LENGTH));
+        record.setUserAgent(truncate(userAgent, USER_AGENT_MAX_LENGTH));
         record.setCreatedAt(Instant.now());
         loginRecordRepository.save(record);
     }

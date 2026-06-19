@@ -164,13 +164,16 @@ public class UserService {
     /**
      * 校验凭证并签发访问令牌与刷新令牌。邮箱不存在与密码错误使用同一错误码和文案。
      * 登录尝试记录独立事务落库；同一邮箱窗口内失败达到上限后锁定。
+     *
+     * <p>ipAddress 与 userAgent 由调用方（Web 控制器）从当前请求取值后显式传入，
+     * 记录时优雅降级为 null。</p>
      */
     @Transactional
-    public TokenResponse login(String email, String password) {
+    public TokenResponse login(String email, String password, String ipAddress, String userAgent) {
         loginGuardService.lockedSecondsRemaining(email)
                 .ifPresent(ignored -> {
                     loginGuardService.record(email, null, false,
-                            LoginGuardService.REASON_LOCKED, null, null);
+                            LoginGuardService.REASON_LOCKED, ipAddress, userAgent);
                     throw LoginGuardService.locked();
                 });
 
@@ -178,21 +181,21 @@ public class UserService {
         if (user == null) {
             passwordEncoder.matches(password, DUMMY_PASSWORD_HASH);
             loginGuardService.record(email, null, false,
-                    LoginGuardService.REASON_BAD_CREDENTIALS, null, null);
+                    LoginGuardService.REASON_BAD_CREDENTIALS, ipAddress, userAgent);
             throw invalidCredentials();
         }
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
             loginGuardService.record(email, user.getId(), false,
-                    LoginGuardService.REASON_BAD_CREDENTIALS, null, null);
+                    LoginGuardService.REASON_BAD_CREDENTIALS, ipAddress, userAgent);
             throw invalidCredentials();
         }
         if (user.getStatus() != UserStatus.ACTIVE) {
             loginGuardService.record(email, user.getId(), false,
-                    LoginGuardService.REASON_DISABLED, null, null);
+                    LoginGuardService.REASON_DISABLED, ipAddress, userAgent);
             throw invalidCredentials();
         }
 
-        loginGuardService.record(email, user.getId(), true, null, null, null);
+        loginGuardService.record(email, user.getId(), true, null, ipAddress, userAgent);
         return issueTokens(user);
     }
 

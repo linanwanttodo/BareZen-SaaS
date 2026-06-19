@@ -322,13 +322,21 @@ class IdentityApiTest {
     }
 
     @Test
-    void internalAuthenticateReturnsToken() throws Exception {
-        String email = uniqueEmail("internal");
+    void internalAuthenticateEndpointIsRemoved() throws Exception {
+        HttpResponse<String> response = post("/internal-api/v1/identity/authenticate",
+                credentialsBody(uniqueEmail("internal"), "Password1"));
+
+        assertEquals(404, response.statusCode(), response.body());
+    }
+
+    @Test
+    void publicLoginReturnsToken() throws Exception {
+        String email = uniqueEmail("public");
         String password = "Password1";
         assertEquals(200, post("/internal-api/v1/identity/users",
                 createUserBody(email, password)).statusCode());
 
-        HttpResponse<String> response = post("/internal-api/v1/identity/authenticate",
+        HttpResponse<String> response = post("/platform-api/v1/auth/login",
                 credentialsBody(email, password));
 
         assertEquals(200, response.statusCode(), response.body());
@@ -356,11 +364,47 @@ class IdentityApiTest {
         assertFalse(byEmail.body().contains("password"));
     }
 
+    @Test
+    void loginRecordStoresClientIpAndUserAgent() throws Exception {
+        String email = uniqueEmail("audit");
+        String password = "Password1";
+        assertEquals(200, post("/internal-api/v1/identity/users",
+                createUserBody(email, password)).statusCode());
+        String userAgent = "Mozilla/5.0 " + "a".repeat(400);
+
+        HttpResponse<String> login = postWithUserAgent("/platform-api/v1/auth/login",
+                credentialsBody(email, password), userAgent);
+
+        assertEquals(200, login.statusCode(), login.body());
+        String userId = (String) dataOf(login.body()).get("userId");
+        HttpResponse<String> records = get(
+                "/internal-api/v1/identity/users/" + userId + "/login-records");
+        assertEquals(200, records.statusCode(), records.body());
+        List<?> list = (List<?>) parse(records.body()).get("data");
+        assertEquals(1, list.size(), records.body());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> record = (Map<String, Object>) list.get(0);
+        assertNotNull(record.get("ipAddress"), records.body());
+        assertEquals(userAgent.substring(0, 300), record.get("userAgent"), records.body());
+    }
+
     private HttpResponse<String> post(String path, String body) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("http://127.0.0.1:" + serverPort + path))
                 .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> postWithUserAgent(String path, String body, String userAgent)
+            throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .header("User-Agent", userAgent)
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
