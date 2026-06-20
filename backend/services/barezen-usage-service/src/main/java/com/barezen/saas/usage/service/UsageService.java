@@ -32,11 +32,14 @@ public class UsageService {
 
     private final MeterRepository meterRepository;
     private final UsageEventRepository usageEventRepository;
+    private final UsageEventWriter usageEventWriter;
 
     public UsageService(MeterRepository meterRepository,
-                        UsageEventRepository usageEventRepository) {
+                        UsageEventRepository usageEventRepository,
+                        UsageEventWriter usageEventWriter) {
         this.meterRepository = meterRepository;
         this.usageEventRepository = usageEventRepository;
+        this.usageEventWriter = usageEventWriter;
     }
 
     /**
@@ -92,8 +95,10 @@ public class UsageService {
 
     /**
      * 上报用量事件。同幂等键重复上报时返回已有事件。
+     *
+     * <p>并发同键上报时，写入事务以独立短事务提交；唯一约束冲突后回查已有事件，
+     * 内容一致按幂等重放返回，不一致或已作废才返回冲突。</p>
      */
-    @Transactional
     public UsageEventView recordEvent(CreateUsageEventRequest request) {
         if (request == null) {
             throw invalid("request", "请求体不能为空");
@@ -109,18 +114,7 @@ public class UsageService {
                 .findByMeterIdAndIdempotencyKey(meterId, idempotencyKey)
                 .orElse(null);
         if (existing != null) {
-            if (existing.getVoidedAt() != null) {
-                throw new BareZenException(CommonErrorCode.CONFLICT,
-                        "幂等键对应事件已作废",
-                        Map.of("idempotencyKey", "该幂等键对应的事件已作废，不能重复上报"));
-            }
-            if (!existing.getCustomerId().equals(customerId)
-                    || existing.getQuantity() != quantity) {
-                throw new BareZenException(CommonErrorCode.CONFLICT,
-                        "幂等键已被使用",
-                        Map.of("idempotencyKey", "同一计量项下该幂等键已用于不同的事件内容"));
-            }
-            return toView(existing);
+            return replay(existing, customerId, quantity);
         }
         requireMeter(meterId);
 
@@ -134,13 +128,16 @@ public class UsageService {
         event.setProperties(properties);
         event.setCreatedAt(Instant.now());
         try {
-            usageEventRepository.saveAndFlush(event);
+            return toView(usageEventWriter.insert(event));
         } catch (DataIntegrityViolationException exception) {
-            throw new BareZenException(CommonErrorCode.CONFLICT,
-                    "幂等键已被使用",
-                    Map.of("idempotencyKey", "同一计量项下该幂等键已用于其他上报"));
+            UsageEventEntity winner = usageEventRepository
+                    .findByMeterIdAndIdempotencyKey(meterId, idempotencyKey)
+                    .orElse(null);
+            if (winner == null) {
+                throw idempotencyConflict();
+            }
+            return replay(winner, customerId, quantity);
         }
-        return toView(event);
     }
 
     /**
@@ -197,6 +194,18 @@ public class UsageService {
         return new UsageAggregateView(total, eventCount);
     }
 
+    private static UsageEventView replay(UsageEventEntity existing, UUID customerId,
+                                         long quantity) {
+        if (existing.getVoidedAt() != null) {
+            throw voidedIdempotencyConflict();
+        }
+        if (!existing.getCustomerId().equals(customerId)
+                || existing.getQuantity() != quantity) {
+            throw idempotencyConflict();
+        }
+        return toView(existing);
+    }
+
     private MeterEntity requireMeter(UUID meterId) {
         return meterRepository.findById(requireId(meterId, "meterId", "计量项 ID"))
                 .orElseThrow(UsageService::meterNotFound);
@@ -229,6 +238,18 @@ public class UsageService {
     private static BareZenException eventNotFound() {
         return new BareZenException(CommonErrorCode.NOT_FOUND,
                 "用量事件不存在", Map.of("id", "用量事件不存在"));
+    }
+
+    private static BareZenException idempotencyConflict() {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "幂等键已被使用",
+                Map.of("idempotencyKey", "同一计量项下该幂等键已用于不同的事件内容"));
+    }
+
+    private static BareZenException voidedIdempotencyConflict() {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "幂等键对应事件已作废",
+                Map.of("idempotencyKey", "该幂等键对应的事件已作废，不能重复上报"));
     }
 
     private static BareZenException codeConflict() {

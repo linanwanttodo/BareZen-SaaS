@@ -48,6 +48,8 @@ class UsageApiTest {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
     private static final String BASE = "/internal-api/v1/usage";
+    private static final String OPEN_BASE = "/internal-api/v1/open/usage";
+    private static final String TENANT_HEADER = "X-BareZen-Tenant-Id";
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
@@ -375,6 +377,113 @@ class UsageApiTest {
         assertEquals("COMMON_CONFLICT", errorOf(again.body()).get("code"));
     }
 
+    @Test
+    void sameIdempotencyKeyWithDifferentPayloadReturnsConflict() throws Exception {
+        String meterId = createMeter(UUID.randomUUID(), "idem-diff");
+        UUID customerId = UUID.randomUUID();
+        String key = "idem-" + UUID.randomUUID();
+        Instant occurredAt = Instant.now().minus(Duration.ofHours(1));
+        String firstBody = eventBody(meterId, customerId, 5L, occurredAt, key, null);
+        assertEquals(200, post(BASE + "/events", firstBody).statusCode());
+
+        HttpResponse<String> differentQuantity = post(BASE + "/events",
+                eventBody(meterId, customerId, 6L, occurredAt, key, null));
+        HttpResponse<String> differentCustomer = post(BASE + "/events",
+                eventBody(meterId, UUID.randomUUID(), 5L, occurredAt, key, null));
+
+        assertEquals(409, differentQuantity.statusCode(), differentQuantity.body());
+        assertEquals("COMMON_CONFLICT",
+                errorOf(differentQuantity.body()).get("code"));
+        assertTrue(detailsOf(errorOf(differentQuantity.body())).containsKey("idempotencyKey"));
+        assertEquals(409, differentCustomer.statusCode(), differentCustomer.body());
+        assertTrue(detailsOf(errorOf(differentCustomer.body())).containsKey("idempotencyKey"));
+    }
+
+    @Test
+    void openAggregateReturnsAggregatedUsage() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String meterId = createMeter(tenantId, "open-agg");
+        UUID customerId = UUID.randomUUID();
+        Instant now = Instant.now();
+        post(BASE + "/events", eventBody(meterId, customerId, 5L,
+                now.minus(Duration.ofHours(2)), "idem-" + UUID.randomUUID(), null));
+        post(BASE + "/events", eventBody(meterId, customerId, 7L,
+                now.minus(Duration.ofHours(1)), "idem-" + UUID.randomUUID(), null));
+
+        HttpResponse<String> response = getWithTenant(
+                OPEN_BASE + "/aggregate?meterId=" + meterId
+                        + "&customerId=" + customerId
+                        + "&from=" + now.minus(Duration.ofDays(1))
+                        + "&to=" + now.minusSeconds(60), tenantId);
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals(12L, numberValue(data.get("total")));
+        assertEquals(2L, numberValue(data.get("eventCount")));
+    }
+
+    @Test
+    void openAggregateReturnsZeroForForeignCustomer() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID foreignTenant = UUID.randomUUID();
+        String ownMeterId = createMeter(tenantId, "open-agg-own");
+        String foreignMeterId = createMeter(foreignTenant, "open-agg-foreign");
+        UUID customerId = UUID.randomUUID();
+        Instant now = Instant.now();
+        // 客户只有其他租户下的用量；聚合按本租户计量项过滤，只能得到 0，不能泄露存在性
+        post(BASE + "/events", eventBody(foreignMeterId, customerId, 3L,
+                now.minus(Duration.ofHours(1)), "idem-" + UUID.randomUUID(), null));
+
+        HttpResponse<String> response = getWithTenant(
+                OPEN_BASE + "/aggregate?meterId=" + ownMeterId
+                        + "&customerId=" + customerId
+                        + "&from=" + now.minus(Duration.ofDays(1))
+                        + "&to=" + now.minusSeconds(60), tenantId);
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals(0L, numberValue(data.get("total")));
+        assertEquals(0L, numberValue(data.get("eventCount")));
+    }
+
+    @Test
+    void openAggregateReturnsZeroForCustomerWithoutUsage() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String meterId = createMeter(tenantId, "open-agg-empty");
+        UUID customerId = UUID.randomUUID();
+        Instant now = Instant.now();
+
+        // 教程 62 契约：该客户在本租户下没有任何用量记录时返回 0，不返回 404
+        HttpResponse<String> response = getWithTenant(
+                OPEN_BASE + "/aggregate?meterId=" + meterId
+                        + "&customerId=" + customerId
+                        + "&from=" + now.minus(Duration.ofDays(1))
+                        + "&to=" + now.minusSeconds(60), tenantId);
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals(0L, numberValue(data.get("total")));
+        assertEquals(0L, numberValue(data.get("eventCount")));
+    }
+
+    @Test
+    void openAggregateReturnsNotFoundWhenMeterIsNotInTenant() throws Exception {
+        String meterId = createMeter(UUID.randomUUID(), "open-agg-other-tenant");
+        UUID customerId = UUID.randomUUID();
+        Instant now = Instant.now();
+        post(BASE + "/events", eventBody(meterId, customerId, 3L,
+                now.minus(Duration.ofHours(1)), "idem-" + UUID.randomUUID(), null));
+
+        HttpResponse<String> response = getWithTenant(
+                OPEN_BASE + "/aggregate?meterId=" + meterId
+                        + "&customerId=" + customerId
+                        + "&from=" + now.minus(Duration.ofDays(1))
+                        + "&to=" + now.minusSeconds(60), UUID.randomUUID());
+
+        assertEquals(404, response.statusCode(), response.body());
+        assertEquals("COMMON_NOT_FOUND", errorOf(response.body()).get("code"));
+    }
+
     private String createEvent(String meterId, UUID customerId, long quantity,
                                Instant occurredAt) throws Exception {
         HttpResponse<String> response = post(BASE + "/events",
@@ -405,6 +514,16 @@ class UsageApiTest {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("http://127.0.0.1:" + serverPort + path))
                 .timeout(Duration.ofSeconds(10))
+                .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> getWithTenant(String path, UUID tenantId) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header(TENANT_HEADER, tenantId.toString())
                 .GET()
                 .build();
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
