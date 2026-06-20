@@ -5,6 +5,7 @@ import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.payment.intent.PaymentIntentEntity;
 import com.barezen.saas.payment.refund.RefundEntity;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
@@ -293,7 +294,9 @@ public class StripeProvider implements PaymentProvider {
             return Optional.empty();
         }
         String expected = hmac(webhookSecret, timestamp + "." + body);
-        if (!expected.equalsIgnoreCase(signature)) {
+        if (!MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8),
+                signature.getBytes(StandardCharsets.UTF_8))) {
             return Optional.empty();
         }
         try {

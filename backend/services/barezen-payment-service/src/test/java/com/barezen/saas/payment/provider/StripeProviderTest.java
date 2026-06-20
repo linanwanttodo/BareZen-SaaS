@@ -136,6 +136,51 @@ class StripeProviderTest {
                 .isEmpty());
     }
 
+    @Test
+    void rejectsTamperedWebhookSignature() {
+        String body = "{\"type\":\"checkout.session.completed\",\"data\":{\"object\":"
+                + "{\"id\":\"cs_test_1\",\"payment_status\":\"paid\","
+                + "\"amount_total\":1000,\"currency\":\"cny\"}}}";
+        String timestamp = String.valueOf(java.time.Instant.now().getEpochSecond());
+        java.util.Map<String, String> headers = webhookHeaders(timestamp, "deadbeef");
+
+        assertTrue(provider.parseWebhook(headers, body).isEmpty());
+    }
+
+    @Test
+    void rejectsUppercaseWebhookSignature() {
+        String body = "{\"type\":\"checkout.session.completed\",\"data\":{\"object\":"
+                + "{\"id\":\"cs_test_1\",\"payment_status\":\"paid\","
+                + "\"amount_total\":1000,\"currency\":\"cny\"}}}";
+        String timestamp = String.valueOf(java.time.Instant.now().getEpochSecond());
+        String signature;
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(
+                    "whsec_test_local".getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            signature = java.util.HexFormat.of().formatHex(mac.doFinal(
+                    (timestamp + "." + body).getBytes(StandardCharsets.UTF_8))).toUpperCase();
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
+        }
+        java.util.Map<String, String> headers =
+                java.util.Map.of("Stripe-Signature", "t=" + timestamp + ",v1=" + signature);
+
+        assertTrue(provider.parseWebhook(headers, body).isEmpty());
+    }
+
+    @Test
+    void rejectsEmptyWebhookSignature() {
+        String body = "{\"type\":\"checkout.session.completed\",\"data\":{\"object\":"
+                + "{\"id\":\"cs_test_1\",\"payment_status\":\"paid\","
+                + "\"amount_total\":1000,\"currency\":\"cny\"}}}";
+        String timestamp = String.valueOf(java.time.Instant.now().getEpochSecond());
+        java.util.Map<String, String> headers =
+                java.util.Map.of("Stripe-Signature", "t=" + timestamp + ",v1=");
+
+        assertTrue(provider.parseWebhook(headers, body).isEmpty());
+    }
+
     private static java.util.Map<String, String> webhookHeaders(String body, String timestamp) {
         String signature;
         try {
