@@ -135,6 +135,17 @@ public final class EntitlementRules {
     }
 
     /**
+     * 周期已结束却仍标记为 ACTIVE 的行按 EXPIRED 处理，
+     * 避免撤销审计与开放查询把过期行当作仍在使用中。
+     */
+    public static String effectiveStatus(String status, Instant periodEnd, Instant now) {
+        if (!STATUS_ACTIVE.equals(status) || periodEnd == null || now == null) {
+            return status;
+        }
+        return now.isAfter(periodEnd) ? STATUS_EXPIRED : STATUS_ACTIVE;
+    }
+
+    /**
      * 计算剩余额度；不限量时返回 null，已超用时返回 0。
      */
     public static Long remaining(Long limitValue, long usedValue) {

@@ -193,16 +193,21 @@ public class EntitlementService {
     }
 
     /**
-     * 开放 API：按客户与租户查询权益。
+     * 开放 API：按客户与租户查询权益，周期已过且尚未落定为 EXPIRED 的行不计入。
      */
     @Transactional(readOnly = true)
     public List<EntitlementView> listEntitlementsForTenant(UUID customerId, UUID tenantId) {
         UUID requiredCustomerId = EntitlementRules.requireId(
                 customerId, "customerId", "客户 ID");
         UUID requiredTenantId = EntitlementRules.requireId(tenantId, "tenantId", "租户 ID");
+        Instant now = Instant.now();
         return customerEntitlementRepository
-                .findByCustomerIdOrderByPeriodStartDesc(requiredCustomerId).stream()
+                .findByCustomerIdAndStatusAndPeriodEndGreaterThanEqualOrderByPeriodStartDesc(
+                        requiredCustomerId, EntitlementRules.STATUS_ACTIVE, now).stream()
                 .filter(entitlement -> entitlement.getTenantId().equals(requiredTenantId))
+                .filter(entitlement -> EntitlementRules.isUsable(
+                        entitlement.getStatus(), entitlement.getPeriodStart(),
+                        entitlement.getPeriodEnd(), now))
                 .map(EntitlementService::toView)
                 .toList();
     }

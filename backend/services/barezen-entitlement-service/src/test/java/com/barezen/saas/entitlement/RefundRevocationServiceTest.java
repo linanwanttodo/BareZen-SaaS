@@ -11,6 +11,7 @@ import com.barezen.saas.entitlement.grant.CustomerEntitlementEntity;
 import com.barezen.saas.entitlement.grant.CustomerEntitlementRepository;
 import com.barezen.saas.entitlement.service.EntitlementRules;
 import com.barezen.saas.entitlement.service.RefundRevocationService;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,25 @@ class RefundRevocationServiceTest {
                 captor.getAllValues().get(0).getStatus());
         verify(repository).findByCustomerIdAndStatusForUpdate(customerId,
                 EntitlementRules.STATUS_ACTIVE);
+    }
+
+    @Test
+    void expiredRowFallsToExpiredInsteadOfRevoked() {
+        CustomerEntitlementRepository repository = mock(CustomerEntitlementRepository.class);
+        UUID customerId = UUID.randomUUID();
+        CustomerEntitlementEntity stale = new CustomerEntitlementEntity();
+        stale.setId(UUID.randomUUID());
+        stale.setStatus(EntitlementRules.STATUS_ACTIVE);
+        stale.setPeriodStart(Instant.parse("2026-10-01T00:00:00Z"));
+        stale.setPeriodEnd(Instant.parse("2026-11-01T00:00:00Z"));
+        when(repository.findByCustomerIdAndStatusForUpdate(customerId, EntitlementRules.STATUS_ACTIVE))
+                .thenReturn(List.of(stale));
+        RefundRevocationService service = new RefundRevocationService(repository);
+
+        int revoked = service.revokeActiveEntitlements(customerId);
+
+        assertEquals(0, revoked);
+        assertEquals(EntitlementRules.STATUS_EXPIRED, stale.getStatus());
     }
 
     @Test

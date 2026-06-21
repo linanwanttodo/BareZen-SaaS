@@ -31,6 +31,11 @@ public interface CustomerEntitlementRepository
     List<CustomerEntitlementEntity> findBySubscriptionIdAndStatus(
             UUID subscriptionId, String status);
 
+    /**
+     * 判断该订阅该周期是否已有权益行，用于重复投递与真实约束冲突的区分。
+     */
+    boolean existsBySubscriptionIdAndPeriodStart(UUID subscriptionId, Instant periodStart);
+
     Optional<CustomerEntitlementEntity> findBySubscriptionIdAndFeatureCodeAndPeriodStart(
             UUID subscriptionId, String featureCode, Instant periodStart);
 
@@ -48,6 +53,14 @@ public interface CustomerEntitlementRepository
             findFirstByCustomerIdAndFeatureCodeAndStatusAndPeriodStartLessThanEqualAndPeriodEndGreaterThanEqualOrderByPeriodStartDesc(
                     UUID customerId, String featureCode, String status,
                     Instant periodStart, Instant periodEnd);
+
+    /**
+     * 按存储状态查询当前时刻尚未到期的权益，过期行不会混入有效集合。
+     * 固定按周期起点倒序，开放接口在内存分页时依赖该顺序，否则翻页会重复或漏行。
+     */
+    List<CustomerEntitlementEntity>
+            findByCustomerIdAndStatusAndPeriodEndGreaterThanEqualOrderByPeriodStartDesc(
+                    UUID customerId, String status, Instant now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""

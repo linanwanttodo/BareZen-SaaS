@@ -54,11 +54,26 @@ public class RefundRevocationService {
 
     private int revoke(List<CustomerEntitlementEntity> active) {
         Instant now = Instant.now();
+        int revoked = 0;
+        int expired = 0;
         for (CustomerEntitlementEntity entitlement : active) {
-            entitlement.setStatus(EntitlementRules.STATUS_REVOKED);
+            // 周期已过的行落定为 EXPIRED 而不是 REVOKED，撤销审计才反映真实状态
+            boolean isExpired = EntitlementRules.STATUS_EXPIRED.equals(
+                    EntitlementRules.effectiveStatus(
+                            entitlement.getStatus(), entitlement.getPeriodEnd(), now));
+            entitlement.setStatus(isExpired
+                    ? EntitlementRules.STATUS_EXPIRED : EntitlementRules.STATUS_REVOKED);
             entitlement.setUpdatedAt(now);
             customerEntitlementRepository.save(entitlement);
+            if (isExpired) {
+                expired++;
+            } else {
+                revoked++;
+            }
         }
-        return active.size();
+        if (expired > 0) {
+            log.info("撤销期间发现过期权益 {} 条，落定为 EXPIRED", expired);
+        }
+        return revoked;
     }
 }

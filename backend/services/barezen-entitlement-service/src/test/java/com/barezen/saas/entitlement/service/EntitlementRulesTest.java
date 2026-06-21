@@ -118,6 +118,28 @@ class EntitlementRulesTest {
     }
 
     @Test
+    void effectiveStatusFlipsStaleActiveRowToExpired() {
+        Instant start = NOW.minus(Duration.ofHours(2));
+        Instant end = NOW.minus(Duration.ofHours(1));
+
+        assertEquals(EntitlementRules.STATUS_EXPIRED,
+                EntitlementRules.effectiveStatus(EntitlementRules.STATUS_ACTIVE, end, NOW));
+        assertEquals(EntitlementRules.STATUS_ACTIVE,
+                EntitlementRules.effectiveStatus(EntitlementRules.STATUS_ACTIVE, NOW, NOW));
+        assertEquals(EntitlementRules.STATUS_ACTIVE,
+                EntitlementRules.effectiveStatus(EntitlementRules.STATUS_ACTIVE,
+                        NOW.plusSeconds(1), NOW));
+        assertEquals(EntitlementRules.STATUS_REVOKED,
+                EntitlementRules.effectiveStatus(EntitlementRules.STATUS_REVOKED, end, NOW));
+        assertEquals(EntitlementRules.STATUS_EXPIRED,
+                EntitlementRules.effectiveStatus(EntitlementRules.STATUS_EXPIRED, end, NOW));
+        assertEquals(EntitlementRules.STATUS_ACTIVE,
+                EntitlementRules.effectiveStatus(EntitlementRules.STATUS_ACTIVE, null, NOW));
+        assertEquals(EntitlementRules.STATUS_ACTIVE,
+                EntitlementRules.effectiveStatus(EntitlementRules.STATUS_ACTIVE, end, null));
+    }
+
+    @Test
     void computesRemainingWithoutGoingNegative() {
         assertNull(EntitlementRules.remaining(null, 10L));
         assertEquals(70L, EntitlementRules.remaining(100L, 30L));
