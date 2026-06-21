@@ -1,6 +1,7 @@
 package com.barezen.saas.tenant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -8,6 +9,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -92,6 +94,28 @@ class TenantPermissionTest {
                 Map.of("name", "无头租户", "slug", "no-header"), null);
 
         assertEquals(403, response.statusCode(), response.body());
+    }
+
+    @Test
+    void permittedInternalEndpointNeedsNoPermissionPoint() throws Exception {
+        HttpResponse<String> response = get("/internal-api/v1/service-info", null);
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertNotNull(dataOf(response.body()).get("service"));
+    }
+
+    @Test
+    void permittedInternalTenantScopeNeedsNoPermissionPoint() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + "/internal-api/v1/tenants/my"))
+                .timeout(Duration.ofSeconds(10))
+                .header("X-BareZen-User-Id", UUID.randomUUID().toString())
+                .GET()
+                .build();
+        HttpResponse<String> response = httpClient.send(request,
+                HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, response.statusCode(), response.body());
     }
 
     private HttpResponse<String> post(String path, Map<String, Object> body,
