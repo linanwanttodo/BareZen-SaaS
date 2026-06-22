@@ -36,14 +36,15 @@ public record EventEnvelope(
         String traceParent,
         Map<String, Object> data) {
 
-    private static final Pattern EVENT_TYPE = Pattern.compile("^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)+$");
+    private static final Pattern EVENT_TYPE =
+            Pattern.compile("^[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:\\.[a-z][a-z0-9]*(?:_[a-z0-9]+)*)+$");
     private static final Pattern TRACE_ID = Pattern.compile("^[0-9a-f]{32}$");
     private static final Pattern TRACE_PARENT = Pattern.compile("^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$");
 
     public EventEnvelope {
         Objects.requireNonNull(eventId, "eventId");
         if (eventType == null || !EVENT_TYPE.matcher(eventType).matches()) {
-            throw new EventContractException("eventType 必须为小写点分隔，例如 payment.order.succeeded");
+            throw new EventContractException("eventType 必须为小写点分隔标识，段内可用下划线，例如 payment.intent.succeeded");
         }
         if (eventVersion < 1) {
             throw new EventContractException("eventVersion 从 1 开始");

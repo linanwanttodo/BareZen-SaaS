@@ -1,6 +1,7 @@
 package com.barezen.saas.notification.service;
 
 import com.barezen.saas.contracts.event.EventEnvelope;
+import com.barezen.saas.contracts.event.EventTypes;
 import com.barezen.saas.notification.client.CustomerClient;
 import com.barezen.saas.notification.client.CustomerContact;
 import com.barezen.saas.notification.web.CreateMessageRequest;
@@ -23,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class SubscriptionWelcomeService {
 
-    public static final String EVENT_TYPE = "subscription.subscription.created";
+    public static final String EVENT_TYPE = EventTypes.SUBSCRIPTION_CREATED;
     public static final String TEMPLATE_CODE = "welcome-email";
 
     private static final Logger log = LoggerFactory.getLogger(SubscriptionWelcomeService.class);

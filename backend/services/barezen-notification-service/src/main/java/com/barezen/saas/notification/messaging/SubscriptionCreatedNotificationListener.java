@@ -1,6 +1,7 @@
 package com.barezen.saas.notification.messaging;
 
 import com.barezen.saas.common.messaging.consumer.ManualAckEventConsumer;
+import com.barezen.saas.contracts.event.EventTypes;
 import com.barezen.saas.notification.service.SubscriptionWelcomeService;
 import com.rabbitmq.client.Channel;
 import java.io.IOException;
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Component;
         havingValue = "true", matchIfMissing = true)
 public class SubscriptionCreatedNotificationListener {
 
-    public static final String EVENT_TYPE = "subscription.subscription.created";
+    public static final String EVENT_TYPE = EventTypes.SUBSCRIPTION_CREATED;
 
     private final SubscriptionWelcomeService welcomeService;
 

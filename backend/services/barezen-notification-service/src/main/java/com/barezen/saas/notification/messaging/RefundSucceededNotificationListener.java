@@ -1,6 +1,7 @@
 package com.barezen.saas.notification.messaging;
 
 import com.barezen.saas.common.messaging.consumer.ManualAckEventConsumer;
+import com.barezen.saas.contracts.event.EventTypes;
 import com.barezen.saas.notification.service.RefundReceiptService;
 import com.rabbitmq.client.Channel;
 import java.io.IOException;
@@ -19,7 +20,7 @@ import org.springframework.stereotype.Component;
         havingValue = "true", matchIfMissing = true)
 public class RefundSucceededNotificationListener {
 
-    public static final String EVENT_TYPE = "payment.refund.succeeded";
+    public static final String EVENT_TYPE = EventTypes.PAYMENT_REFUND_SUCCEEDED;
 
     private final RefundReceiptService refundReceiptService;
 

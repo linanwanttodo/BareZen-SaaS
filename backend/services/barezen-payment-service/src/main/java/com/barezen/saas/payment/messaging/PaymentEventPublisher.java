@@ -2,6 +2,7 @@ package com.barezen.saas.payment.messaging;
 
 import com.barezen.saas.common.messaging.EnvelopeCodec;
 import com.barezen.saas.contracts.event.EventEnvelope;
+import com.barezen.saas.contracts.event.EventTypes;
 import com.barezen.saas.payment.intent.PaymentIntentEntity;
 import com.barezen.saas.payment.refund.RefundEntity;
 import com.barezen.saas.payment.outbox.OutboxEventEntity;
@@ -22,10 +23,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class PaymentEventPublisher {
-
-    public static final String EVENT_TYPE_PAYMENT_INTENT_SUCCEEDED = "payment.intent.succeeded";
-    public static final String EVENT_TYPE_REFUND_SUCCEEDED = "payment.refund.succeeded";
-    public static final String EVENT_TYPE_REFUND_FAILED = "payment.refund.failed";
 
     private static final String PRODUCER = "barezen-payment-service";
     private static final String AGGREGATE_TYPE = "payment_intent";
@@ -71,7 +68,7 @@ public class PaymentEventPublisher {
         data.put("subscriptionId", intent.getSubscriptionId() == null
                 ? null : intent.getSubscriptionId().toString());
         EventEnvelope envelope = new EventEnvelope(UUID.randomUUID(),
-                EVENT_TYPE_REFUND_SUCCEEDED, 1, Instant.now(), PRODUCER,
+                EventTypes.PAYMENT_REFUND_SUCCEEDED, 1, Instant.now(), PRODUCER,
                 intent.getTenantId().toString(), "payment_refund", refund.getId().toString(),
                 null, null, data);
         save(envelope);
@@ -94,7 +91,7 @@ public class PaymentEventPublisher {
         data.put("currency", intent.getCurrency());
         data.put("error", error);
         EventEnvelope envelope = new EventEnvelope(UUID.randomUUID(),
-                EVENT_TYPE_REFUND_FAILED, 1, Instant.now(), PRODUCER,
+                EventTypes.PAYMENT_REFUND_FAILED, 1, Instant.now(), PRODUCER,
                 intent.getTenantId().toString(), "payment_refund", refund.getId().toString(),
                 null, null, data);
         save(envelope);
@@ -124,7 +121,7 @@ public class PaymentEventPublisher {
 
         return new EventEnvelope(
                 UUID.randomUUID(),
-                EVENT_TYPE_PAYMENT_INTENT_SUCCEEDED,
+                EventTypes.PAYMENT_INTENT_SUCCEEDED,
                 1,
                 Instant.now(),
                 PRODUCER,

@@ -2,6 +2,7 @@ package com.barezen.saas.subscription.messaging;
 
 import com.barezen.saas.common.messaging.EnvelopeCodec;
 import com.barezen.saas.contracts.event.EventEnvelope;
+import com.barezen.saas.contracts.event.EventTypes;
 import com.barezen.saas.subscription.outbox.OutboxEventEntity;
 import com.barezen.saas.subscription.outbox.OutboxEventRepository;
 import com.barezen.saas.subscription.subscription.SubscriptionEntity;
@@ -21,14 +22,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class SubscriptionEventPublisher {
 
-    public static final String EVENT_CREATED = "subscription.subscription.created";
-    public static final String EVENT_CANCELED = "subscription.subscription.canceled";
-    public static final String EVENT_CANCEL_SCHEDULED = "subscription.subscription.cancel_scheduled";
-    public static final String EVENT_RESUMED = "subscription.subscription.resumed";
-    public static final String EVENT_RENEWED = "subscription.subscription.renewed";
-    public static final String EVENT_PAST_DUE = "subscription.subscription.past_due";
-    public static final String EVENT_PAUSED = "subscription.subscription.paused";
-    public static final String EVENT_EXPIRED = "subscription.subscription.expired";
+    public static final String EVENT_CREATED = EventTypes.SUBSCRIPTION_CREATED;
+    public static final String EVENT_CANCELED = EventTypes.SUBSCRIPTION_CANCELED;
+    public static final String EVENT_CANCEL_SCHEDULED = EventTypes.SUBSCRIPTION_CANCEL_SCHEDULED;
+    public static final String EVENT_RESUMED = EventTypes.SUBSCRIPTION_RESUMED;
+    public static final String EVENT_RENEWED = EventTypes.SUBSCRIPTION_RENEWED;
+    public static final String EVENT_PAST_DUE = EventTypes.SUBSCRIPTION_PAST_DUE;
+    public static final String EVENT_PAUSED = EventTypes.SUBSCRIPTION_PAUSED;
+    public static final String EVENT_EXPIRED = EventTypes.SUBSCRIPTION_EXPIRED;
 
     private static final String PRODUCER = "barezen-subscription-service";
     private static final String AGGREGATE_TYPE = "subscription";

@@ -1,6 +1,7 @@
 package com.barezen.saas.notification.service;
 
 import com.barezen.saas.contracts.event.EventEnvelope;
+import com.barezen.saas.contracts.event.EventTypes;
 import com.barezen.saas.notification.client.CustomerClient;
 import com.barezen.saas.notification.client.CustomerContact;
 import com.barezen.saas.notification.web.CreateMessageRequest;
@@ -20,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class RefundFailureNotificationService {
 
-    public static final String EVENT_TYPE = "payment.refund.failed";
+    public static final String EVENT_TYPE = EventTypes.PAYMENT_REFUND_FAILED;
     public static final String TEMPLATE_CODE = "refund-failed";
 
     private static final Logger log = LoggerFactory.getLogger(

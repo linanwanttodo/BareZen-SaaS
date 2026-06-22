@@ -19,7 +19,7 @@ class EventEnvelopeTest {
     private static EventEnvelope validEnvelope() {
         return new EventEnvelope(
                 UUID.randomUUID(),
-                EventTypes.PAYMENT_ORDER_SUCCEEDED,
+                EventTypes.PAYMENT_INTENT_SUCCEEDED,
                 1,
                 NOW,
                 "barezen-payment-service",
@@ -34,7 +34,7 @@ class EventEnvelopeTest {
     @Test
     void acceptsValidEnvelope() {
         EventEnvelope envelope = validEnvelope();
-        assertEquals(EventTypes.PAYMENT_ORDER_SUCCEEDED, envelope.eventType());
+        assertEquals(EventTypes.PAYMENT_INTENT_SUCCEEDED, envelope.eventType());
         assertEquals(TRACE_ID, envelope.traceId());
     }
 
@@ -48,17 +48,17 @@ class EventEnvelopeTest {
     @Test
     void rejectsInvalidVersion() {
         assertThrows(EventContractException.class, () -> new EventEnvelope(
-                UUID.randomUUID(), EventTypes.INVOICE_CREATED, 0, NOW,
+                UUID.randomUUID(), EventTypes.SUBSCRIPTION_CREATED, 0, NOW,
                 "barezen-billing-service", null, null, null, null, null, Map.of()));
     }
 
     @Test
     void rejectsInvalidTraceContext() {
         assertThrows(EventContractException.class, () -> new EventEnvelope(
-                UUID.randomUUID(), EventTypes.INVOICE_CREATED, 1, NOW,
+                UUID.randomUUID(), EventTypes.SUBSCRIPTION_CREATED, 1, NOW,
                 "barezen-billing-service", null, null, null, "abc", null, Map.of()));
         assertThrows(EventContractException.class, () -> new EventEnvelope(
-                UUID.randomUUID(), EventTypes.INVOICE_CREATED, 1, NOW,
+                UUID.randomUUID(), EventTypes.SUBSCRIPTION_CREATED, 1, NOW,
                 "barezen-billing-service", null, null, null,
                 "00000000000000000000000000000000", TRACE_PARENT, Map.of()));
     }
@@ -68,7 +68,7 @@ class EventEnvelopeTest {
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("amount", 1000);
         EventEnvelope envelope = new EventEnvelope(
-                UUID.randomUUID(), EventTypes.INVOICE_CREATED, 1, NOW,
+                UUID.randomUUID(), EventTypes.SUBSCRIPTION_CREATED, 1, NOW,
                 "barezen-billing-service", null, null, null, null, null, source);
         source.put("amount", 2000);
 
@@ -78,7 +78,8 @@ class EventEnvelopeTest {
 
     @Test
     void allEventTypesFollowRoutingKeyFormat() {
-        Pattern pattern = Pattern.compile("^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)+$");
+        Pattern pattern =
+                Pattern.compile("^[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:\\.[a-z][a-z0-9]*(?:_[a-z0-9]+)*)+$");
         for (String type : EventTypes.all()) {
             org.junit.jupiter.api.Assertions.assertTrue(pattern.matcher(type).matches(),
                     "事件类型不符合路由键格式: " + type);

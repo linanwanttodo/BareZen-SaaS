@@ -4,6 +4,7 @@ import com.barezen.saas.billing.service.RefundInvoiceService;
 import com.barezen.saas.common.messaging.EnvelopeCodec;
 import com.barezen.saas.contracts.event.EventContractException;
 import com.barezen.saas.contracts.event.EventEnvelope;
+import com.barezen.saas.contracts.event.EventTypes;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Component;
         havingValue = "true", matchIfMissing = true)
 public class RefundSucceededBillingListener {
 
-    public static final String EVENT_TYPE = "payment.refund.succeeded";
+    public static final String EVENT_TYPE = EventTypes.PAYMENT_REFUND_SUCCEEDED;
 
     private static final Logger log = LoggerFactory.getLogger(
             RefundSucceededBillingListener.class);
