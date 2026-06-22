@@ -3,6 +3,7 @@ package com.barezen.saas.entitlement.messaging;
 import com.barezen.saas.common.messaging.EnvelopeCodec;
 import com.barezen.saas.contracts.event.EventContractException;
 import com.barezen.saas.contracts.event.EventEnvelope;
+import com.barezen.saas.contracts.event.EventTypes;
 import com.barezen.saas.entitlement.service.SubscriptionEntitlementService;
 import java.time.Instant;
 import java.util.UUID;
@@ -12,6 +13,7 @@ import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -22,12 +24,12 @@ import org.springframework.stereotype.Component;
         havingValue = "true", matchIfMissing = true)
 public class SubscriptionEntitlementListener {
 
-    public static final String EVENT_CREATED = "subscription.subscription.created";
-    public static final String EVENT_RENEWED = "subscription.subscription.renewed";
-    public static final String EVENT_RESUMED = "subscription.subscription.resumed";
-    public static final String EVENT_CANCELED = "subscription.subscription.canceled";
-    public static final String EVENT_EXPIRED = "subscription.subscription.expired";
-    public static final String EVENT_PAUSED = "subscription.subscription.paused";
+    public static final String EVENT_CREATED = EventTypes.SUBSCRIPTION_CREATED;
+    public static final String EVENT_RENEWED = EventTypes.SUBSCRIPTION_RENEWED;
+    public static final String EVENT_RESUMED = EventTypes.SUBSCRIPTION_RESUMED;
+    public static final String EVENT_CANCELED = EventTypes.SUBSCRIPTION_CANCELED;
+    public static final String EVENT_EXPIRED = EventTypes.SUBSCRIPTION_EXPIRED;
+    public static final String EVENT_PAUSED = EventTypes.SUBSCRIPTION_PAUSED;
 
     private static final Logger log = LoggerFactory.getLogger(SubscriptionEntitlementListener.class);
 
@@ -98,9 +100,30 @@ public class SubscriptionEntitlementListener {
                 subscriptionEntitlementService.grantForSubscription(
                         tenantId, customerId, subscriptionId, planId, periodStart, periodEnd);
             }
+        } catch (DataIntegrityViolationException exception) {
+            if (isDuplicateGrant(subscriptionId, periodStart, envelope)) {
+                log.info("重复投递的订阅事件按幂等成功处理: eventId={}", envelope.eventId());
+                return;
+            }
+            log.error("订阅权益授予遇到非幂等约束冲突: eventId={}",
+                    envelope.eventId(), exception);
+            throw exception;
         } catch (RuntimeException exception) {
             log.error("订阅权益授予失败: eventId={}", envelope.eventId(), exception);
             throw exception;
+        }
+    }
+
+    /**
+     * 唯一约束冲突后回查同周期权益行；回查本身失败时保守判为不重复，让事件重试进死信。
+     */
+    private boolean isDuplicateGrant(UUID subscriptionId, Instant periodStart,
+                                     EventEnvelope envelope) {
+        try {
+            return subscriptionEntitlementService.existsForSubscription(subscriptionId, periodStart);
+        } catch (RuntimeException exception) {
+            log.warn("重复投递回查失败，按非幂等冲突处理: eventId={}", envelope.eventId(), exception);
+            return false;
         }
     }
 

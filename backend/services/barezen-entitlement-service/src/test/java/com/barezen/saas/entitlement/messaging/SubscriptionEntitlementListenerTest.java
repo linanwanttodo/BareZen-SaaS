@@ -1,8 +1,13 @@
 package com.barezen.saas.entitlement.messaging;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import com.barezen.saas.common.messaging.EnvelopeCodec;
 import com.barezen.saas.contracts.event.EventEnvelope;
@@ -15,6 +20,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
+import org.springframework.dao.DataIntegrityViolationException;
 
 /**
  * 订阅事件驱动权益授予与撤销的单元测试。
@@ -49,6 +55,44 @@ class SubscriptionEntitlementListenerTest {
         verify(entitlementService).grantForSubscription(
                 tenantId, customerId, subscriptionId, planId, start, end);
         verifyNoInteractions(revocationService);
+    }
+
+    @Test
+    void acknowledgesDuplicateEventWhenEntitlementRowExists() {
+        UUID subscriptionId = UUID.randomUUID();
+        Instant start = Instant.parse("2026-11-01T00:00:00Z");
+        when(entitlementService.grantForSubscription(any(), any(), any(), any(), any(), any()))
+                .thenThrow(new DataIntegrityViolationException("唯一约束冲突"));
+        when(entitlementService.existsForSubscription(eq(subscriptionId), eq(start)))
+                .thenReturn(true);
+
+        assertDoesNotThrow(() -> listener.onMessage(
+                message(SubscriptionEntitlementListener.EVENT_CREATED, grantData(subscriptionId, start))));
+    }
+
+    @Test
+    void rethrowsWhenConstraintIsNotTheDuplicateRow() {
+        UUID subscriptionId = UUID.randomUUID();
+        Instant start = Instant.parse("2026-11-01T00:00:00Z");
+        when(entitlementService.grantForSubscription(any(), any(), any(), any(), any(), any()))
+                .thenThrow(new DataIntegrityViolationException("其他约束冲突"));
+        when(entitlementService.existsForSubscription(eq(subscriptionId), eq(start)))
+                .thenReturn(false);
+
+        assertThrows(DataIntegrityViolationException.class, () -> listener.onMessage(
+                message(SubscriptionEntitlementListener.EVENT_CREATED, grantData(subscriptionId, start))));
+    }
+
+    private static Map<String, Object> grantData(UUID subscriptionId, Instant start) {
+        Instant end = start.plusSeconds(30 * 86_400);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("tenantId", UUID.randomUUID().toString());
+        data.put("customerId", UUID.randomUUID().toString());
+        data.put("subscriptionId", subscriptionId.toString());
+        data.put("planId", UUID.randomUUID().toString());
+        data.put("currentPeriodStart", start.toString());
+        data.put("currentPeriodEnd", end.toString());
+        return data;
     }
 
     @Test

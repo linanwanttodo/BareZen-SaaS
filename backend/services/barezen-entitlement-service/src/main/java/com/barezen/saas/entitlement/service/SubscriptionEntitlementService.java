@@ -34,6 +34,16 @@ public class SubscriptionEntitlementService {
     }
 
     /**
+     * 该订阅该周期是否已有权益行。用于重复投递与真实约束冲突的区分：
+     * 唯一约束冲突只有能回查到同周期权益行时才算幂等重复。
+     */
+    @Transactional(readOnly = true)
+    public boolean existsForSubscription(UUID subscriptionId, Instant periodStart) {
+        return customerEntitlementRepository
+                .existsBySubscriptionIdAndPeriodStart(subscriptionId, periodStart);
+    }
+
+    /**
      * 为订阅周期授予套餐绑定的全部功能，返回新增或重新激活的数量。
      */
     @Transactional

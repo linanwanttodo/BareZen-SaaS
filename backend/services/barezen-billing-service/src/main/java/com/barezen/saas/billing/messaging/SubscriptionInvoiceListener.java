@@ -5,6 +5,7 @@ import com.barezen.saas.billing.service.SubscriptionInvoiceService;
 import com.barezen.saas.common.messaging.EnvelopeCodec;
 import com.barezen.saas.contracts.event.EventContractException;
 import com.barezen.saas.contracts.event.EventEnvelope;
+import com.barezen.saas.contracts.event.EventTypes;
 import java.time.Instant;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -27,8 +28,8 @@ import org.springframework.stereotype.Component;
         havingValue = "true", matchIfMissing = true)
 public class SubscriptionInvoiceListener {
 
-    public static final String EVENT_CREATED = "subscription.subscription.created";
-    public static final String EVENT_RENEWED = "subscription.subscription.renewed";
+    public static final String EVENT_CREATED = EventTypes.SUBSCRIPTION_CREATED;
+    public static final String EVENT_RENEWED = EventTypes.SUBSCRIPTION_RENEWED;
 
     private static final Logger log = LoggerFactory.getLogger(SubscriptionInvoiceListener.class);
 
@@ -51,21 +52,42 @@ public class SubscriptionInvoiceListener {
                 && !EVENT_RENEWED.equals(envelope.eventType())) {
             return;
         }
+        SubscriptionInvoiceCommand command = toCommand(envelope);
+        if (command == null) {
+            log.warn("订阅事件字段不完整，跳过账单: eventId={}", envelope.eventId());
+            return;
+        }
         try {
-            SubscriptionInvoiceCommand command = toCommand(envelope);
-            if (command == null) {
-                log.warn("订阅事件字段不完整，跳过账单: eventId={}", envelope.eventId());
-                return;
-            }
             subscriptionInvoiceService.createForSubscription(command)
                     .ifPresent(invoice -> log.info("已生成订阅账单: subscriptionId={}, number={}",
                             command.subscriptionId(), invoice.number()));
         } catch (DataIntegrityViolationException exception) {
-            // 并发重复事件由唯一索引兜底，说明账单已由另一条消息生成
-            log.info("订阅账单已存在，按幂等成功处理: eventId={}", envelope.eventId());
+            // 仅当订阅周期唯一索引 uk_invoices_subscription_period 对应的账单确实存在时，
+            // 才说明这是重复事件；编号冲突、计数器并发插入等真实失败必须重新抛出。
+            if (isDuplicateEvent(command, exception)) {
+                log.info("订阅账单已存在，按幂等成功处理: eventId={}", envelope.eventId());
+                return;
+            }
+            log.error("订阅账单写入冲突且未找到已有账单，按失败重试: eventId={}",
+                    envelope.eventId(), exception);
+            throw exception;
         } catch (RuntimeException exception) {
             log.error("订阅账单生成失败: eventId={}", envelope.eventId(), exception);
             throw exception;
+        }
+    }
+
+    /**
+     * 用业务幂等键回查账单。无法确认重复时保守地按真实失败处理。
+     */
+    private boolean isDuplicateEvent(SubscriptionInvoiceCommand command,
+                                     DataIntegrityViolationException exception) {
+        try {
+            return subscriptionInvoiceService.existsForSubscription(
+                    command.subscriptionId(), command.periodStart());
+        } catch (RuntimeException queryFailure) {
+            exception.addSuppressed(queryFailure);
+            return false;
         }
     }
 

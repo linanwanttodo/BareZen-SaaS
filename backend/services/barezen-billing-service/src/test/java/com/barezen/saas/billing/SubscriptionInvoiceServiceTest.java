@@ -1,6 +1,7 @@
 package com.barezen.saas.billing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -167,6 +168,34 @@ class SubscriptionInvoiceServiceTest {
 
         assertTrue(service.createForSubscription(command).isEmpty());
         verify(billingService, never()).createInvoice(any());
+    }
+
+    @Test
+    void detectsExistingInvoiceForSubscriptionPeriod() {
+        UUID subscriptionId = UUID.randomUUID();
+        Instant periodStart = Instant.parse("2026-11-01T00:00:00Z");
+        when(invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(subscriptionId, periodStart))
+                .thenReturn(Optional.of(new InvoiceEntity()));
+
+        assertTrue(service.existsForSubscription(subscriptionId, periodStart));
+    }
+
+    @Test
+    void reportsNoInvoiceForSubscriptionPeriod() {
+        UUID subscriptionId = UUID.randomUUID();
+        Instant periodStart = Instant.parse("2026-11-01T00:00:00Z");
+        when(invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(subscriptionId, periodStart))
+                .thenReturn(Optional.empty());
+
+        assertFalse(service.existsForSubscription(subscriptionId, periodStart));
+    }
+
+    @Test
+    void doesNotQueryForMissingBusinessKey() {
+        assertFalse(service.existsForSubscription(null, Instant.now()));
+        assertFalse(service.existsForSubscription(UUID.randomUUID(), null));
+
+        verifyNoInteractions(invoiceRepository);
     }
 
     private static SubscriptionInvoiceCommand command() {

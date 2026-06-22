@@ -101,6 +101,18 @@ public class SubscriptionInvoiceService {
                 new MarkInvoicePaidRequest(detail.get().unitAmount())));
     }
 
+    /**
+     * 判断订阅周期是否已有账单，供消费端区分重复事件与真实写入冲突。
+     */
+    @Transactional(readOnly = true)
+    public boolean existsForSubscription(UUID subscriptionId, Instant periodStart) {
+        if (subscriptionId == null || periodStart == null) {
+            return false;
+        }
+        return invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(subscriptionId, periodStart)
+                .isPresent();
+    }
+
     private static UUID requireId(UUID id, String field, String label) {
         if (id == null) {
             throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
