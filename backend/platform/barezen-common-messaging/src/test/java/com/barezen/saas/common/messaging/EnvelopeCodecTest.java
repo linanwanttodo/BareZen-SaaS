@@ -24,7 +24,7 @@ class EnvelopeCodecTest {
     void roundTripKeepsAllFields() {
         EventEnvelope envelope = new EventEnvelope(
                 UUID.fromString("0193f4c2-7a1e-7c3b-9d2f-1a2b3c4d5e6f"),
-                EventTypes.PAYMENT_ORDER_SUCCEEDED,
+                EventTypes.PAYMENT_INTENT_SUCCEEDED,
                 1,
                 NOW,
                 "barezen-payment-service",
@@ -43,7 +43,7 @@ class EnvelopeCodecTest {
     @Test
     void writesSnakeCaseFieldNames() {
         EventEnvelope envelope = new EventEnvelope(
-                UUID.randomUUID(), EventTypes.INVOICE_CREATED, 1, NOW,
+                UUID.randomUUID(), EventTypes.SUBSCRIPTION_CREATED, 1, NOW,
                 "barezen-billing-service", null, null, null, null, null, Map.of());
 
         String json = new String(EnvelopeCodec.encode(envelope), StandardCharsets.UTF_8);
@@ -64,7 +64,7 @@ class EnvelopeCodecTest {
     void rejectInvalidEnvelopeOnDecode() {
         // event_version 非法，紧凑构造器在反序列化时抛契约异常
         String json = "{\"eventId\":\"0193f4c2-7a1e-7c3b-9d2f-1a2b3c4d5e6f\","
-                + "\"eventType\":\"payment.order.succeeded\",\"eventVersion\":0,"
+                + "\"eventType\":\"payment.intent.succeeded\",\"eventVersion\":0,"
                 + "\"occurredAt\":\"2026-11-27T08:00:00Z\",\"producer\":\"barezen-payment-service\","
                 + "\"data\":{}}";
         assertThrows(EventContractException.class,
