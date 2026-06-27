@@ -132,6 +132,10 @@
    Webhook 以 `(endpoint_id, event_id)` 唯一。
 5. 支付与订阅事件先写 Outbox 再投递，broker 故障不会丢失事件；
    投递语义为至少一次，消费端按事件 ID 去重。
+6. 死信现场依赖 broker 自动追加的 `x-death`（来源队列、exchange、路由键、原因、
+   次数、时间）与发布时写入的 `x-event-id`、`x-event-type`、`x-trace-id` 定位与重放；
+   消息头不再包含 `x-failure-code` 等自定义失败字段。`scripts/replay-dlq.py`
+   重放时保留这些头并剔除 `x-death`。
 
 ## 7. 未发布的事件
 

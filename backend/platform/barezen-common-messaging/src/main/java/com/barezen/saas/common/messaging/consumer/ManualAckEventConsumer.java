@@ -29,6 +29,18 @@ public final class ManualAckEventConsumer {
 
     public static void consume(Message message, Channel channel, long deliveryTag,
                                String label, EventHandler handler) throws IOException {
+        consume(message, channel, deliveryTag, label, handler, RetryPolicy::backoffMillis);
+    }
+
+    /**
+     * 与 {@link #consume(Message, Channel, long, String, EventHandler)} 相同，
+     * 但退避时长由调用方提供。默认实现按 {@link RetryPolicy} 指数退避。
+     *
+     * <p>退避时长返回负值表示已无可重试次数，应立即拒绝进死信队列。</p>
+     */
+    public static void consume(Message message, Channel channel, long deliveryTag,
+                               String label, EventHandler handler, Backoff backoff)
+            throws IOException {
         EventEnvelope envelope;
         try {
             envelope = EnvelopeCodec.decode(message.getBody());
@@ -43,17 +55,17 @@ public final class ManualAckEventConsumer {
                 channel.basicAck(deliveryTag, false);
                 return;
             } catch (RuntimeException exception) {
-                long backoff = RetryPolicy.backoffMillis(attempt);
-                if (backoff < 0) {
+                long waitMillis = backoff.waitMillis(attempt);
+                if (waitMillis < 0) {
                     log.error("{} 处理失败且超过重试次数，转入死信队列: eventId={}",
                             label, envelope.eventId(), exception);
                     channel.basicReject(deliveryTag, false);
                     return;
                 }
                 log.warn("{} 处理失败，{} 毫秒后重试: eventId={}",
-                        label, backoff, envelope.eventId(), exception);
+                        label, waitMillis, envelope.eventId(), exception);
                 try {
-                    Thread.sleep(backoff);
+                    sleepMillis(waitMillis);
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     channel.basicNack(deliveryTag, false, true);
@@ -61,6 +73,21 @@ public final class ManualAckEventConsumer {
                 }
             }
         }
+    }
+
+    /**
+     * 单次退避等待。独立方法便于在测试中替换为无延迟策略。
+     */
+    static void sleepMillis(long millis) throws InterruptedException {
+        Thread.sleep(millis);
+    }
+
+    /**
+     * 退避策略。
+     */
+    @FunctionalInterface
+    public interface Backoff {
+        long waitMillis(int deliveryAttempt);
     }
 
     private ManualAckEventConsumer() {

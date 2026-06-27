@@ -9,8 +9,11 @@ import org.springframework.amqp.core.MessageProperties;
 /**
  * 事件消息构造。
  *
- * <p>消息使用持久化投递模式 {@code delivery_mode=2}，并携带事件标识头，
- * 便于 DLQ 失败记录与幂等判断。</p>
+ * <p>消息使用持久化投递模式 {@code delivery_mode=2}，并携带事件标识头。
+ * 失败现场不在消息头里另造失败字段：消费重试耗尽经 {@code basicReject} 进入死信队列后，
+ * broker 自动追加的 {@code x-death}（来源队列、exchange、路由键、原因、次数、时间）
+ * 与发布时写入的 {@code x-event-id}、{@code x-event-type}、{@code x-trace-id}
+ * 已足够定位与重放，见 docs/EVENTS.md。</p>
  */
 public final class EventMessages {
 
@@ -20,26 +23,8 @@ public final class EventMessages {
     /** 事件类型头。 */
     public static final String HEADER_EVENT_TYPE = "x-event-type";
 
-    /** 重试次数头。 */
-    public static final String HEADER_RETRY_COUNT = "x-retry-count";
-
-    /** 失败码头。 */
-    public static final String HEADER_FAILURE_CODE = "x-failure-code";
-
-    /** 失败信息头，最长 512 字符。 */
-    public static final String HEADER_FAILURE_MESSAGE = "x-failure-message";
-
-    /** 失败时间头。 */
-    public static final String HEADER_FAILED_AT = "x-failed-at";
-
-    /** 失败服务头。 */
-    public static final String HEADER_SERVICE = "x-service";
-
     /** 链路追踪 ID 头。 */
     public static final String HEADER_TRACE_ID = "x-trace-id";
-
-    /** 失败信息最大长度。 */
-    public static final int MAX_FAILURE_MESSAGE_LENGTH = 512;
 
     private EventMessages() {
     }
@@ -58,32 +43,5 @@ public final class EventMessages {
             properties.setHeader(HEADER_TRACE_ID, envelope.traceId());
         }
         return new Message(EnvelopeCodec.encode(envelope), properties);
-    }
-
-    /**
-     * 构造失败记录头，超过 512 字符的失败信息被截断。
-     */
-    public static void applyFailureHeaders(MessageProperties properties,
-                                            String failureCode,
-                                            String failureMessage,
-                                            String failedAt,
-                                            String service) {
-        properties.setHeader(HEADER_FAILURE_CODE, failureCode);
-        properties.setHeader(HEADER_FAILURE_MESSAGE, truncate(failureMessage));
-        properties.setHeader(HEADER_FAILED_AT, failedAt);
-        properties.setHeader(HEADER_SERVICE, service);
-    }
-
-    /**
-     * 截断失败信息到 512 字符。
-     */
-    public static String truncate(String message) {
-        if (message == null) {
-            return "";
-        }
-        if (message.length() <= MAX_FAILURE_MESSAGE_LENGTH) {
-            return message;
-        }
-        return message.substring(0, MAX_FAILURE_MESSAGE_LENGTH);
     }
 }

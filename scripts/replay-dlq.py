@@ -63,14 +63,17 @@ def get_one(queue: str, requeue: bool) -> list[dict]:
     return api("POST", f"/api/queues/{vhost()}/{quoted}/get", body) or []
 
 
-def publish(exchange: str, routing_key: str, payload: str) -> dict:
+def publish(exchange: str, routing_key: str, payload: str,
+           headers: dict | None = None) -> dict:
     quoted = urllib.parse.quote(exchange, safe="")
-    body = {
+    body: dict = {
         "properties": {"delivery_mode": 2},
         "routing_key": routing_key,
         "payload": base64.b64encode(payload.encode()).decode(),
         "payload_encoding": "base64",
     }
+    if headers:
+        body["headers"] = headers
     return api("POST", f"/api/exchanges/{vhost()}/{quoted}/publish", body) or {}
 
 
@@ -107,11 +110,14 @@ def main() -> int:
         routing_keys = death.get("routing-keys") or []
         routing_key = routing_keys[0] if routing_keys else message.get("routing_key", "")
         payload = message.get("payload", "")
+        # 原样带回事件标识头；x-death 是死信机制自身的元数据，不能随重放带回
+        original_headers = {key: value for key, value in headers.items() if key != "x-death"}
         if not args.yes:
-            print(f"[dry-run] {exchange} <- {routing_key} ({len(payload)} bytes)")
+            print(f"[dry-run] {exchange} <- {routing_key} ({len(payload)} bytes, "
+                  f"{len(original_headers)} 个头)")
             continue
         try:
-            result = publish(exchange, routing_key, payload)
+            result = publish(exchange, routing_key, payload, original_headers)
             if not result.get("routed", False):
                 print(f"未路由: {exchange}/{routing_key}", file=sys.stderr)
         except Exception as exception:  # noqa: BLE001
