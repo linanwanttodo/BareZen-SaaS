@@ -137,6 +137,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 98 | [98-refund-state-machine.md](98-refund-state-machine.md) | 退款状态机与渠道对账 | 已提交 |
 | 99 | [99-production-readiness.md](99-production-readiness.md) | 生产就绪加固与死信重放 | 已提交 |
 | 100 | [100-tenant-member-lifecycle.md](100-tenant-member-lifecycle.md) | 租户成员生命周期与跨服务地址 | 已提交 |
+| 101 | [101-launch-audit-medium-fixes.md](101-launch-audit-medium-fixes.md) | 上线体检遗留中危项修复 | 已提交 |
 
 ## 4. 教程结构
 
