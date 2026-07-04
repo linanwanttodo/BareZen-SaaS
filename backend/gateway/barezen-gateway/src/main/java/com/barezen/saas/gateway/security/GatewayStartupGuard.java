@@ -63,6 +63,10 @@ public class GatewayStartupGuard implements ApplicationListener<ApplicationReady
         if (!securityProperties.isAuthenticationEnabled()) {
             problems.add("barezen.security.authentication-enabled 必须为 true");
         }
+        if (securityProperties.getInternalToken() == null
+                || securityProperties.getInternalToken().isBlank()) {
+            problems.add("barezen.security.internal-token 必须配置，否则内部服务调用会被拒绝");
+        }
         if (securityProperties.getCorsAllowedOrigins().isEmpty()) {
             problems.add("barezen.security.cors.allowed-origins 不能为空");
         }

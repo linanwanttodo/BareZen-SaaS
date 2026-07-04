@@ -71,12 +71,29 @@ class GatewayStartupGuardTest {
         BareZenSecurityProperties properties = new BareZenSecurityProperties();
         properties.setAuthenticationEnabled(true);
         properties.setCorsAllowedOrigins(java.util.List.of("https://console.example.com"));
+        properties.setInternalToken("internal-secret");
 
         GatewayStartupGuard guard = new GatewayStartupGuard(
                 environment, properties, verifier(TEST_SECRET),
                 "https://api.example.com", "https://docs.example.com");
 
         assertDoesNotThrow(guard::check);
+    }
+
+    @Test
+    void productionFailsWhenInternalTokenIsMissing() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod");
+        BareZenSecurityProperties properties = new BareZenSecurityProperties();
+        properties.setAuthenticationEnabled(true);
+        properties.setCorsAllowedOrigins(java.util.List.of("https://console.example.com"));
+
+        GatewayStartupGuard guard = new GatewayStartupGuard(
+                environment, properties, verifier(TEST_SECRET),
+                "https://api.example.com", "https://docs.example.com");
+
+        IllegalStateException error = assertThrows(IllegalStateException.class, guard::check);
+        assertTrue(error.getMessage().contains("internal-token"));
     }
 
     @Test

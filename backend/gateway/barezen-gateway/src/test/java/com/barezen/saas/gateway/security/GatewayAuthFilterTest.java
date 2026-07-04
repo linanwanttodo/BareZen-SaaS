@@ -260,6 +260,30 @@ class GatewayAuthFilterTest {
     }
 
     @Test
+    void openApiReturns503WhenTenantServiceIsUnavailable() {
+        AtomicBoolean called = new AtomicBoolean();
+        GatewayFilterChain chain = exchange -> {
+            called.set(true);
+            return Mono.empty();
+        };
+        BareZenSecurityProperties security = new BareZenSecurityProperties();
+        security.setAuthenticationEnabled(true);
+        GatewayAuthFilter failing = new GatewayAuthFilter(security,
+                new GatewayJwtVerifier(new GatewayAuthProperties()),
+                key -> Mono.error(new TenantVerifierUnavailableException("租户服务暂时不可用",
+                        new IllegalStateException("boom"))),
+                new ApiKeyRateLimiter(120));
+
+        ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/open-api/v1/me")
+                        .header("X-Api-Key", "bz_live_ok").build());
+        failing.filter(exchange, chain).block();
+
+        assertFalse(called.get());
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
+    }
+
+    @Test
     void openApiStripsForgedCallerHeaders() {
         AtomicReference<String> userId = new AtomicReference<>();
         AtomicReference<String> roles = new AtomicReference<>();

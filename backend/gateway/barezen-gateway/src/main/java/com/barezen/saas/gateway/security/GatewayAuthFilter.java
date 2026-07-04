@@ -141,7 +141,9 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                                 }))
                                 .build());
                         })
-                        .orElseGet(() -> unauthorized(exchange)));
+                        .orElseGet(() -> unauthorized(exchange)))
+                .onErrorResume(TenantVerifierUnavailableException.class,
+                        error -> serviceUnavailable(exchange));
     }
 
     private static String apiKeyClientKey(ServerWebExchange exchange, String apiKey) {
@@ -255,6 +257,17 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
         exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
         String body = "{\"data\":null,\"error\":{\"code\":\"COMMON_UNAUTHORIZED\","
                 + "\"message\":\"未认证或认证已失效\",\"traceId\":null,\"timestamp\":\""
+                + Instant.now() + "\",\"details\":{}}}";
+        DataBuffer buffer = exchange.getResponse().bufferFactory()
+                .wrap(body.getBytes(StandardCharsets.UTF_8));
+        return exchange.getResponse().writeWith(Mono.just(buffer));
+    }
+
+    private static Mono<Void> serviceUnavailable(ServerWebExchange exchange) {
+        exchange.getResponse().setStatusCode(HttpStatus.SERVICE_UNAVAILABLE);
+        exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        String body = "{\"data\":null,\"error\":{\"code\":\"COMMON_SERVICE_UNAVAILABLE\","
+                + "\"message\":\"依赖服务暂时不可用\",\"traceId\":null,\"timestamp\":\""
                 + Instant.now() + "\",\"details\":{}}}";
         DataBuffer buffer = exchange.getResponse().bufferFactory()
                 .wrap(body.getBytes(StandardCharsets.UTF_8));
