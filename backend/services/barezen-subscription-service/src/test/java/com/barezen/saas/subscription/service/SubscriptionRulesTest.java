@@ -62,14 +62,39 @@ class SubscriptionRulesTest {
     }
 
     @Test
-    void computesPeriodEndByThirtyOrThreeHundredSixtyFiveDays() {
+    void computesPeriodEndByCalendar() {
         Instant start = Instant.parse("2026-01-01T00:00:00Z");
 
-        assertEquals(start.plus(Duration.ofDays(30)),
+        assertEquals(start.atZone(java.time.ZoneOffset.UTC).plusMonths(1).toInstant(),
                 SubscriptionRules.periodEnd(start, BillingInterval.MONTH, 1));
-        assertEquals(start.plus(Duration.ofDays(360)),
+        assertEquals(start.atZone(java.time.ZoneOffset.UTC).plusMonths(12).toInstant(),
                 SubscriptionRules.periodEnd(start, BillingInterval.MONTH, 12));
-        assertEquals(start.plus(Duration.ofDays(365)),
+        assertEquals(start.atZone(java.time.ZoneOffset.UTC).plusYears(1).toInstant(),
+                SubscriptionRules.periodEnd(start, BillingInterval.YEAR, 1));
+    }
+
+    @Test
+    void clampsMonthEndToLastValidDay() {
+        Instant start = Instant.parse("2026-01-31T12:00:00Z");
+
+        assertEquals(Instant.parse("2026-02-28T12:00:00Z"),
+                SubscriptionRules.periodEnd(start, BillingInterval.MONTH, 1));
+    }
+
+    @Test
+    void clampsLeapYearFebruaryEnd() {
+        Instant start = Instant.parse("2028-01-31T12:00:00Z");
+
+        assertEquals(Instant.parse("2028-02-29T12:00:00Z"),
+                SubscriptionRules.periodEnd(start, BillingInterval.MONTH, 1));
+    }
+
+    @Test
+    void yearlyRenewalKeepsAnniversaryDay() {
+        Instant start = Instant.parse("2026-03-15T00:00:00Z");
+
+        // 2026 平年到 2027 平年：周年日保持 3 月 15 日，而不是 365 天顺延到 3 月 14/16 日
+        assertEquals(Instant.parse("2027-03-15T00:00:00Z"),
                 SubscriptionRules.periodEnd(start, BillingInterval.YEAR, 1));
     }
 

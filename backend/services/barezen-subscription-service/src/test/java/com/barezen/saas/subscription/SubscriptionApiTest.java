@@ -195,9 +195,10 @@ class SubscriptionApiTest {
         assertFalse((Boolean) subscription.get("cancelAtPeriodEnd"));
         assertNotNull(subscription.get("currentPeriodStart"));
         assertNotNull(subscription.get("currentPeriodEnd"));
-        assertEquals(Duration.ofDays(30), Duration.between(
-                Instant.parse((String) subscription.get("currentPeriodStart")),
-                Instant.parse((String) subscription.get("currentPeriodEnd"))));
+        // 月付周期按日历加自然月，不是固定 30 天
+        assertEquals(Instant.parse((String) subscription.get("currentPeriodStart"))
+                        .atZone(java.time.ZoneOffset.UTC).plusMonths(1).toInstant(),
+                Instant.parse((String) subscription.get("currentPeriodEnd")));
 
         HttpResponse<String> fetched = get(BASE + "/subscriptions/" + fixture.subscriptionId());
         assertEquals(200, fetched.statusCode(), fetched.body());
@@ -462,9 +463,9 @@ class SubscriptionApiTest {
         assertEquals("ACTIVE", data.get("status"));
         Instant newStart = Instant.parse((String) data.get("currentPeriodStart"));
         assertTrue(Math.abs(Duration.between(oldEnd, newStart).toNanos()) <= 1_000);
-        assertEquals(Duration.ofDays(30), Duration.between(
-                Instant.parse((String) data.get("currentPeriodStart")),
-                Instant.parse((String) data.get("currentPeriodEnd"))));
+        // 续费按创建时落库的计费周期重新推算，仍是自然月
+        assertEquals(newStart.atZone(java.time.ZoneOffset.UTC).plusMonths(1).toInstant(),
+                Instant.parse((String) data.get("currentPeriodEnd")));
     }
 
     @Test

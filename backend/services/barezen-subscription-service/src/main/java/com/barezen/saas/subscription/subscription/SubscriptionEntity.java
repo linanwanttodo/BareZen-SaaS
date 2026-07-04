@@ -1,5 +1,6 @@
 package com.barezen.saas.subscription.subscription;
 
+import com.barezen.saas.subscription.billing.BillingInterval;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -67,6 +68,19 @@ public class SubscriptionEntity {
      */
     @Column(name = "paused_at")
     private Instant pausedAt;
+
+    /**
+     * 计费周期，决定续费按自然月还是自然年推算，创建时写入。
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "billing_interval", nullable = false, length = 10)
+    private BillingInterval billingInterval;
+
+    /**
+     * 计费周期数量，创建时写入。
+     */
+    @Column(name = "interval_count", nullable = false)
+    private int intervalCount;
 
     public UUID getId() {
         return id;
@@ -178,5 +192,21 @@ public class SubscriptionEntity {
 
     public void setPausedAt(Instant pausedAt) {
         this.pausedAt = pausedAt;
+    }
+
+    public BillingInterval getBillingInterval() {
+        return billingInterval;
+    }
+
+    public void setBillingInterval(BillingInterval billingInterval) {
+        this.billingInterval = billingInterval;
+    }
+
+    public int getIntervalCount() {
+        return intervalCount;
+    }
+
+    public void setIntervalCount(int intervalCount) {
+        this.intervalCount = intervalCount;
     }
 }

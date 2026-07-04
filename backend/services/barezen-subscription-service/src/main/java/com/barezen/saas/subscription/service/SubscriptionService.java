@@ -262,6 +262,8 @@ public class SubscriptionService {
         subscription.setCurrentPeriodStart(now);
         subscription.setCurrentPeriodEnd(
                 SubscriptionRules.periodEnd(now, billingInterval, intervalCount));
+        subscription.setBillingInterval(billingInterval);
+        subscription.setIntervalCount(intervalCount);
         subscription.setCancelAtPeriodEnd(false);
         subscription.setCreatedAt(now);
         subscription.setUpdatedAt(now);
@@ -500,9 +502,11 @@ public class SubscriptionService {
             throw new BareZenException(CommonErrorCode.CONFLICT,
                     "订阅周期异常", Map.of("period", "订阅周期不合法"));
         }
-        Duration period = Duration.between(periodStart, periodEnd);
+        // 周期按创建时落库的计费周期重新推算，保持续费日稳定；
+        // 不按首期时长顺延，也不反查目录服务
         Instant newStart = periodEnd.isAfter(now) ? periodEnd : now;
-        Instant newEnd = newStart.plus(period);
+        Instant newEnd = SubscriptionRules.periodEnd(newStart,
+                subscription.getBillingInterval(), subscription.getIntervalCount());
 
         subscription.setStatus(SubscriptionStatus.ACTIVE);
         subscription.setCancelAtPeriodEnd(false);

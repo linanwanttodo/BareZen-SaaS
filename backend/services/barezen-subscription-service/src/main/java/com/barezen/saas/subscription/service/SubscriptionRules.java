@@ -6,8 +6,9 @@ import com.barezen.saas.subscription.billing.BillingInterval;
 import com.barezen.saas.subscription.checkout.CheckoutSessionStatus;
 import com.barezen.saas.subscription.subscription.SubscriptionStatus;
 import java.net.URI;
-import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -146,11 +147,14 @@ public final class SubscriptionRules {
     }
 
     /**
-     * 无法从 Catalog 服务读取套餐周期，先按 MONTH 30 天、YEAR 365 天计算。
+     * 计费周期按日历推算：月付加自然月、年付加自然年，续费日不再漂移。
+     * 月末日期不足时按目标月最后一天截断（如 1 月 31 日月付，2 月按 28/29 日结束）。
      */
     public static Instant periodEnd(Instant start, BillingInterval interval, int intervalCount) {
-        long daysPerInterval = interval == BillingInterval.MONTH ? 30L : 365L;
-        return start.plus(Duration.ofDays(daysPerInterval * intervalCount));
+        ZonedDateTime zoned = start.atZone(ZoneOffset.UTC);
+        return (interval == BillingInterval.MONTH
+                ? zoned.plusMonths(intervalCount)
+                : zoned.plusYears(intervalCount)).toInstant();
     }
 
     /**
