@@ -104,10 +104,9 @@ public class SubscriptionInvoiceListener {
             return null;
         }
         boolean trial = "TRIALING".equals(String.valueOf(envelope.data().get("status")));
-        boolean archivedPriceAllowed = EVENT_CREATED.equals(envelope.eventType())
-                || EVENT_RENEWED.equals(envelope.eventType());
+        // 新购归档价的拦截在结账完成侧；支付成功后价格才被归档的竞态必须照常出账
         return new SubscriptionInvoiceCommand(tenantId, customerId, subscriptionId, planId,
-                priceId, periodStart, periodEnd, trial, archivedPriceAllowed);
+                priceId, periodStart, periodEnd, trial);
     }
 
     private static UUID parseUuid(Object value) {

@@ -95,18 +95,6 @@ class SubscriptionInvoiceServiceTest {
     }
 
     @Test
-    void skipsInactiveCatalogProduct() {
-        SubscriptionInvoiceCommand command = command();
-        when(invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(any(), any()))
-                .thenReturn(Optional.empty());
-        when(catalogClient.findCheckoutDetail(command.planId(), command.priceId()))
-                .thenReturn(Optional.of(detail(false)));
-
-        assertTrue(service.createForSubscription(command).isEmpty());
-        verify(billingService, never()).createInvoice(any());
-    }
-
-    @Test
     void failsWhenCatalogUnavailable() {
         SubscriptionInvoiceCommand command = command();
         when(invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(any(), any()))
@@ -124,7 +112,7 @@ class SubscriptionInvoiceServiceTest {
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID(),
                 Instant.parse("2026-11-01T00:00:00Z"),
-                Instant.parse("2026-12-01T00:00:00Z"), true, false);
+                Instant.parse("2026-12-01T00:00:00Z"), true);
 
         assertTrue(service.createForSubscription(command).isEmpty());
         verifyNoInteractions(catalogClient);
@@ -137,7 +125,7 @@ class SubscriptionInvoiceServiceTest {
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID(),
                 Instant.parse("2026-11-01T00:00:00Z"),
-                Instant.parse("2026-12-01T00:00:00Z"), false, true);
+                Instant.parse("2026-12-01T00:00:00Z"), false);
         when(invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(any(), any()))
                 .thenReturn(Optional.empty());
         when(catalogClient.findCheckoutDetail(command.planId(), command.priceId()))
@@ -156,18 +144,6 @@ class SubscriptionInvoiceServiceTest {
 
         assertTrue(result.isPresent());
         verify(billingService).addLine(any(), any(AddInvoiceLineRequest.class));
-    }
-
-    @Test
-    void skipsArchivedPriceWhenNotAllowed() {
-        SubscriptionInvoiceCommand command = command();
-        when(invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(any(), any()))
-                .thenReturn(Optional.empty());
-        when(catalogClient.findCheckoutDetail(command.planId(), command.priceId()))
-                .thenReturn(Optional.of(detail(false)));
-
-        assertTrue(service.createForSubscription(command).isEmpty());
-        verify(billingService, never()).createInvoice(any());
     }
 
     @Test
@@ -202,7 +178,7 @@ class SubscriptionInvoiceServiceTest {
         return new SubscriptionInvoiceCommand(UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-12-01T00:00:00Z"),
-                false, false);
+                false);
     }
 
     private static CatalogCheckoutDetail detail(boolean active) {
