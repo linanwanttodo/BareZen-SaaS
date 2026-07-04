@@ -261,6 +261,10 @@
 开放 API 使用应用 API Key，创建应用时返回一次明文，之后只显示前缀。
 开放 API 列表接口支持 `page`、`size`，响应头返回 `X-Total-Count`、`X-Page`、`X-Page-Size`。
 
+开放 API 的 Key 校验调用租户服务：Key 不存在返回 401；租户服务 403、5xx、
+超时或连接失败返回 503（`COMMON_SERVICE_UNAVAILABLE`），与无效 Key 区分，
+避免下游抖动被静默折叠成全部接口未认证。网关生产启动要求 `barezen.security.internal-token`。
+
 用量聚合的归属校验：计量项不存在或不属于当前租户时返回 404。
 两种情况返回同一种「资源不存在」，`details` 同时包含 `meterId` 与 `customerId`，
 调用方无法据此判断其他租户对象是否存在。聚合查询按当前租户的计量项过滤，
