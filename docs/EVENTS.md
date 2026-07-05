@@ -130,6 +130,9 @@
 3. 依赖服务不可用时按可恢复失败处理，由死信队列保留现场。
 4. 消费端必须按 `event_id` 去重；通知消息以 `(tenant_id, event_id)` 唯一，
    Webhook 以 `(endpoint_id, event_id)` 唯一。
+5. 订阅终止事件（canceled/expired/paused）必须携带 `data.subscriptionId`，
+   权益消费端据此按订阅精确撤销；缺失按消息缺陷进死信告警，
+   不做按客户全量撤销。
 5. 支付与订阅事件先写 Outbox 再投递，broker 故障不会丢失事件；
    投递语义为至少一次，消费端按事件 ID 去重。
 6. 死信现场依赖 broker 自动追加的 `x-death`（来源队列、exchange、路由键、原因、
