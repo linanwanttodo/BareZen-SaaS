@@ -9,6 +9,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { getCheckoutSession, getPlatformEnvironment, payCheckoutSession } from "@barezen/api-client";
+import { mapSessionLoadError, resolveSessionPageState } from "./checkoutState";
 import type {
   CheckoutPayResponse,
   CheckoutPublicSessionView,
@@ -84,31 +85,16 @@ async function loadSession() {
       pageState.value = "completed";
       return;
     }
-    pageState.value = data.status === "OPEN" ? "ready" : "expired";
+    pageState.value = resolveSessionPageState(data.status);
   } catch (error) {
     applyLoadError(error);
   }
 }
 
 function applyLoadError(error: unknown) {
-  if (error instanceof PlatformApiError) {
-    if (error.code === "COMMON_NOT_FOUND") {
-      pageState.value = "invalid";
-      return;
-    }
-    if (error.code === "COMMON_CONFLICT") {
-      loadError.value = error.message;
-      pageState.value = "expired";
-      return;
-    }
-    loadError.value = error.code === "COMMON_SERVICE_UNAVAILABLE"
-      ? "结账依赖服务暂时不可用，请稍后重试。"
-      : error.message;
-    pageState.value = "error";
-    return;
-  }
-  loadError.value = "结账会话加载失败，请稍后重试。";
-  pageState.value = "error";
+  const mapped = mapSessionLoadError(error);
+  pageState.value = mapped.pageState;
+  loadError.value = mapped.message;
 }
 
 async function pay(fromReturn = false) {
