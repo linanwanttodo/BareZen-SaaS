@@ -7,7 +7,7 @@
     "dev": "vite --port 5130",
     "preview": "vite preview --port 5130",
     "build": "vue-tsc --noEmit && vite build",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
