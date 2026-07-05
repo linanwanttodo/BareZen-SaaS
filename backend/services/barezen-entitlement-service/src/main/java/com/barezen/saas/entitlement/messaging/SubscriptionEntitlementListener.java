@@ -57,17 +57,16 @@ public class SubscriptionEntitlementListener {
                 || EVENT_EXPIRED.equals(eventType)
                 || EVENT_PAUSED.equals(eventType)) {
             UUID subscriptionId = parseUuid(envelope.data().get("subscriptionId"));
-            UUID customerId = parseUuid(envelope.data().get("customerId"));
-            if (subscriptionId == null && customerId == null) {
-                log.warn("订阅终止事件缺少归属，跳过权益撤销: eventId={}", envelope.eventId());
-                return;
+            if (subscriptionId == null) {
+                // 终止事件的撤销范围必须精确到订阅：按客户全量撤销会把该客户无关
+                // 订阅的权益一并清掉。缺 subscriptionId 按消息缺陷处理，进死信告警，
+                // 不做全量撤销。
+                log.error("订阅终止事件缺少 subscriptionId，转入死信队列: eventId={}",
+                        envelope.eventId());
+                throw new AmqpRejectAndDontRequeueException("订阅终止事件缺少 subscriptionId");
             }
             try {
-                if (subscriptionId != null) {
-                    revocationService.revokeActiveEntitlementsBySubscription(subscriptionId);
-                } else {
-                    revocationService.revokeActiveEntitlements(customerId);
-                }
+                revocationService.revokeActiveEntitlementsBySubscription(subscriptionId);
             } catch (RuntimeException exception) {
                 log.error("订阅权益撤销失败: eventId={}", envelope.eventId(), exception);
                 throw exception;

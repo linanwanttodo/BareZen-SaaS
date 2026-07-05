@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -119,6 +120,28 @@ class SubscriptionEntitlementListenerTest {
         listener.onMessage(message(SubscriptionEntitlementListener.EVENT_PAUSED, data));
 
         verify(revocationService).revokeActiveEntitlementsBySubscription(subscriptionId);
+    }
+
+    @Test
+    void rejectsTerminationEventWithoutSubscriptionId() {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("customerId", UUID.randomUUID().toString());
+
+        assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(
+                message(SubscriptionEntitlementListener.EVENT_CANCELED, data)));
+
+        verifyNoInteractions(revocationService);
+    }
+
+    @Test
+    void doesNotRevokeWholeCustomerEvenIfOnlyCustomerIdPresent() {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("customerId", UUID.randomUUID().toString());
+
+        assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(
+                message(SubscriptionEntitlementListener.EVENT_EXPIRED, data)));
+
+        verifyNoInteractions(revocationService);
     }
 
     @Test
