@@ -350,7 +350,7 @@ export async function getProductDetail(
 ): Promise<ProductDetailView> {
   return requestPlatformApi<ProductDetailView>(
     apiBase,
-    `/admin-api/v1/catalog/products/${productId}/detail`,
+    `/admin-api/v1/catalog/products/${encodeURIComponent(productId)}/detail`,
     { headers: authHeaders(accessToken) },
   );
 }
@@ -363,7 +363,7 @@ export async function createPlan(
 ): Promise<{ id: string }> {
   return requestPlatformApi(
     apiBase,
-    `/admin-api/v1/catalog/products/${productId}/plans`,
+    `/admin-api/v1/catalog/products/${encodeURIComponent(productId)}/plans`,
     { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },
   );
 }
@@ -374,7 +374,7 @@ export async function createPrice(
   request: { currency: string; unitAmount: number; type: string },
   accessToken?: string,
 ): Promise<PriceView> {
-  return requestPlatformApi<PriceView>(apiBase, `/admin-api/v1/catalog/plans/${planId}/prices`, {
+  return requestPlatformApi<PriceView>(apiBase, `/admin-api/v1/catalog/plans/${encodeURIComponent(planId)}/prices`, {
     method: "POST",
     body: JSON.stringify(request),
     headers: authHeaders(accessToken),
@@ -450,7 +450,7 @@ export async function cancelSubscription(
 ): Promise<SubscriptionView> {
   return requestPlatformApi<SubscriptionView>(
     apiBase,
-    `/admin-api/v1/subscriptions/subscriptions/${subscriptionId}/cancel`,
+    `/admin-api/v1/subscriptions/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`,
     {
       method: "POST",
       body: JSON.stringify({ atPeriodEnd }),
@@ -483,7 +483,7 @@ export async function resumeSubscription(
 ): Promise<SubscriptionView> {
   return requestPlatformApi<SubscriptionView>(
     apiBase,
-    `/admin-api/v1/subscriptions/subscriptions/${subscriptionId}/resume`,
+    `/admin-api/v1/subscriptions/subscriptions/${encodeURIComponent(subscriptionId)}/resume`,
     { method: "POST", headers: authHeaders(accessToken) },
   );
 }
@@ -495,7 +495,7 @@ export async function pauseSubscription(
 ): Promise<SubscriptionView> {
   return requestPlatformApi<SubscriptionView>(
     apiBase,
-    `/admin-api/v1/subscriptions/subscriptions/${subscriptionId}/pause`,
+    `/admin-api/v1/subscriptions/subscriptions/${encodeURIComponent(subscriptionId)}/pause`,
     { method: "POST", headers: authHeaders(accessToken) },
   );
 }
@@ -507,7 +507,7 @@ export async function resumePausedSubscription(
 ): Promise<SubscriptionView> {
   return requestPlatformApi<SubscriptionView>(
     apiBase,
-    `/admin-api/v1/subscriptions/subscriptions/${subscriptionId}/resume-pause`,
+    `/admin-api/v1/subscriptions/subscriptions/${encodeURIComponent(subscriptionId)}/resume-pause`,
     { method: "POST", headers: authHeaders(accessToken) },
   );
 }
@@ -555,7 +555,7 @@ export async function confirmPaymentIntent(
 ): Promise<PaymentIntentView> {
   return requestPlatformApi<PaymentIntentView>(
     apiBase,
-    `/admin-api/v1/payments/intents/${intentId}/confirm`,
+    `/admin-api/v1/payments/intents/${encodeURIComponent(intentId)}/confirm`,
     {
       method: "POST",
       body: JSON.stringify({ providerReference }),
@@ -572,7 +572,7 @@ export async function createRefund(
 ): Promise<RefundView> {
   return requestPlatformApi<RefundView>(
     apiBase,
-    `/admin-api/v1/payments/intents/${intentId}/refunds`,
+    `/admin-api/v1/payments/intents/${encodeURIComponent(intentId)}/refunds`,
     { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },
   );
 }
@@ -597,7 +597,7 @@ export async function getInvoice(
 ): Promise<InvoiceView> {
   return requestPlatformApi<InvoiceView>(
     apiBase,
-    `/admin-api/v1/billing/invoices/${invoiceId}`,
+    `/admin-api/v1/billing/invoices/${encodeURIComponent(invoiceId)}`,
     { headers: authHeaders(accessToken) },
   );
 }
@@ -630,7 +630,7 @@ export async function addInvoiceLine(
 ): Promise<InvoiceView> {
   return requestPlatformApi<InvoiceView>(
     apiBase,
-    `/admin-api/v1/billing/invoices/${invoiceId}/lines`,
+    `/admin-api/v1/billing/invoices/${encodeURIComponent(invoiceId)}/lines`,
     { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },
   );
 }
@@ -642,7 +642,7 @@ export async function finalizeInvoice(
 ): Promise<InvoiceView> {
   return requestPlatformApi<InvoiceView>(
     apiBase,
-    `/admin-api/v1/billing/invoices/${invoiceId}/finalize`,
+    `/admin-api/v1/billing/invoices/${encodeURIComponent(invoiceId)}/finalize`,
     { method: "POST", headers: authHeaders(accessToken) },
   );
 }
@@ -655,7 +655,7 @@ export async function markInvoicePaid(
 ): Promise<InvoiceView> {
   return requestPlatformApi<InvoiceView>(
     apiBase,
-    `/admin-api/v1/billing/invoices/${invoiceId}/mark-paid`,
+    `/admin-api/v1/billing/invoices/${encodeURIComponent(invoiceId)}/mark-paid`,
     { method: "POST", body: JSON.stringify({ amount }), headers: authHeaders(accessToken) },
   );
 }
@@ -667,7 +667,7 @@ export async function voidInvoice(
 ): Promise<InvoiceView> {
   return requestPlatformApi<InvoiceView>(
     apiBase,
-    `/admin-api/v1/billing/invoices/${invoiceId}/void`,
+    `/admin-api/v1/billing/invoices/${encodeURIComponent(invoiceId)}/void`,
     { method: "POST", headers: authHeaders(accessToken) },
   );
 }
@@ -779,7 +779,7 @@ export async function getPlanFeatures(
 ): Promise<PlanFeatureView[]> {
   return requestPlatformApi<PlanFeatureView[]>(
     apiBase,
-    `/admin-api/v1/entitlements/plans/${planId}/features`,
+    `/admin-api/v1/entitlements/plans/${encodeURIComponent(planId)}/features`,
     { headers: authHeaders(accessToken) },
   );
 }
@@ -885,7 +885,7 @@ export async function disableWebhookEndpoint(
 ): Promise<WebhookEndpointView> {
   return requestPlatformApi<WebhookEndpointView>(
     apiBase,
-    `/admin-api/v1/webhooks/endpoints/${endpointId}/disable`,
+    `/admin-api/v1/webhooks/endpoints/${encodeURIComponent(endpointId)}/disable`,
     { method: "POST", headers: authHeaders(accessToken) },
   );
 }
@@ -924,7 +924,7 @@ export async function retryWebhookDelivery(
 ): Promise<WebhookDeliveryView> {
   return requestPlatformApi<WebhookDeliveryView>(
     apiBase,
-    `/admin-api/v1/webhooks/deliveries/${deliveryId}/retry`,
+    `/admin-api/v1/webhooks/deliveries/${encodeURIComponent(deliveryId)}/retry`,
     { method: "POST", headers: authHeaders(accessToken) },
   );
 }
@@ -994,7 +994,7 @@ export async function sendNotificationMessage(
 ): Promise<NotificationMessageView> {
   return requestPlatformApi<NotificationMessageView>(
     apiBase,
-    `/admin-api/v1/notifications/messages/${messageId}/send`,
+    `/admin-api/v1/notifications/messages/${encodeURIComponent(messageId)}/send`,
     { method: "POST", headers: authHeaders(accessToken) },
   );
 }
