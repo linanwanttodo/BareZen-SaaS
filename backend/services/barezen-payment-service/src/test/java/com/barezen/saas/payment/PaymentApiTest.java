@@ -55,7 +55,8 @@ import tools.jackson.databind.json.JsonMapper;
                 "management.endpoint.health.group.readiness.include=readinessState,db",
                 "management.server.port=0",
                 "barezen.payment.events-enabled=false",
-                "barezen.security.trust-incoming-trace-parent=false"
+                "barezen.security.trust-incoming-trace-parent=false",
+                "barezen.payments.stripe.webhook-secret=whsec_test_local"
         })
 class PaymentApiTest {
 
@@ -80,6 +81,150 @@ class PaymentApiTest {
 
     @Autowired
     private RefundRetryService refundRetryService;
+
+    @Autowired
+    private com.barezen.saas.payment.intent.PaymentIntentRepository paymentIntentRepository;
+
+    @Test
+    void initiateRejectsHostedPageForManualChannel() throws Exception {
+        String intentId = createIntent(UUID.randomUUID(), UUID.randomUUID(), 1500L);
+
+        HttpResponse<String> response = post(BASE + "/intents/" + intentId + "/initiate",
+                MAPPER.writeValueAsString(Map.of(
+                        "successUrl", "https://example.com/success",
+                        "cancelUrl", "https://example.com/cancel")));
+
+        assertEquals(400, response.statusCode(), response.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(response.body()).get("code"));
+        assertTrue(detailsOf(errorOf(response.body())).containsKey("provider"));
+    }
+
+    @Test
+    void syncKeepsManualIntentInRequiresConfirmation() throws Exception {
+        String intentId = createIntent(UUID.randomUUID(), UUID.randomUUID(), 1500L);
+
+        HttpResponse<String> response = post(BASE + "/intents/" + intentId + "/sync", "");
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("REQUIRES_CONFIRMATION", dataOf(response.body()).get("status"));
+    }
+
+    @Test
+    void callbacksRejectUnsignedNotifications() throws Exception {
+        String intentId = createIntent(UUID.randomUUID(), UUID.randomUUID(), 1500L);
+
+        HttpResponse<String> alipay = postForm("/internal-api/v1/payments/callbacks/alipay",
+                "out_trade_no=" + intentId + "&total_amount=15.00&sign=forged");
+        HttpResponse<String> wechat = postJson("/internal-api/v1/payments/callbacks/wechat",
+                "{\"id\":\"evt_forged\",\"resource\":{}}");
+        HttpResponse<String> stripe = postJson("/internal-api/v1/payments/callbacks/stripe",
+                "{\"type\":\"checkout.session.completed\",\"data\":{\"object\":"
+                        + "{\"id\":\"cs_forged\",\"payment_status\":\"paid\","
+                        + "\"amount_total\":1500,\"currency\":\"usd\"}}}");
+
+        assertEquals(400, alipay.statusCode(), alipay.body());
+        assertEquals("failure", alipay.body());
+        assertEquals(401, wechat.statusCode(), wechat.body());
+        assertTrue(wechat.body().contains("FAIL"), wechat.body());
+        assertEquals(400, stripe.statusCode(), stripe.body());
+        assertEquals("invalid signature", stripe.body());
+        assertEquals("REQUIRES_CONFIRMATION",
+                dataOf(get(BASE + "/intents/" + intentId).body()).get("status"));
+    }
+
+    @Test
+    void stripeCallbackWithValidSignatureConfirmsIntent() throws Exception {
+        String reference = "cs_test_" + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 16);
+        String intentId = seedStripeIntent(1500L, "USD", reference);
+
+        HttpResponse<String> response = postWithStripeSignature(
+                stripeSessionBody(reference, 1500L, "usd"));
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("ok", response.body());
+        assertEquals("SUCCEEDED",
+                dataOf(get(BASE + "/intents/" + intentId).body()).get("status"));
+    }
+
+    @Test
+    void stripeCallbackWithMismatchedAmountIsRejected() throws Exception {
+        String reference = "cs_test_" + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 16);
+        String intentId = seedStripeIntent(1500L, "USD", reference);
+
+        HttpResponse<String> response = postWithStripeSignature(
+                stripeSessionBody(reference, 2000L, "usd"));
+
+        assertEquals(409, response.statusCode(), response.body());
+        assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+        assertTrue(detailsOf(errorOf(response.body())).containsKey("amount"));
+        assertEquals("REQUIRES_CONFIRMATION",
+                dataOf(get(BASE + "/intents/" + intentId).body()).get("status"));
+    }
+
+    private String seedStripeIntent(long amount, String currency, String reference) {
+        com.barezen.saas.payment.intent.PaymentIntentEntity intent =
+                new com.barezen.saas.payment.intent.PaymentIntentEntity();
+        intent.setId(UUID.randomUUID());
+        intent.setTenantId(UUID.randomUUID());
+        intent.setCustomerId(UUID.randomUUID());
+        intent.setAmount(amount);
+        intent.setCurrency(currency);
+        intent.setStatus(com.barezen.saas.payment.intent.PaymentIntentStatus.REQUIRES_CONFIRMATION);
+        intent.setProvider("stripe");
+        intent.setProviderReference(reference);
+        intent.setDescription("集成测试");
+        intent.setIdempotencyKey(uniqueKey());
+        intent.setCreatedAt(Instant.now());
+        intent.setUpdatedAt(Instant.now());
+        return paymentIntentRepository.save(intent).getId().toString();
+    }
+
+    private static String stripeSessionBody(String reference, long amountTotal, String currency) {
+        return "{\"type\":\"checkout.session.completed\",\"data\":{\"object\":"
+                + "{\"id\":\"" + reference + "\",\"payment_status\":\"paid\","
+                + "\"amount_total\":" + amountTotal + ",\"currency\":\"" + currency + "\"}}}";
+    }
+
+    private HttpResponse<String> postWithStripeSignature(String body) throws Exception {
+        String timestamp = String.valueOf(java.time.Instant.now().getEpochSecond());
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec(
+                "whsec_test_local".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                "HmacSHA256"));
+        String signature = java.util.HexFormat.of().formatHex(mac.doFinal(
+                (timestamp + "." + body).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort
+                        + "/internal-api/v1/payments/callbacks/stripe"))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .header("Stripe-Signature", "t=" + timestamp + ",v1=" + signature)
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> postForm(String path, String form) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(form))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> postJson(String path, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
 
     @Test
     void createsIntentWithRequiresConfirmationStatus() throws Exception {
