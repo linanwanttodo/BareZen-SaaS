@@ -49,7 +49,12 @@ public class GatewayStartupGuard implements ApplicationListener<ApplicationReady
     void check() {
         String[] profiles = environment.getActiveProfiles();
         if (profiles.length == 0) {
-            // 测试与本地默认运行不加载 profile 时不做生产校验
+            // 测试与本地默认运行不加载 profile：api-base 仍是回环地址时视为
+            // 本地运行，跳过生产校验；api-base 指向外部地址说明是真实部署
+            // 却忘了设置 profile，必须按生产校验失败，不能静默
+            if (!isLocalAddress(apiBase) && securityProperties.isAuthenticationEnabled()) {
+                checkProduction();
+            }
             return;
         }
         if (isDevProfile()) {
@@ -59,6 +64,10 @@ public class GatewayStartupGuard implements ApplicationListener<ApplicationReady
             return;
         }
 
+        checkProduction();
+    }
+
+    private void checkProduction() {
         List<String> problems = new ArrayList<>();
         if (!securityProperties.isAuthenticationEnabled()) {
             problems.add("barezen.security.authentication-enabled 必须为 true");

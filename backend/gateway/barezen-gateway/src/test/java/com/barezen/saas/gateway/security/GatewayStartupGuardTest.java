@@ -129,6 +129,46 @@ class GatewayStartupGuardTest {
     }
 
     @Test
+    void noProfileWithAuthenticationEnabledStillChecks() {
+        MockEnvironment environment = new MockEnvironment();
+        BareZenSecurityProperties properties = new BareZenSecurityProperties();
+        properties.setAuthenticationEnabled(true);
+        properties.setCorsAllowedOrigins(java.util.List.of("https://console.example.com"));
+
+        GatewayStartupGuard guard = new GatewayStartupGuard(
+                environment, properties, verifier(TEST_SECRET),
+                "https://api.example.com", "https://docs.example.com");
+
+        IllegalStateException error = assertThrows(IllegalStateException.class, guard::check);
+        assertTrue(error.getMessage().contains("internal-token"));
+    }
+
+    @Test
+    void noProfileWithAuthenticationDisabledSkipsChecks() {
+        MockEnvironment environment = new MockEnvironment();
+        BareZenSecurityProperties properties = new BareZenSecurityProperties();
+
+        GatewayStartupGuard guard = new GatewayStartupGuard(
+                environment, properties, verifier(""),
+                "http://127.0.0.1:8080", "http://127.0.0.1:5176");
+
+        assertDoesNotThrow(guard::check);
+    }
+
+    @Test
+    void noProfileWithLoopbackApiBaseSkipsChecks() {
+        MockEnvironment environment = new MockEnvironment();
+        BareZenSecurityProperties properties = new BareZenSecurityProperties();
+        properties.setAuthenticationEnabled(true);
+
+        GatewayStartupGuard guard = new GatewayStartupGuard(
+                environment, properties, verifier(""),
+                "http://127.0.0.1:8080", "http://127.0.0.1:5176");
+
+        assertDoesNotThrow(guard::check);
+    }
+
+    @Test
     void prodAndDevTogetherAreNotTreatedAsDevelopment() {
         MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles("prod", "dev");
