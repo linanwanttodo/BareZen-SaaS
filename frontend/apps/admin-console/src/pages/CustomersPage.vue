@@ -2,7 +2,7 @@
 /**
  * 客户管理：按租户查询客户，支持修改名称、外部引用与状态。
  */
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { getCustomers, updateCustomer } from "@barezen/api-client";
 import type { CustomerView } from "@barezen/shared-types";
 import { PlatformApiError } from "@barezen/shared-utils";
@@ -14,6 +14,14 @@ const tenantId = ref("00000000-0000-0000-0000-000000000201");
 const customers = ref<CustomerView[]>([]);
 const page = ref(0);
 const pageSize = 20;
+const totalCount = ref<number | null>(null);
+// 下一页按响应头总数判定；服务端未返回总数时回退为「满页」推断
+const hasNext = computed(() => {
+  if (totalCount.value === null) {
+    return customers.value.length >= pageSize;
+  }
+  return (page.value + 1) * pageSize < totalCount.value;
+});
 const state = ref<"idle" | "loading" | "ready" | "error">("idle");
 const errorMessage = ref("");
 const editing = ref<CustomerView | null>(null);
@@ -30,13 +38,15 @@ async function load(): Promise<void> {
   errorMessage.value = "";
   state.value = "loading";
   try {
-    customers.value = await getCustomers(
+    const result = await getCustomers(
       apiBase,
       tenantId.value.trim(),
       token(),
       page.value,
       pageSize,
     );
+    customers.value = result.items;
+    totalCount.value = result.total;
     state.value = "ready";
   } catch (error) {
     errorMessage.value = error instanceof PlatformApiError ? error.message : "客户加载失败";
@@ -181,7 +191,7 @@ function formatTime(value: string): string {
         <span>第 {{ page + 1 }} 页</span>
         <button
           type="button"
-          :disabled="customers.length < pageSize"
+          :disabled="!hasNext"
           @click="changePage(1)"
         >
           下一页

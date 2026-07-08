@@ -1,4 +1,9 @@
-import { fetchPlatformApi, requestPlatformApi } from "@barezen/shared-utils";
+import {
+  fetchPlatformApi,
+  requestPlatformApi,
+  requestPlatformApiPage,
+} from "@barezen/shared-utils";
+import type { PagedResult } from "@barezen/shared-utils";
 import type {
   LoginRequest,
   LoginResponse,
@@ -401,9 +406,9 @@ export async function getCustomers(
   accessToken?: string,
   page = 0,
   size = 20,
-): Promise<CustomerView[]> {
+): Promise<PagedResult<CustomerView>> {
   const query = `?page=${page}&size=${size}`;
-  return requestPlatformApi<CustomerView[]>(
+  return requestPlatformApiPage<CustomerView>(
     apiBase,
     `/admin-api/v1/subscriptions/tenants/${encodeURIComponent(tenantId)}/customers${query}`,
     { headers: authHeaders(accessToken) },

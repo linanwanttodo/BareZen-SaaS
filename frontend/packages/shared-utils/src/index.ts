@@ -51,6 +51,45 @@ export function isForbiddenError(error: unknown): boolean {
 }
 
 /**
+ * 分页列表结果：条目与响应头里的总数、页码信息。
+ */
+export interface PagedResult<T> {
+  items: T[];
+  total: number | null;
+  page: number | null;
+  pageSize: number | null;
+}
+
+/**
+ * 请求分页列表并解包。总数、页码来自响应头 X-Total-Count / X-Page / X-Page-Size；
+ * 服务端未返回时为 null，调用方自行回退。
+ */
+export async function requestPlatformApiPage<T>(
+  baseURL: string,
+  path: string,
+  init: RequestInit = {},
+): Promise<PagedResult<T>> {
+  const response = await fetchPlatformEnvelope(baseURL, path, init);
+  const parseHeader = (name: string) => {
+    const value = response.headers.get(name);
+    if (value === null || value.trim() === "" || Number.isNaN(Number(value))) {
+      return null;
+    }
+    return Number(value);
+  };
+  const items = await extractEnvelopeData<T[]>(response);
+  if (!Array.isArray(items)) {
+    throw new Error("分页响应缺少列表数据");
+  }
+  return {
+    items,
+    total: parseHeader("X-Total-Count"),
+    page: parseHeader("X-Page"),
+    pageSize: parseHeader("X-Page-Size"),
+  };
+}
+
+/**
  * 请求统一响应结构并解包。非 2xx 时优先使用响应体中的统一错误。
  */
 export async function requestPlatformApi<T>(
@@ -59,18 +98,32 @@ export async function requestPlatformApi<T>(
   init: RequestInit = {},
   options: { allowNullData?: boolean } = {},
 ): Promise<T> {
+  const response = await fetchPlatformEnvelope(baseURL, path, init);
+  return extractEnvelopeData<T>(response, options);
+}
+
+async function fetchPlatformEnvelope(
+  baseURL: string,
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (init.body !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(baseURL + path, {
+  return fetch(baseURL + path, {
     signal: init.signal ?? AbortSignal.timeout(10_000),
     ...init,
     headers,
   });
+}
 
+async function extractEnvelopeData<T>(
+  response: Response,
+  options: { allowNullData?: boolean } = {},
+): Promise<T> {
   let payload: ApiEnvelope<T> | null = null;
   try {
     payload = (await response.json()) as ApiEnvelope<T>;
