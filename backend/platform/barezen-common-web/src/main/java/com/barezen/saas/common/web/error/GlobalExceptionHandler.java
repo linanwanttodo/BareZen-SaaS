@@ -5,6 +5,7 @@ import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.MdcKeys;
 import com.barezen.saas.common.web.api.ApiError;
 import com.barezen.saas.common.web.api.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -37,38 +38,50 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(BareZenException.class)
-    public ResponseEntity<ApiResponse<Void>> handleBareZenException(BareZenException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleBareZenException(
+            BareZenException exception, HttpServletRequest request) {
+        int status = ErrorCodeStatusMapper.statusOf(exception.errorCode()).value();
+        // 4xx 在服务端留痕，便于对上调用方报错；不记录请求体与详情值
+        if (status >= 400 && status < 500) {
+            log.info("业务异常响应: status={}, code={}, method={}, path={}, message={}",
+                    status, exception.errorCode().code(),
+                    requestMethod(request), requestPath(request), exception.getMessage());
+        }
         ApiError error = new ApiError(
                 exception.errorCode().code(),
                 exception.getMessage(),
                 currentTraceId(),
                 Instant.now(),
                 exception.details());
-        return ResponseEntity.status(ErrorCodeStatusMapper.statusOf(exception.errorCode()))
+        return ResponseEntity.status(status)
                 .body(ApiResponse.failure(error));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleMethodArgumentNotValid(
-            MethodArgumentNotValidException exception) {
+            MethodArgumentNotValidException exception, HttpServletRequest request) {
         Map<String, String> details = new LinkedHashMap<>();
         exception.getBindingResult().getFieldErrors().forEach(fieldError ->
                 details.putIfAbsent(fieldError.getField(),
                         fieldError.getDefaultMessage() == null ? "参数不合法" : fieldError.getDefaultMessage()));
+        logClientError(request, HttpStatus.BAD_REQUEST.value(), "参数校验失败");
         return invalidArgument(details);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleConstraintViolation(
-            ConstraintViolationException exception) {
+            ConstraintViolationException exception, HttpServletRequest request) {
         Map<String, String> details = new LinkedHashMap<>();
         exception.getConstraintViolations().forEach(violation ->
                 details.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage()));
+        logClientError(request, HttpStatus.BAD_REQUEST.value(), "参数校验失败");
         return invalidArgument(details);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ApiResponse<Void>> handleNoResourceFound(NoResourceFoundException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleNoResourceFound(
+            NoResourceFoundException exception, HttpServletRequest request) {
+        logClientError(request, HttpStatus.NOT_FOUND.value(), "资源不存在");
         ApiError error = new ApiError(
                 CommonErrorCode.NOT_FOUND.code(),
                 CommonErrorCode.NOT_FOUND.defaultMessage(),
@@ -80,13 +93,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ApiResponse<Void>> handleMethodNotSupported(
-            HttpRequestMethodNotSupportedException exception) {
+            HttpRequestMethodNotSupportedException exception, HttpServletRequest request) {
+        logClientError(request, HttpStatus.METHOD_NOT_ALLOWED.value(), "HTTP 方法不支持");
         return failure(HttpStatus.METHOD_NOT_ALLOWED, CommonErrorCode.METHOD_NOT_ALLOWED);
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ApiResponse<Void>> handleMediaTypeNotSupported(
-            HttpMediaTypeNotSupportedException exception) {
+            HttpMediaTypeNotSupportedException exception, HttpServletRequest request) {
+        logClientError(request, HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "媒体类型不支持");
         return failure(HttpStatus.UNSUPPORTED_MEDIA_TYPE, CommonErrorCode.UNSUPPORTED_MEDIA_TYPE);
     }
 
@@ -96,7 +111,9 @@ public class GlobalExceptionHandler {
             MethodArgumentTypeMismatchException.class,
             UnsatisfiedServletRequestParameterException.class
     })
-    public ResponseEntity<ApiResponse<Void>> handleMalformedRequest(Exception exception) {
+    public ResponseEntity<ApiResponse<Void>> handleMalformedRequest(
+            Exception exception, HttpServletRequest request) {
+        logClientError(request, HttpStatus.BAD_REQUEST.value(), "请求报文不合法");
         return failure(HttpStatus.BAD_REQUEST, CommonErrorCode.INVALID_ARGUMENT);
     }
 
@@ -112,6 +129,19 @@ public class GlobalExceptionHandler {
                 Map.of());
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.failure(error));
+    }
+
+    private static void logClientError(HttpServletRequest request, int status, String reason) {
+        log.debug("客户端错误响应: status={}, reason={}, method={}, path={}",
+                status, reason, requestMethod(request), requestPath(request));
+    }
+
+    private static String requestMethod(HttpServletRequest request) {
+        return request == null ? "-" : request.getMethod();
+    }
+
+    private static String requestPath(HttpServletRequest request) {
+        return request == null ? "-" : request.getRequestURI();
     }
 
     private static ResponseEntity<ApiResponse<Void>> invalidArgument(Map<String, String> details) {
