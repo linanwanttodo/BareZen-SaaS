@@ -52,6 +52,7 @@ class EntitlementApiTest {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
     private static final String BASE = "/internal-api/v1/entitlements";
+    private static final String OPEN_BASE = "/internal-api/v1/open/entitlements";
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
@@ -223,6 +224,53 @@ class EntitlementApiTest {
     }
 
     @Test
+    void openEntitlementsReturnOnlyCurrentTenantRows() throws Exception {
+        UUID tenantA = UUID.randomUUID();
+        UUID tenantB = UUID.randomUUID();
+        String codeA = createFeature("QUOTA");
+        String codeB = createFeature("QUOTA");
+        UUID customerId = UUID.randomUUID();
+        Instant start = Instant.now().minus(Duration.ofHours(1));
+        Instant end = Instant.now().plus(Duration.ofHours(1));
+        assertEquals(200, post(BASE + "/entitlements/grant",
+                grantBody(tenantA, customerId, codeA, 100L, start, end)).statusCode());
+        assertEquals(200, post(BASE + "/entitlements/grant",
+                grantBody(tenantB, customerId, codeB, 200L, start, end)).statusCode());
+
+        HttpResponse<String> asTenantA = getWithTenant(
+                OPEN_BASE + "?customerId=" + customerId, tenantA);
+        HttpResponse<String> asTenantB = getWithTenant(
+                OPEN_BASE + "?customerId=" + customerId, tenantB);
+
+        assertEquals(200, asTenantA.statusCode(), asTenantA.body());
+        assertEquals(1, dataListOf(asTenantA.body()).size());
+        assertEquals(100L, numberValue(dataListOf(asTenantA.body()).get(0).get("limitValue")));
+        assertEquals(200, asTenantB.statusCode(), asTenantB.body());
+        assertEquals(1, dataListOf(asTenantB.body()).size());
+        assertEquals(200L, numberValue(dataListOf(asTenantB.body()).get(0).get("limitValue")));
+    }
+
+    @Test
+    void openEntitlementsExcludeExpiredRows() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String code = createFeature("QUOTA");
+        UUID customerId = UUID.randomUUID();
+        Instant now = Instant.now();
+        assertEquals(200, post(BASE + "/entitlements/grant", grantBody(tenantId, customerId,
+                code, 100L, now.minusSeconds(7200), now.minusSeconds(3600))).statusCode());
+        assertEquals(200, post(BASE + "/entitlements/grant", grantBody(tenantId, customerId,
+                code, 100L, now.minusSeconds(1800), now.plusSeconds(3600))).statusCode());
+
+        HttpResponse<String> response = getWithTenant(
+                OPEN_BASE + "?customerId=" + customerId, tenantId);
+
+        assertEquals(200, response.statusCode(), response.body());
+        // 同一功能码的过期行与有效行并存时，只返回有效行
+        assertEquals(1, dataListOf(response.body()).size());
+        assertEquals("1", response.headers().firstValue("X-Total-Count").orElse(null));
+    }
+
+    @Test
     void checkWithEntitlementReturnsAllowed() throws Exception {
         String code = createFeature("QUOTA");
         UUID customerId = UUID.randomUUID();
@@ -391,6 +439,16 @@ class EntitlementApiTest {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("http://127.0.0.1:" + serverPort + path))
                 .timeout(Duration.ofSeconds(10))
+                .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> getWithTenant(String path, UUID tenantId) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("X-BareZen-Tenant-Id", tenantId.toString())
                 .GET()
                 .build();
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
