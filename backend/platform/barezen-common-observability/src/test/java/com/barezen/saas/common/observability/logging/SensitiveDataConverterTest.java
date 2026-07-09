@@ -28,6 +28,25 @@ class SensitiveDataConverterTest {
     }
 
     @Test
+    void masksUnquotedKeyValueSecrets() {
+        String result = convert("连接串 jdbc:postgresql://u:p@host/db 且 password=abc,重试中");
+        assertFalse(result.contains("jdbc:postgresql"), result);
+        assertFalse(result.contains("abc,"), result);
+        assertTrue(result.contains("password=***"), result);
+
+        String query = convert("请求参数 password=abc&next=1");
+        assertTrue(query.contains("password=***"), query);
+        assertFalse(query.contains("abc&"), query);
+    }
+
+    @Test
+    void unquotedMaskStopsAtBoundary() {
+        String result = convert("配置 secret=value;other=kept");
+        assertTrue(result.contains("other=kept"), result);
+        assertFalse(result.contains("value;"), result);
+    }
+
+    @Test
     void masksJdbcUrlAndBearerToken() {
         String result = convert("连接 jdbc:postgresql://127.0.0.1:5432/identity_db 失败");
         assertFalse(result.contains("127.0.0.1"));

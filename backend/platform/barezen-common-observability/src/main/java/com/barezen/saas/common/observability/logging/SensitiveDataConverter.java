@@ -15,7 +15,8 @@ public class SensitiveDataConverter extends MessageConverter {
 
     private static final Pattern SENSITIVE = Pattern.compile(
             "(?i)(\"?(password|passwd|secret|api[_-]?key|api[_-]?secret|access[_-]?token|refresh[_-]?token"
-                    + "|authorization|card[_-]?number|cvv|cvc)\"?\\s*[:=]\\s*)\"[^\"]*\""
+                    + "|authorization|card[_-]?number|cvv|cvc)\"?\\s*[:=]\\s*)"
+                    + "((?!bearer\\b)(\"[^\"]*\"|[^\\s,;}&\"\\]]+))"
                     + "|(?i)jdbc:[a-z]+://[^\\s]+"
                     + "|(?i)bearer\\s+[A-Za-z0-9._-]+"
                     + "|\\b\\d{13,19}\\b");
