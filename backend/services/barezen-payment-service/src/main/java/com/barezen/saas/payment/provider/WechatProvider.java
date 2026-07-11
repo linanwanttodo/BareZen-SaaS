@@ -7,6 +7,7 @@ import com.barezen.saas.payment.refund.RefundEntity;
 import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -155,11 +156,7 @@ public class WechatProvider implements PaymentProvider {
     public Optional<ProviderCheckout> createCheckout(PaymentIntentEntity intent,
                                                      PaymentInitiation initiation) {
         requireConfigured();
-        String body = "{\"appid\":\"" + appId + "\",\"mchid\":\"" + mchId
-                + "\",\"description\":\"" + safe(intent.getDescription())
-                + "\",\"out_trade_no\":\"" + intent.getId()
-                + "\",\"notify_url\":\"" + notifyUrl + "\",\"amount\":{\"total\":"
-                + intent.getAmount() + ",\"currency\":\"" + intent.getCurrency() + "\"}}";
+        String body = orderBodyJson(appId, mchId, notifyUrl, intent);
         String path = "/v3/pay/transactions/native";
         String authorization = authorization("POST", path, body);
         try {
@@ -301,8 +298,24 @@ public class WechatProvider implements PaymentProvider {
         return bytes;
     }
 
-    private static String safe(String value) {
-        return value == null ? "BareZen 订阅" : value.replace("\"", "");
+    /**
+     * 用 JSON 序列化而不是手工拼接：描述文案中的引号、反斜杠必须转义。
+     */
+    static String orderBodyJson(String appId, String mchId, String notifyUrl,
+                                PaymentIntentEntity intent) {
+        String description = intent.getDescription() == null
+                ? "BareZen 订阅" : intent.getDescription();
+        Map<String, Object> amount = new LinkedHashMap<>();
+        amount.put("total", intent.getAmount());
+        amount.put("currency", intent.getCurrency());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("appid", appId);
+        body.put("mchid", mchId);
+        body.put("description", description);
+        body.put("out_trade_no", intent.getId().toString());
+        body.put("notify_url", notifyUrl);
+        body.put("amount", amount);
+        return MAPPER.writeValueAsString(body);
     }
 
     private void requireConfigured() {

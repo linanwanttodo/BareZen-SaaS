@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -268,12 +269,19 @@ public class AlipayProvider implements PaymentProvider {
         return params;
     }
 
-    private static String bizContent(PaymentIntentEntity intent) {
+    /**
+     * 用 JSON 序列化而不是手工拼接：描述文案中的引号、反斜杠必须转义，
+     * 否则商家会把 biz_content 解析成被破坏的报文。
+     */
+    static String bizContent(PaymentIntentEntity intent) {
         String amount = BigDecimal.valueOf(intent.getAmount(), 2).toPlainString();
         String subject = intent.getDescription() == null ? "BareZen 订阅" : intent.getDescription();
-        return "{\"out_trade_no\":\"" + intent.getId() + "\",\"product_code\":"
-                + "\"FAST_INSTANT_TRADE_PAY\",\"total_amount\":\"" + amount
-                + "\",\"subject\":\"" + subject.replace("\"", "") + "\"}";
+        Map<String, Object> content = new LinkedHashMap<>();
+        content.put("out_trade_no", intent.getId().toString());
+        content.put("product_code", "FAST_INSTANT_TRADE_PAY");
+        content.put("total_amount", amount);
+        content.put("subject", subject);
+        return MAPPER.writeValueAsString(content);
     }
 
     private String sign(Map<String, String> params) {
