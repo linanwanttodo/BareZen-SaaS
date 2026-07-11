@@ -178,7 +178,12 @@
 | POST | `/admin-api/v1/payments/intents/{id}/initiate` | 发起渠道支付，返回跳转地址 |
 | POST | `/admin-api/v1/payments/intents/{id}/sync` | 查询渠道支付结果 |
 | POST | `/admin-api/v1/payments/intents/{id}/confirm` | 确认支付 |
+| POST | `/admin-api/v1/payments/intents/{id}/cancel` | 取消待确认的支付意图 |
 | POST | `/admin-api/v1/payments/intents/{id}/refunds` | 创建退款，按渠道调用退款接口 |
+
+支付意图创建时写入 `expiresAt`（确认窗口 30 分钟）。超过窗口后 `confirm` 与 `initiate`
+返回 409，定时任务把过期的待确认意图置为 CANCELED；`cancel` 对已取消的请求幂等返回。
+渠道异步回调不受确认窗口限制：渠道已实收，必须入账。
 | GET | `/admin-api/v1/payments/refunds/{id}` | 退款详情 |
 | POST | `/admin-api/v1/payments/refunds/{id}/retry` | 重试失败退款 |
 
