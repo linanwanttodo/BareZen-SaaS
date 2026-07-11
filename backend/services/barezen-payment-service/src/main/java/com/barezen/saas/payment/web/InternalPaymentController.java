@@ -122,6 +122,12 @@ public class InternalPaymentController {
                 parseUuid(id, "支付意图 ID"), request));
     }
 
+    @PostMapping("/intents/{id}/cancel")
+    @RequiresPermission("PAYMENT.WRITE")
+    public ApiResponse<PaymentIntentView> cancelIntent(@PathVariable String id) {
+        return ApiResponse.ok(paymentService.cancelIntent(parseUuid(id, "支付意图 ID")));
+    }
+
     @PostMapping("/intents/{id}/refunds")
     @RequiresPermission("PAYMENT.REFUND")
     public ApiResponse<RefundView> createRefund(

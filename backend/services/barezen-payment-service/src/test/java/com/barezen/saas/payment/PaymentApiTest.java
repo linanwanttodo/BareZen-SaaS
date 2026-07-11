@@ -86,6 +86,77 @@ class PaymentApiTest {
     private com.barezen.saas.payment.intent.PaymentIntentRepository paymentIntentRepository;
 
     @Test
+    void confirmRejectsExpiredIntent() throws Exception {
+        String reference = "cs_test_" + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 16);
+        String intentId = seedStripeIntent(1500L, "USD", reference,
+                Instant.now().minusSeconds(60));
+
+        HttpResponse<String> response = post(BASE + "/intents/" + intentId + "/confirm",
+                confirmBody("pay_ref_expired"));
+
+        assertEquals(409, response.statusCode(), response.body());
+        assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+        assertEquals("REQUIRES_CONFIRMATION",
+                dataOf(get(BASE + "/intents/" + intentId).body()).get("status"));
+    }
+
+    @Test
+    void cancelIntentIsIdempotent() throws Exception {
+        String intentId = createIntent(UUID.randomUUID(), UUID.randomUUID(), 1500L);
+
+        HttpResponse<String> canceled = post(BASE + "/intents/" + intentId + "/cancel", "");
+        HttpResponse<String> again = post(BASE + "/intents/" + intentId + "/cancel", "");
+
+        assertEquals(200, canceled.statusCode(), canceled.body());
+        assertEquals("CANCELED", dataOf(canceled.body()).get("status"));
+        assertEquals(200, again.statusCode(), again.body());
+        assertEquals("CANCELED", dataOf(again.body()).get("status"));
+    }
+
+    @Test
+    void cancelRejectsSucceededIntent() throws Exception {
+        String intentId = createConfirmedIntent(1000L);
+
+        HttpResponse<String> response = post(BASE + "/intents/" + intentId + "/cancel", "");
+
+        assertEquals(409, response.statusCode(), response.body());
+        assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void expireDueIntentsCancelsOnlyOverdue() throws Exception {
+        String reference = "cs_test_" + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 16);
+        String overdueId = seedStripeIntent(1500L, "USD", reference,
+                Instant.now().minusSeconds(60));
+        String freshId = createIntent(UUID.randomUUID(), UUID.randomUUID(), 1500L);
+
+        int expired = paymentService.expireDueIntents();
+
+        assertTrue(expired >= 1);
+        assertEquals("CANCELED",
+                dataOf(get(BASE + "/intents/" + overdueId).body()).get("status"));
+        assertEquals("REQUIRES_CONFIRMATION",
+                dataOf(get(BASE + "/intents/" + freshId).body()).get("status"));
+    }
+
+    @Test
+    void stripeCallbackStillConfirmsExpiredIntent() throws Exception {
+        String reference = "cs_test_" + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 16);
+        String intentId = seedStripeIntent(1500L, "USD", reference,
+                Instant.now().minusSeconds(60));
+
+        HttpResponse<String> response = postWithStripeSignature(
+                stripeSessionBody(reference, 1500L, "usd"));
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("SUCCEEDED",
+                dataOf(get(BASE + "/intents/" + intentId).body()).get("status"));
+    }
+
+    @Test
     void initiateRejectsHostedPageForManualChannel() throws Exception {
         String intentId = createIntent(UUID.randomUUID(), UUID.randomUUID(), 1500L);
 
@@ -164,6 +235,12 @@ class PaymentApiTest {
     }
 
     private String seedStripeIntent(long amount, String currency, String reference) {
+        return seedStripeIntent(amount, currency, reference,
+                Instant.now().plus(Duration.ofMinutes(30)));
+    }
+
+    private String seedStripeIntent(long amount, String currency, String reference,
+                                    Instant expiresAt) {
         com.barezen.saas.payment.intent.PaymentIntentEntity intent =
                 new com.barezen.saas.payment.intent.PaymentIntentEntity();
         intent.setId(UUID.randomUUID());
@@ -177,6 +254,7 @@ class PaymentApiTest {
         intent.setDescription("集成测试");
         intent.setIdempotencyKey(uniqueKey());
         intent.setCreatedAt(Instant.now());
+        intent.setExpiresAt(expiresAt);
         intent.setUpdatedAt(Instant.now());
         return paymentIntentRepository.save(intent).getId().toString();
     }

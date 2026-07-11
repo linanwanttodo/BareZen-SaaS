@@ -3,6 +3,8 @@ package com.barezen.saas.payment.service;
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.payment.intent.PaymentIntentStatus;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -90,11 +92,16 @@ public final class PaymentRules {
                 PROVIDER_REFERENCE_HINT, MAX_PROVIDER_REFERENCE_LENGTH);
     }
 
+    /** 支付意图确认窗口：与托管结账会话一致，30 分钟。 */
+    public static final Duration INTENT_TTL = Duration.ofMinutes(30);
+
     /**
-     * 只有待确认的支付可以确认。
+     * 只有待确认且未过确认截止时间的支付可以发起或确认。
+     * 没有截止时间的存量行按不过期兼容。
      */
-    public static boolean canConfirm(PaymentIntentStatus status) {
-        return status == PaymentIntentStatus.REQUIRES_CONFIRMATION;
+    public static boolean canConfirm(PaymentIntentStatus status, Instant expiresAt, Instant now) {
+        return status == PaymentIntentStatus.REQUIRES_CONFIRMATION
+                && (expiresAt == null || expiresAt.isAfter(now));
     }
 
     /**

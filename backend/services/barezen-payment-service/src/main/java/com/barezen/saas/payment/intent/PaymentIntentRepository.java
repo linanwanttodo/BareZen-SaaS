@@ -1,6 +1,8 @@
 package com.barezen.saas.payment.intent;
 
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -21,6 +23,9 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntentEnti
 
     Page<PaymentIntentEntity> findByCustomerIdOrderByCreatedAtDesc(
             UUID customerId, Pageable pageable);
+
+    List<PaymentIntentEntity> findByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(
+            PaymentIntentStatus status, Instant now);
 
     /**
      * 悲观写锁读取支付意图，确认与退款时串行化同一笔支付。

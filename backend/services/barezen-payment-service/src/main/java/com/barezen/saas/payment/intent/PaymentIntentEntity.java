@@ -59,6 +59,12 @@ public class PaymentIntentEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /**
+     * 确认截止时间。过期后不能再发起或确认；渠道回调不受此限制。
+     */
+    @Column(name = "expires_at")
+    private Instant expiresAt;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -164,6 +170,14 @@ public class PaymentIntentEntity {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Instant getExpiresAt() {
+        return expiresAt;
+    }
+
+    public void setExpiresAt(Instant expiresAt) {
+        this.expiresAt = expiresAt;
     }
 
     public Instant getUpdatedAt() {

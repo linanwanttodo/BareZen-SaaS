@@ -77,12 +77,31 @@ class PaymentRulesTest {
 
     @Test
     void onlyPendingIntentCanConfirm() {
-        assertTrue(PaymentRules.canConfirm(PaymentIntentStatus.REQUIRES_CONFIRMATION));
-        assertFalse(PaymentRules.canConfirm(PaymentIntentStatus.SUCCEEDED));
-        assertFalse(PaymentRules.canConfirm(PaymentIntentStatus.FAILED));
-        assertFalse(PaymentRules.canConfirm(PaymentIntentStatus.CANCELED));
-        assertFalse(PaymentRules.canConfirm(PaymentIntentStatus.PARTIALLY_REFUNDED));
-        assertFalse(PaymentRules.canConfirm(PaymentIntentStatus.REFUNDED));
+        java.time.Instant now = java.time.Instant.parse("2026-11-30T00:00:00Z");
+        java.time.Instant future = now.plusSeconds(600);
+        assertTrue(PaymentRules.canConfirm(
+                PaymentIntentStatus.REQUIRES_CONFIRMATION, future, now));
+        assertTrue(PaymentRules.canConfirm(
+                PaymentIntentStatus.REQUIRES_CONFIRMATION, null, now));
+        assertFalse(PaymentRules.canConfirm(
+                PaymentIntentStatus.SUCCEEDED, future, now));
+        assertFalse(PaymentRules.canConfirm(
+                PaymentIntentStatus.FAILED, future, now));
+        assertFalse(PaymentRules.canConfirm(
+                PaymentIntentStatus.CANCELED, future, now));
+        assertFalse(PaymentRules.canConfirm(
+                PaymentIntentStatus.PARTIALLY_REFUNDED, future, now));
+        assertFalse(PaymentRules.canConfirm(
+                PaymentIntentStatus.REFUNDED, future, now));
+    }
+
+    @Test
+    void expiredPendingIntentCannotConfirm() {
+        java.time.Instant now = java.time.Instant.parse("2026-11-30T00:00:00Z");
+        assertFalse(PaymentRules.canConfirm(
+                PaymentIntentStatus.REQUIRES_CONFIRMATION, now.minusSeconds(1), now));
+        assertFalse(PaymentRules.canConfirm(
+                PaymentIntentStatus.REQUIRES_CONFIRMATION, now, now));
     }
 
     @Test

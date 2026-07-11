@@ -22,6 +22,7 @@ import com.barezen.saas.payment.web.InitiatePaymentRequest;
 import com.barezen.saas.payment.web.PaymentIntentView;
 import com.barezen.saas.payment.web.RefundView;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -103,6 +104,7 @@ public class PaymentService {
         intent.setDescription(description);
         intent.setIdempotencyKey(idempotencyKey);
         intent.setCreatedAt(now);
+        intent.setExpiresAt(now.plus(PaymentRules.INTENT_TTL));
         intent.setUpdatedAt(now);
 
         try {
@@ -176,7 +178,11 @@ public class PaymentService {
     public PaymentIntentView initiateIntent(UUID paymentIntentId, InitiatePaymentRequest request) {
         PaymentIntentEntity intent = requireIntentForUpdate(paymentIntentId);
         PaymentProvider provider = requireProvider(intent.getProvider());
-        if (!PaymentRules.canConfirm(intent.getStatus())) {
+        if (!PaymentRules.canConfirm(intent.getStatus(), intent.getExpiresAt(), Instant.now())) {
+            if (intent.getStatus() == PaymentIntentStatus.REQUIRES_CONFIRMATION) {
+                throw new BareZenException(CommonErrorCode.CONFLICT,
+                        "支付意图已过期", Map.of("expiresAt", "支付意图已超过确认窗口"));
+            }
             throw invalid("status", "只有待确认的支付可以发起");
         }
         String successUrl = request == null || request.successUrl() == null
@@ -237,7 +243,8 @@ public class PaymentService {
         if (intent.getStatus() == PaymentIntentStatus.SUCCEEDED) {
             return toView(intent);
         }
-        if (!PaymentRules.canConfirm(intent.getStatus())) {
+        // 渠道异步通知不受确认窗口限制：渠道已实收，必须入账而不是因为过期拒绝
+        if (intent.getStatus() != PaymentIntentStatus.REQUIRES_CONFIRMATION) {
             throw invalid("status", "当前支付状态不能确认");
         }
         intent.setStatus(PaymentIntentStatus.SUCCEEDED);
@@ -277,13 +284,17 @@ public class PaymentService {
     }
 
     /**
-     * 确认支付。只有待确认的支付可以确认，成功后发布支付成功事件。
+     * 确认支付。只有待确认且未过确认窗口的支付可以确认，成功后发布支付成功事件。
      */
     @Transactional
     public PaymentIntentView confirmIntent(UUID paymentIntentId,
                                            ConfirmPaymentIntentRequest request) {
         PaymentIntentEntity intent = requireIntentForUpdate(paymentIntentId);
-        if (!PaymentRules.canConfirm(intent.getStatus())) {
+        if (!PaymentRules.canConfirm(intent.getStatus(), intent.getExpiresAt(), Instant.now())) {
+            if (intent.getStatus() == PaymentIntentStatus.REQUIRES_CONFIRMATION) {
+                throw new BareZenException(CommonErrorCode.CONFLICT,
+                        "支付意图已过期", Map.of("expiresAt", "支付意图已超过确认窗口"));
+            }
             throw invalid("status", "只有待确认的支付可以确认");
         }
 
@@ -301,6 +312,43 @@ public class PaymentService {
         // 事务提交后才发布事件，发布失败不影响已确认的支付结果
         paymentEventPublisher.publishIntentSucceeded(intent);
         return toView(intent);
+    }
+
+    /**
+     * 取消待确认的支付意图。已取消的重复请求按幂等成功返回；
+     * 已成功的支付不能取消，退款走退款接口。
+     */
+    @Transactional
+    public PaymentIntentView cancelIntent(UUID paymentIntentId) {
+        PaymentIntentEntity intent = requireIntentForUpdate(paymentIntentId);
+        if (intent.getStatus() == PaymentIntentStatus.CANCELED) {
+            return toView(intent);
+        }
+        if (intent.getStatus() != PaymentIntentStatus.REQUIRES_CONFIRMATION) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "当前支付状态不能取消", Map.of("status", "只有待确认的支付可以取消"));
+        }
+        intent.setStatus(PaymentIntentStatus.CANCELED);
+        intent.setUpdatedAt(Instant.now());
+        paymentIntentRepository.save(intent);
+        return toView(intent);
+    }
+
+    /**
+     * 取消已超过确认窗口的待确认支付，返回取消条数。
+     */
+    @Transactional
+    public int expireDueIntents() {
+        Instant now = Instant.now();
+        List<PaymentIntentEntity> due = paymentIntentRepository
+                .findByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(
+                        PaymentIntentStatus.REQUIRES_CONFIRMATION, now);
+        for (PaymentIntentEntity intent : due) {
+            intent.setStatus(PaymentIntentStatus.CANCELED);
+            intent.setUpdatedAt(now);
+            paymentIntentRepository.save(intent);
+        }
+        return due.size();
     }
 
     /**
@@ -503,7 +551,7 @@ public class PaymentService {
                 intent.getCustomerId(), intent.getSubscriptionId(), intent.getAmount(),
                 intent.getCurrency(), intent.getStatus().name(), intent.getProvider(),
                 intent.getClientPayload(), intent.getDescription(), intent.getCreatedAt(),
-                intent.getUpdatedAt(), refundedAmount);
+                intent.getExpiresAt(), intent.getUpdatedAt(), refundedAmount);
     }
 
     private static RefundView toView(RefundEntity refund) {
