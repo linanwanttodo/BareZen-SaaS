@@ -41,6 +41,9 @@ public class PaymentService {
     private static final String DEFAULT_PROVIDER = "manual";
     private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
 
+    /** 单轮过期扫描上限；积压时由下一轮继续，避免一个事务持有过多行锁。 */
+    private static final int EXPIRY_BATCH_SIZE = 200;
+
     private static final org.slf4j.Logger log =
             org.slf4j.LoggerFactory.getLogger(PaymentService.class);
 
@@ -240,11 +243,16 @@ public class PaymentService {
                     "回调金额与支付意图不一致",
                     Map.of("amount", "渠道实付金额与支付意图不一致"));
         }
-        if (intent.getStatus() == PaymentIntentStatus.SUCCEEDED) {
+        if (intent.getStatus() == PaymentIntentStatus.SUCCEEDED
+                || intent.getStatus() == PaymentIntentStatus.PARTIALLY_REFUNDED
+                || intent.getStatus() == PaymentIntentStatus.REFUNDED) {
+            // 已入账的支付重复通知按幂等成功返回，避免渠道无限重试
             return toView(intent);
         }
-        // 渠道异步通知不受确认窗口限制：渠道已实收，必须入账而不是因为过期拒绝
-        if (intent.getStatus() != PaymentIntentStatus.REQUIRES_CONFIRMATION) {
+        // 渠道异步通知不受确认窗口限制：本地定时任务按窗口取消后渠道仍可能实收，
+        // 迟到通知必须把支付记回成功，否则已收款无法入账；用户取消同样不阻止入账
+        if (intent.getStatus() != PaymentIntentStatus.REQUIRES_CONFIRMATION
+                && intent.getStatus() != PaymentIntentStatus.CANCELED) {
             throw invalid("status", "当前支付状态不能确认");
         }
         intent.setStatus(PaymentIntentStatus.SUCCEEDED);
@@ -335,20 +343,24 @@ public class PaymentService {
     }
 
     /**
-     * 取消已超过确认窗口的待确认支付，返回取消条数。
+     * 取消已超过确认窗口的待确认支付，返回实际取消条数。
+     *
+     * <p>逐条条件更新：扫描到确认之间存在并发窗口，只有数据库里仍是
+     * REQUIRES_CONFIRMATION 且已过期的行才会被取消，已确认的支付不会被覆盖。</p>
      */
     @Transactional
     public int expireDueIntents() {
         Instant now = Instant.now();
-        List<PaymentIntentEntity> due = paymentIntentRepository
-                .findByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(
-                        PaymentIntentStatus.REQUIRES_CONFIRMATION, now);
-        for (PaymentIntentEntity intent : due) {
-            intent.setStatus(PaymentIntentStatus.CANCELED);
-            intent.setUpdatedAt(now);
-            paymentIntentRepository.save(intent);
+        List<UUID> due = paymentIntentRepository.findDueIntentIds(
+                PaymentIntentStatus.REQUIRES_CONFIRMATION, now,
+                PageRequest.of(0, EXPIRY_BATCH_SIZE));
+        int canceled = 0;
+        for (UUID id : due) {
+            canceled += paymentIntentRepository.cancelExpiredIntent(
+                    id, PaymentIntentStatus.REQUIRES_CONFIRMATION,
+                    PaymentIntentStatus.CANCELED, now);
         }
-        return due.size();
+        return canceled;
     }
 
     /**

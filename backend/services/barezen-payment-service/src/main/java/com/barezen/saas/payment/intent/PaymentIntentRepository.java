@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -24,8 +25,26 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntentEnti
     Page<PaymentIntentEntity> findByCustomerIdOrderByCreatedAtDesc(
             UUID customerId, Pageable pageable);
 
-    List<PaymentIntentEntity> findByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(
-            PaymentIntentStatus status, Instant now);
+    /**
+     * 扫描已过确认窗口的待确认支付意图 ID，按过期时间升序。
+     */
+    @Query("select p.id from PaymentIntentEntity p "
+            + "where p.status = :status and p.expiresAt < :now order by p.expiresAt asc")
+    List<UUID> findDueIntentIds(@Param("status") PaymentIntentStatus status,
+                                @Param("now") Instant now,
+                                Pageable pageable);
+
+    /**
+     * 条件取消：只有仍处于待确认且已过期的行会被更新，返回受影响行数。
+     * 状态判断由数据库完成，避免扫描与确认并发时把已成功的支付覆盖成取消。
+     */
+    @Modifying(clearAutomatically = true)
+    @Query("update PaymentIntentEntity p set p.status = :canceled, p.updatedAt = :now "
+            + "where p.id = :id and p.status = :expected and p.expiresAt < :now")
+    int cancelExpiredIntent(@Param("id") UUID id,
+                            @Param("expected") PaymentIntentStatus expected,
+                            @Param("canceled") PaymentIntentStatus canceled,
+                            @Param("now") Instant now);
 
     /**
      * 悲观写锁读取支付意图，确认与退款时串行化同一笔支付。

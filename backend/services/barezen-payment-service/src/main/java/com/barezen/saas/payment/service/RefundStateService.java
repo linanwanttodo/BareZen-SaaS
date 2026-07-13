@@ -98,6 +98,12 @@ public class RefundStateService {
             return new Reservation(existing, true);
         }
 
+        // 新建退款同样要求支付已成功：未支付、已取消的意图没有可退资金
+        if (!PaymentRules.canRefund(intent.getStatus())) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "请求参数不合法",
+                    Map.of("status", "只有已支付或部分退款的支付可以退款"));
+        }
         long reserved = refundRepository.sumAmountByPaymentIntentIdAndStatusIn(
                 paymentIntentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING));
         if (amount > intent.getAmount() - reserved) {

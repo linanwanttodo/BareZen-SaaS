@@ -85,6 +85,9 @@ class PaymentApiTest {
     @Autowired
     private com.barezen.saas.payment.intent.PaymentIntentRepository paymentIntentRepository;
 
+    @Autowired
+    private org.springframework.transaction.support.TransactionTemplate transactionTemplate;
+
     @Test
     void confirmRejectsExpiredIntent() throws Exception {
         String reference = "cs_test_" + UUID.randomUUID().toString()
@@ -142,6 +145,65 @@ class PaymentApiTest {
     }
 
     @Test
+    void expiryUpdateDoesNotOverwriteConfirmedIntent() throws Exception {
+        String reference = "cs_test_" + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 16);
+        String intentId = seedStripeIntent(1500L, "USD", reference,
+                Instant.now().minusSeconds(60));
+        HttpResponse<String> callback = postWithStripeSignature(
+                stripeSessionBody(reference, 1500L, "usd"));
+        assertEquals(200, callback.statusCode(), callback.body());
+
+        // 模拟扫描之后、取消之前渠道回调已确认：条件更新必须影响 0 行
+        Integer affected = transactionTemplate.execute(status ->
+                paymentIntentRepository.cancelExpiredIntent(
+                        UUID.fromString(intentId),
+                        com.barezen.saas.payment.intent.PaymentIntentStatus.REQUIRES_CONFIRMATION,
+                        com.barezen.saas.payment.intent.PaymentIntentStatus.CANCELED,
+                        Instant.now()));
+
+        assertEquals(0, affected);
+        assertEquals("SUCCEEDED",
+                dataOf(get(BASE + "/intents/" + intentId).body()).get("status"));
+    }
+
+    @Test
+    void stripeCallbackRevivesIntentCanceledByExpiry() throws Exception {
+        String reference = "cs_test_" + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 16);
+        String intentId = seedStripeIntent(1500L, "USD", reference,
+                Instant.now().minusSeconds(60));
+        assertTrue(paymentService.expireDueIntents() >= 1);
+        assertEquals("CANCELED",
+                dataOf(get(BASE + "/intents/" + intentId).body()).get("status"));
+
+        // 渠道会话在本地确认窗口之后仍可支付：回调必须把已收款的支付记回成功
+        HttpResponse<String> response = postWithStripeSignature(
+                stripeSessionBody(reference, 1500L, "usd"));
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("SUCCEEDED",
+                dataOf(get(BASE + "/intents/" + intentId).body()).get("status"));
+    }
+
+    @Test
+    void duplicateSucceededCallbackIsIdempotent() throws Exception {
+        String reference = "cs_test_" + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 16);
+        String intentId = seedStripeIntent(1500L, "USD", reference);
+
+        HttpResponse<String> first = postWithStripeSignature(
+                stripeSessionBody(reference, 1500L, "usd"));
+        HttpResponse<String> second = postWithStripeSignature(
+                stripeSessionBody(reference, 1500L, "usd"));
+
+        assertEquals(200, first.statusCode(), first.body());
+        assertEquals(200, second.statusCode(), second.body());
+        assertEquals("SUCCEEDED",
+                dataOf(get(BASE + "/intents/" + intentId).body()).get("status"));
+    }
+
+    @Test
     void stripeCallbackStillConfirmsExpiredIntent() throws Exception {
         String reference = "cs_test_" + UUID.randomUUID().toString()
                 .replace("-", "").substring(0, 16);
@@ -181,7 +243,10 @@ class PaymentApiTest {
     }
 
     @Test
-    void callbacksRejectUnsignedNotifications() throws Exception {
+    void callbacksRejectMissingSignatureAndUnconfiguredChannels() throws Exception {
+        // 本上下文未配置 alipay/wechat 密钥，回调直接拒绝；
+        // 配置正确但签名被篡改的验签路径由 ChannelProviderTest 覆盖
+
         String intentId = createIntent(UUID.randomUUID(), UUID.randomUUID(), 1500L);
 
         HttpResponse<String> alipay = postForm("/internal-api/v1/payments/callbacks/alipay",
@@ -714,6 +779,20 @@ class PaymentApiTest {
 
     private static String confirmBody(String providerReference) throws Exception {
         return MAPPER.writeValueAsString(Map.of("providerReference", providerReference));
+    }
+
+    @Test
+    void refundRequiresSucceededIntent() throws Exception {
+        String intentId = createIntent(UUID.randomUUID(), UUID.randomUUID(), 1000L);
+
+        HttpResponse<String> response = post(BASE + "/intents/" + intentId + "/refunds",
+                refundBody(400L, "not-paid", uniqueKey()));
+
+        assertEquals(400, response.statusCode(), response.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(response.body()).get("code"));
+        assertTrue(detailsOf(errorOf(response.body())).containsKey("status"));
+        assertEquals("REQUIRES_CONFIRMATION",
+                dataOf(get(BASE + "/intents/" + intentId).body()).get("status"));
     }
 
     private static String refundBody(long amount, String reason, String idempotencyKey)
