@@ -133,9 +133,9 @@
 5. 订阅终止事件（canceled/expired/paused）必须携带 `data.subscriptionId`，
    权益消费端据此按订阅精确撤销；缺失按消息缺陷进死信告警，
    不做按客户全量撤销。
-5. 支付与订阅事件先写 Outbox 再投递，broker 故障不会丢失事件；
+6. 支付与订阅事件先写 Outbox 再投递，broker 故障不会丢失事件；
    投递语义为至少一次，消费端按事件 ID 去重。
-6. 死信现场依赖 broker 自动追加的 `x-death`（来源队列、exchange、路由键、原因、
+7. 死信现场依赖 broker 自动追加的 `x-death`（来源队列、exchange、路由键、原因、
    次数、时间）与发布时写入的 `x-event-id`、`x-event-type`、`x-trace-id` 定位与重放；
    消息头不再包含 `x-failure-code` 等自定义失败字段。`scripts/replay-dlq.py`
    重放时保留这些头并剔除 `x-death`。
