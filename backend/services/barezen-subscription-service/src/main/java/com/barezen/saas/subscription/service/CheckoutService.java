@@ -15,7 +15,9 @@ import com.barezen.saas.subscription.web.PayCheckoutRequest;
 import com.barezen.saas.subscription.web.PayCheckoutResponse;
 import com.barezen.saas.subscription.web.RenewSubscriptionRequest;
 import com.barezen.saas.subscription.web.SubscriptionView;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,6 +39,8 @@ public class CheckoutService {
     private static final String PAYMENT_REQUIRES_CONFIRMATION = "REQUIRES_CONFIRMATION";
     private static final String PAYMENT_SUCCEEDED = "SUCCEEDED";
     private static final String DEFAULT_PAYMENT_DESCRIPTION = "托管结账支付";
+    private static final int RECONCILE_BATCH_SIZE = 50;
+    private static final Duration RECONCILE_WINDOW = Duration.ofDays(7);
 
     private final SubscriptionService subscriptionService;
     private final CatalogClient catalogClient;
@@ -197,6 +201,54 @@ public class CheckoutService {
         }
         return new PayCheckoutResponse(subscription.id().toString(), subscription.status(),
                 session.successUrl(), provider, null);
+    }
+
+    /**
+     * 补偿对账：渠道回调已把支付记为成功、但买家没有回到结账页完成会话时补建订阅。
+     *
+     * <p>只扫描已过期且仍为 OPEN 的会话，避免与正在进行的结账竞争；
+     * 单条失败只记录日志，留给下一轮或人工处理。</p>
+     */
+    public int reconcilePaidSessions() {
+        List<CheckoutSessionView> sessions = subscriptionService
+                .findExpiredOpenCheckoutSessions(Instant.now().minus(RECONCILE_WINDOW),
+                        RECONCILE_BATCH_SIZE);
+        int completed = 0;
+        for (CheckoutSessionView session : sessions) {
+            try {
+                if (reconcileSession(session)) {
+                    completed++;
+                }
+            } catch (RuntimeException exception) {
+                log.warn("结账会话补偿对账失败: sessionId={}", session.id(), exception);
+            }
+        }
+        return completed;
+    }
+
+    private boolean reconcileSession(CheckoutSessionView session) {
+        String idempotencyKey = PAYMENT_IDEMPOTENCY_PREFIX + session.id();
+        Optional<PaymentIntent> intent = paymentClient.findByIdempotencyKey(idempotencyKey);
+        if (intent.isEmpty() || !PAYMENT_SUCCEEDED.equals(intent.get().status())) {
+            return false;
+        }
+        if (subscriptionService.findSubscriptionByCheckoutSessionId(session.id()).isPresent()) {
+            return false;
+        }
+        CatalogCheckoutDetail detail = catalogClient.findCheckoutDetail(
+                session.planId(), session.priceId());
+        CompleteCheckoutSessionRequest request = new CompleteCheckoutSessionRequest(
+                intent.get().id().toString(), detail.billingInterval(),
+                detail.intervalCount(), false);
+        SubscriptionView subscription = subscriptionService
+                .completePaidCheckoutSession(session.id(), request);
+        try {
+            paymentClient.linkSubscription(intent.get().id(), subscription.id());
+        } catch (RuntimeException exception) {
+            log.warn("支付意图关联订阅失败: paymentIntentId={}, subscriptionId={}",
+                    intent.get().id(), subscription.id());
+        }
+        return true;
     }
 
     /**

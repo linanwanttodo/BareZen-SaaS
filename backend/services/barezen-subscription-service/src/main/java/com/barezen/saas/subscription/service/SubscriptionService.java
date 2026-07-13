@@ -202,6 +202,21 @@ public class SubscriptionService {
     }
 
     /**
+     * 已过期但未完成的结账会话，供支付成功后的补偿对账。
+     */
+    @Transactional(readOnly = true)
+    public List<CheckoutSessionView> findExpiredOpenCheckoutSessions(Instant createdAfter, int limit) {
+        Instant threshold = createdAfter == null ? Instant.EPOCH : createdAfter;
+        int size = limit < 1 ? 20 : Math.min(limit, 200);
+        return checkoutSessionRepository
+                .findExpiredOpenSessions(CheckoutSessionStatus.OPEN, Instant.now(), threshold,
+                        PageRequest.of(0, size))
+                .stream()
+                .map(SubscriptionService::toView)
+                .toList();
+    }
+
+    /**
      * 完成结账会话并创建 ACTIVE 订阅。
      *
      * <p>同一会话重复完成时返回首次创建的订阅，不重复创建订阅与事件。</p>
@@ -264,6 +279,7 @@ public class SubscriptionService {
                 SubscriptionRules.periodEnd(now, billingInterval, intervalCount));
         subscription.setBillingInterval(billingInterval);
         subscription.setIntervalCount(intervalCount);
+        subscription.setBillingAnchorDay(SubscriptionRules.anchorDay(now));
         subscription.setCancelAtPeriodEnd(false);
         subscription.setCreatedAt(now);
         subscription.setUpdatedAt(now);
@@ -502,11 +518,12 @@ public class SubscriptionService {
             throw new BareZenException(CommonErrorCode.CONFLICT,
                     "订阅周期异常", Map.of("period", "订阅周期不合法"));
         }
-        // 周期按创建时落库的计费周期重新推算，保持续费日稳定；
+        // 周期按创建时落库的计费周期与起订日锚点重新推算，保持续费日稳定；
         // 不按首期时长顺延，也不反查目录服务
         Instant newStart = periodEnd.isAfter(now) ? periodEnd : now;
         Instant newEnd = SubscriptionRules.periodEnd(newStart,
-                subscription.getBillingInterval(), subscription.getIntervalCount());
+                subscription.getBillingAnchorDay(), subscription.getBillingInterval(),
+                subscription.getIntervalCount());
 
         subscription.setStatus(SubscriptionStatus.ACTIVE);
         subscription.setCancelAtPeriodEnd(false);

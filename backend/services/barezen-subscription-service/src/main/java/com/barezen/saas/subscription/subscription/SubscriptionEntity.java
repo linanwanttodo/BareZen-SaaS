@@ -82,6 +82,12 @@ public class SubscriptionEntity {
     @Column(name = "interval_count", nullable = false)
     private int intervalCount;
 
+    /**
+     * 计费日锚点（起订日的日号）。续费按锚点恢复日号，避免月末起订后永久前移。
+     */
+    @Column(name = "billing_anchor_day", nullable = false)
+    private int billingAnchorDay;
+
     public UUID getId() {
         return id;
     }
@@ -208,5 +214,13 @@ public class SubscriptionEntity {
 
     public void setIntervalCount(int intervalCount) {
         this.intervalCount = intervalCount;
+    }
+
+    public int getBillingAnchorDay() {
+        return billingAnchorDay;
+    }
+
+    public void setBillingAnchorDay(int billingAnchorDay) {
+        this.billingAnchorDay = billingAnchorDay;
     }
 }

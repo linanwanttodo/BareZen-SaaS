@@ -149,12 +149,32 @@ public final class SubscriptionRules {
     /**
      * 计费周期按日历推算：月付加自然月、年付加自然年，续费日不再漂移。
      * 月末日期不足时按目标月最后一天截断（如 1 月 31 日月付，2 月按 28/29 日结束）。
+     * 起订日号取自 start，续费时调用带锚点的重载以恢复原日号。
      */
     public static Instant periodEnd(Instant start, BillingInterval interval, int intervalCount) {
+        return periodEnd(start, anchorDay(start), interval, intervalCount);
+    }
+
+    /**
+     * 带计费日锚点的周期推算：先加自然月/年，再把日号拉回锚点日（不足取月末）。
+     * 1 月 31 日起订的月付依次结束于 2 月底、3 月 31 日、4 月 30 日，
+     * 日号不会因为首期被截断而永久前移。
+     */
+    public static Instant periodEnd(Instant start, int anchorDay, BillingInterval interval,
+                                    int intervalCount) {
         ZonedDateTime zoned = start.atZone(ZoneOffset.UTC);
-        return (interval == BillingInterval.MONTH
+        ZonedDateTime moved = interval == BillingInterval.MONTH
                 ? zoned.plusMonths(intervalCount)
-                : zoned.plusYears(intervalCount)).toInstant();
+                : zoned.plusYears(intervalCount);
+        int day = Math.min(anchorDay, moved.toLocalDate().lengthOfMonth());
+        return moved.withDayOfMonth(day).toInstant();
+    }
+
+    /**
+     * 起订日的日号，作为后续续费的计费日锚点。
+     */
+    public static int anchorDay(Instant start) {
+        return start.atZone(ZoneOffset.UTC).getDayOfMonth();
     }
 
     /**

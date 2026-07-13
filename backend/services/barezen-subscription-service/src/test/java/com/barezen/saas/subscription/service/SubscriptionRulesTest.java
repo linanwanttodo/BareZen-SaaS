@@ -99,6 +99,39 @@ class SubscriptionRulesTest {
     }
 
     @Test
+    void monthEndAnchorIsRestoredAcrossRenewals() {
+        Instant start = Instant.parse("2026-01-31T10:00:00Z");
+        int anchor = SubscriptionRules.anchorDay(start);
+
+        Instant firstEnd = SubscriptionRules.periodEnd(start, anchor, BillingInterval.MONTH, 1);
+        Instant secondEnd = SubscriptionRules.periodEnd(firstEnd, anchor, BillingInterval.MONTH, 1);
+        Instant thirdEnd = SubscriptionRules.periodEnd(secondEnd, anchor, BillingInterval.MONTH, 1);
+        Instant fourthEnd = SubscriptionRules.periodEnd(thirdEnd, anchor, BillingInterval.MONTH, 1);
+
+        // 2 月被截断只是当期，续费回到 31 日；31 日不足的月份取月末
+        assertEquals(Instant.parse("2026-02-28T10:00:00Z"), firstEnd);
+        assertEquals(Instant.parse("2026-03-31T10:00:00Z"), secondEnd);
+        assertEquals(Instant.parse("2026-04-30T10:00:00Z"), thirdEnd);
+        assertEquals(Instant.parse("2026-05-31T10:00:00Z"), fourthEnd);
+    }
+
+    @Test
+    void leapDayAnchorIsRestoredOnNextLeapYear() {
+        Instant start = Instant.parse("2028-02-29T08:00:00Z");
+        int anchor = SubscriptionRules.anchorDay(start);
+
+        Instant first = SubscriptionRules.periodEnd(start, anchor, BillingInterval.YEAR, 1);
+        Instant second = SubscriptionRules.periodEnd(first, anchor, BillingInterval.YEAR, 1);
+        Instant third = SubscriptionRules.periodEnd(second, anchor, BillingInterval.YEAR, 1);
+        Instant fourth = SubscriptionRules.periodEnd(third, anchor, BillingInterval.YEAR, 1);
+
+        assertEquals(Instant.parse("2029-02-28T08:00:00Z"), first);
+        assertEquals(Instant.parse("2030-02-28T08:00:00Z"), second);
+        assertEquals(Instant.parse("2031-02-28T08:00:00Z"), third);
+        assertEquals(Instant.parse("2032-02-29T08:00:00Z"), fourth);
+    }
+
+    @Test
     void onlyOpenUnexpiredSessionCanComplete() {
         Instant now = Instant.parse("2026-01-01T00:00:00Z");
 
