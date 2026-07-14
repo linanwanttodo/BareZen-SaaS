@@ -47,6 +47,17 @@ class SensitiveDataConverterTest {
     }
 
     @Test
+    void masksMultiPartAuthorizationValues() {
+        String basic = convert("Authorization: Basic dXNlcjpwYXNz, retry=1");
+        assertFalse(basic.contains("dXNlcjpwYXNz"), basic);
+        assertTrue(basic.contains("retry=1"), basic);
+
+        String quoted = convert("authorization=\"Basic dXNlcjpwYXNz\"");
+        assertFalse(quoted.contains("dXNlcjpwYXNz"), quoted);
+        assertTrue(quoted.contains("authorization="), quoted);
+    }
+
+    @Test
     void masksJdbcUrlAndBearerToken() {
         String result = convert("连接 jdbc:postgresql://127.0.0.1:5432/identity_db 失败");
         assertFalse(result.contains("127.0.0.1"));

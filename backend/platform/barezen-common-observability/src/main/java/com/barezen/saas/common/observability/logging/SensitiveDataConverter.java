@@ -14,8 +14,11 @@ import java.util.regex.Pattern;
 public class SensitiveDataConverter extends MessageConverter {
 
     private static final Pattern SENSITIVE = Pattern.compile(
-            "(?i)(\"?(password|passwd|secret|api[_-]?key|api[_-]?secret|access[_-]?token|refresh[_-]?token"
-                    + "|authorization|card[_-]?number|cvv|cvc)\"?\\s*[:=]\\s*)"
+            // Authorization 的值可能是 "Basic base64" 两段，需整体掩盖到分隔符
+            "(?i)(\"?authorization\"?\\s*[:=]\\s*)"
+                    + "((?!bearer\\b)(\"[^\"]*\"|[^\\r\\n,;}&\"\\]]+))"
+                    + "|(?i)(\"?(password|passwd|secret|api[_-]?key|api[_-]?secret|access[_-]?token|refresh[_-]?token"
+                    + "|card[_-]?number|cvv|cvc)\"?\\s*[:=]\\s*)"
                     + "((?!bearer\\b)(\"[^\"]*\"|[^\\s,;}&\"\\]]+))"
                     + "|(?i)jdbc:[a-z]+://[^\\s]+"
                     + "|(?i)bearer\\s+[A-Za-z0-9._-]+"
