@@ -46,7 +46,7 @@ class EntitlementServiceEffectiveSetTest {
                 now.minusSeconds(7200), now.minusSeconds(3600), now);
 
         when(customerEntitlementRepository
-                .findByCustomerIdAndStatusAndPeriodEndGreaterThanEqualOrderByPeriodStartDesc(
+                .findEffectiveByCustomer(
                         any(UUID.class), eq(EntitlementRules.STATUS_ACTIVE), any(Instant.class)))
                 .thenReturn(List.of(active, staleExpired));
 
@@ -68,7 +68,7 @@ class EntitlementServiceEffectiveSetTest {
                 now.plusSeconds(3600), now);
 
         when(customerEntitlementRepository
-                .findByCustomerIdAndStatusAndPeriodEndGreaterThanEqualOrderByPeriodStartDesc(
+                .findEffectiveByCustomer(
                         any(UUID.class), eq(EntitlementRules.STATUS_ACTIVE), any(Instant.class)))
                 .thenReturn(List.of(otherTenant));
 
@@ -86,7 +86,7 @@ class EntitlementServiceEffectiveSetTest {
                 now.minusSeconds(7200), now.plusSeconds(3600), now);
 
         when(customerEntitlementRepository
-                .findByCustomerIdAndStatusAndPeriodEndGreaterThanEqualOrderByPeriodStartDesc(
+                .findEffectiveByCustomer(
                         any(UUID.class), eq(EntitlementRules.STATUS_ACTIVE), any(Instant.class)))
                 .thenReturn(List.of(later, earlier));
 

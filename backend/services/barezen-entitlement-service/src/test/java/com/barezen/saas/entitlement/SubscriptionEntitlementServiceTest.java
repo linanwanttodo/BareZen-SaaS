@@ -145,6 +145,21 @@ class SubscriptionEntitlementServiceTest {
         assertTrue(EntitlementRules.STATUS_ACTIVE.equals(existing.getStatus()));
     }
 
+    @Test
+    void duplicateLookupUsesMicrosecondPrecision() {
+        UUID subscriptionId = UUID.randomUUID();
+        Instant rawStart = Instant.parse("2026-11-01T00:00:00.303809756Z");
+        Instant normalized = rawStart.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        when(customerEntitlementRepository
+                .existsBySubscriptionIdAndPeriodStart(subscriptionId, normalized))
+                .thenReturn(true);
+
+        assertTrue(service.existsForSubscription(subscriptionId, rawStart));
+
+        verify(customerEntitlementRepository)
+                .existsBySubscriptionIdAndPeriodStart(subscriptionId, normalized);
+    }
+
     private static CustomerEntitlementEntity entitlement(String status) {
         CustomerEntitlementEntity entity = new CustomerEntitlementEntity();
         entity.setId(UUID.randomUUID());

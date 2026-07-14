@@ -1,6 +1,7 @@
 package com.barezen.saas.entitlement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -268,6 +269,33 @@ class EntitlementApiTest {
         // 同一功能码的过期行与有效行并存时，只返回有效行
         assertEquals(1, dataListOf(response.body()).size());
         assertEquals("1", response.headers().firstValue("X-Total-Count").orElse(null));
+    }
+
+    @Test
+    void openEntitlementsPaginationIsStableForEqualPeriodStarts() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        String codeA = createFeature("QUOTA");
+        String codeB = createFeature("QUOTA");
+        Instant start = Instant.now().minus(Duration.ofHours(1)).truncatedTo(ChronoUnit.SECONDS);
+        Instant end = Instant.now().plus(Duration.ofHours(1));
+        assertEquals(200, post(BASE + "/entitlements/grant",
+                grantBody(tenantId, customerId, codeA, 100L, start, end)).statusCode());
+        assertEquals(200, post(BASE + "/entitlements/grant",
+                grantBody(tenantId, customerId, codeB, 200L, start, end)).statusCode());
+
+        // 两行 periodStart 相同，按 size=1 分成两次请求读取必须覆盖不同权益行
+        HttpResponse<String> first = getWithTenant(
+                OPEN_BASE + "?customerId=" + customerId + "&page=0&size=1", tenantId);
+        HttpResponse<String> second = getWithTenant(
+                OPEN_BASE + "?customerId=" + customerId + "&page=1&size=1", tenantId);
+
+        assertEquals(200, first.statusCode(), first.body());
+        assertEquals(200, second.statusCode(), second.body());
+        assertEquals(1, dataListOf(first.body()).size(), first.body());
+        assertEquals(1, dataListOf(second.body()).size(), second.body());
+        assertNotEquals(dataListOf(first.body()).get(0).get("featureCode"),
+                dataListOf(second.body()).get(0).get("featureCode"), first.body() + second.body());
     }
 
     @Test

@@ -39,8 +39,12 @@ public class SubscriptionEntitlementService {
      */
     @Transactional(readOnly = true)
     public boolean existsForSubscription(UUID subscriptionId, Instant periodStart) {
-        return customerEntitlementRepository
-                .existsBySubscriptionIdAndPeriodStart(subscriptionId, periodStart);
+        if (subscriptionId == null || periodStart == null) {
+            return false;
+        }
+        // 落库前会截断到微秒；回查必须用同样的精度，否则纳秒尾数会让等值查询落空
+        return customerEntitlementRepository.existsBySubscriptionIdAndPeriodStart(
+                subscriptionId, EntitlementRules.normalizeInstant(periodStart));
     }
 
     /**

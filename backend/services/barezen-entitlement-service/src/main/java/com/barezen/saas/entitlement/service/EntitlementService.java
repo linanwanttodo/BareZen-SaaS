@@ -202,7 +202,7 @@ public class EntitlementService {
         UUID requiredTenantId = EntitlementRules.requireId(tenantId, "tenantId", "租户 ID");
         Instant now = Instant.now();
         return customerEntitlementRepository
-                .findByCustomerIdAndStatusAndPeriodEndGreaterThanEqualOrderByPeriodStartDesc(
+                .findEffectiveByCustomer(
                         requiredCustomerId, EntitlementRules.STATUS_ACTIVE, now).stream()
                 .filter(entitlement -> entitlement.getTenantId().equals(requiredTenantId))
                 .filter(entitlement -> EntitlementRules.isUsable(

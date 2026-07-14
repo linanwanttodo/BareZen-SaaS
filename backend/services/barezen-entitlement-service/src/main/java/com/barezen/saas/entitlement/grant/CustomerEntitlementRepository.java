@@ -56,11 +56,20 @@ public interface CustomerEntitlementRepository
 
     /**
      * 按存储状态查询当前时刻尚未到期的权益，过期行不会混入有效集合。
-     * 固定按周期起点倒序，开放接口在内存分页时依赖该顺序，否则翻页会重复或漏行。
+     * 排序必须稳定：同一订阅周期的权益行 periodStart 完全相同，
+     * 只按周期起点排序时开放接口的内存分页会重复或漏行，因此追加主键升序。
      */
-    List<CustomerEntitlementEntity>
-            findByCustomerIdAndStatusAndPeriodEndGreaterThanEqualOrderByPeriodStartDesc(
-                    UUID customerId, String status, Instant now);
+    @Query("""
+            select e from CustomerEntitlementEntity e
+            where e.customerId = :customerId
+              and e.status = :status
+              and e.periodEnd >= :now
+            order by e.periodStart desc, e.id asc
+            """)
+    List<CustomerEntitlementEntity> findEffectiveByCustomer(
+            @Param("customerId") UUID customerId,
+            @Param("status") String status,
+            @Param("now") Instant now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
