@@ -167,6 +167,58 @@ class ChannelProviderTest {
     }
 
     @Test
+    void alipayRejectsTamperedNotification() throws Exception {
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        AlipayProvider provider = new AlipayProvider("2021000000000000", privateKey, publicKey,
+                "https://example.com/notify", base + "/gateway.do");
+        java.util.Map<String, String> params = new java.util.TreeMap<>();
+        params.put("app_id", "2021000000000000");
+        params.put("out_trade_no", "intent-1");
+        params.put("total_amount", "99.00");
+        params.put("trade_status", "TRADE_SUCCESS");
+        String content = "app_id=2021000000000000&out_trade_no=intent-1"
+                + "&total_amount=99.00&trade_status=TRADE_SUCCESS";
+        params.put("sign", RsaSignatures.sign(RsaSignatures.privateKey(privateKey), content));
+        // 签名后篡改金额：验签必须失败
+        params.put("total_amount", "0.01");
+
+        assertTrue(provider.verifyNotify(params).isEmpty());
+    }
+
+    @Test
+    void wechatRejectsTamperedNotification() throws Exception {
+        String apiV3Key = "0123456789abcdef";
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        WechatProvider provider = new WechatProvider("1900000001", "wx1", "SERIAL123",
+                privateKey, "https://example.com/notify", apiV3Key, publicKey, base);
+        String payload = "{\"mchid\":\"1900000001\",\"appid\":\"wx1\","
+                + "\"out_trade_no\":\"intent-2\",\"trade_state\":\"SUCCESS\","
+                + "\"amount\":{\"total\":9900,\"currency\":\"CNY\"}}";
+        javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,
+                new javax.crypto.spec.SecretKeySpec(apiV3Key.getBytes(StandardCharsets.UTF_8),
+                        "AES"),
+                new javax.crypto.spec.GCMParameterSpec(128, "123456789012".getBytes(
+                        StandardCharsets.UTF_8)));
+        cipher.updateAAD("transaction".getBytes(StandardCharsets.UTF_8));
+        String ciphertext = Base64.getEncoder().encodeToString(
+                cipher.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+        String body = "{\"resource\":{\"ciphertext\":\"" + ciphertext
+                + "\",\"nonce\":\"123456789012\",\"associated_data\":\"transaction\"}}";
+        String timestamp = "1700000000";
+        String nonce = "nonce123";
+        String signature = RsaSignatures.sign(RsaSignatures.privateKey(privateKey),
+                timestamp + "\n" + nonce + "\n" + body + "\n");
+        java.util.Map<String, String> headers = java.util.Map.of(
+                "Wechatpay-Timestamp", timestamp,
+                "Wechatpay-Nonce", nonce,
+                "Wechatpay-Signature", signature);
+        String tampered = body.replace("transaction", "transactionX");
+
+        assertTrue(provider.parseNotify(headers, tampered).isEmpty());
+    }
+
+    @Test
     void refundsThroughAlipayAndWechat() {
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
         AlipayProvider alipay = new AlipayProvider("2021000000000000", privateKey, publicKey,
