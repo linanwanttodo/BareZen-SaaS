@@ -51,6 +51,14 @@ export function isForbiddenError(error: unknown): boolean {
 }
 
 /**
+ * 非统一错误响应判定：网关或代理返回了非 JSON 错误页，后端没有给出可读信息。
+ * 这类失败应显示服务不可用文案，不能把合成状态码直接展示给用户。
+ */
+export function isUpstreamFailure(error: unknown): boolean {
+  return error instanceof PlatformApiError && error.code === "COMMON_UPSTREAM_ERROR";
+}
+
+/**
  * 分页列表结果：条目与响应头里的总数、页码信息。
  */
 export interface PagedResult<T> {

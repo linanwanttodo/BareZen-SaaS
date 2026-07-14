@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   PlatformApiError,
   isForbiddenError,
+  isUpstreamFailure,
   requestPlatformApi,
 } from "../src/index";
 
@@ -39,6 +40,29 @@ describe("isForbiddenError", () => {
     }, 503))).toBe(false);
     expect(isForbiddenError(new TypeError("Failed to fetch"))).toBe(false);
     expect(isForbiddenError(new Error("响应缺少数据"))).toBe(false);
+  });
+});
+
+describe("isUpstreamFailure", () => {
+  it("treats a non-unified error response as an upstream failure", () => {
+    expect(isUpstreamFailure(new PlatformApiError({
+      code: "COMMON_UPSTREAM_ERROR",
+      message: "请求失败: HTTP 502",
+      traceId: null,
+      timestamp: "2026-11-29T00:00:00Z",
+      details: null,
+    }, 502))).toBe(true);
+  });
+
+  it("does not treat unified errors or local errors as upstream failures", () => {
+    expect(isUpstreamFailure(new PlatformApiError({
+      code: "COMMON_SERVICE_UNAVAILABLE",
+      message: "依赖服务不可用",
+      traceId: null,
+      timestamp: "2026-11-29T00:00:00Z",
+      details: null,
+    }, 503))).toBe(false);
+    expect(isUpstreamFailure(new TypeError("Failed to fetch"))).toBe(false);
   });
 });
 

@@ -54,11 +54,18 @@ describe("mapSessionLoadError", () => {
     expect(mapped.message).toBe("结账依赖服务暂时不可用，请稍后重试。");
   });
 
-  it("其余平台错误透出后端信息", () => {
-    const mapped = mapSessionLoadError(apiError("COMMON_UPSTREAM_ERROR", "请求失败: HTTP 404"));
+  it("其余统一错误透出后端信息", () => {
+    const mapped = mapSessionLoadError(apiError("COMMON_INTERNAL_ERROR", "服务器内部错误"));
 
     expect(mapped.pageState).toBe("error");
-    expect(mapped.message).toBe("请求失败: HTTP 404");
+    expect(mapped.message).toBe("服务器内部错误");
+  });
+
+  it("非统一错误响应使用固定文案", () => {
+    const mapped = mapSessionLoadError(apiError("COMMON_UPSTREAM_ERROR", "请求失败: HTTP 502"));
+
+    expect(mapped.pageState).toBe("error");
+    expect(mapped.message).toBe("结账依赖服务暂时不可用，请稍后重试。");
   });
 
   it("网络错误使用通用提示", () => {

@@ -7,7 +7,7 @@
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { login } from "@barezen/api-client";
-import { PlatformApiError } from "@barezen/shared-utils";
+import { PlatformApiError, isUpstreamFailure } from "@barezen/shared-utils";
 import { saveSession } from "@/auth";
 import logo from "/favicon.png";
 
@@ -34,7 +34,7 @@ async function submit(): Promise<void> {
     saveSession(response);
     await router.replace("/dashboard");
   } catch (error) {
-    if (error instanceof PlatformApiError && error.message) {
+    if (error instanceof PlatformApiError && !isUpstreamFailure(error) && error.message) {
       errorMessage.value = error.message;
     } else {
       errorMessage.value = "登录服务暂时不可用，请稍后重试";

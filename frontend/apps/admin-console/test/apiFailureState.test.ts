@@ -21,7 +21,22 @@ describe("toApiFailureState", () => {
     });
   });
 
-  it("keeps the backend message for other API errors", () => {
+  it("keeps the backend message for unified API errors", () => {
+    const error = new PlatformApiError({
+      code: "COMMON_INTERNAL_ERROR",
+      message: "服务器内部错误",
+      traceId: null,
+      timestamp: "2026-11-29T00:00:00Z",
+      details: null,
+    }, 500);
+
+    expect(toApiFailureState(error)).toEqual({
+      forbidden: false,
+      message: "服务器内部错误",
+    });
+  });
+
+  it("uses the unavailable wording when the response is not a unified error", () => {
     const error = new PlatformApiError({
       code: "COMMON_UPSTREAM_ERROR",
       message: "请求失败: HTTP 503",
@@ -32,7 +47,7 @@ describe("toApiFailureState", () => {
 
     expect(toApiFailureState(error)).toEqual({
       forbidden: false,
-      message: "请求失败: HTTP 503",
+      message: "平台服务暂时不可用，请稍后重试",
     });
   });
 
