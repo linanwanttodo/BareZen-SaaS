@@ -51,8 +51,9 @@ public class GatewayStartupGuard implements ApplicationListener<ApplicationReady
         if (profiles.length == 0) {
             // 测试与本地默认运行不加载 profile：api-base 仍是回环地址时视为
             // 本地运行，跳过生产校验；api-base 指向外部地址说明是真实部署
-            // 却忘了设置 profile，必须按生产校验失败，不能静默
-            if (!isLocalAddress(apiBase) && securityProperties.isAuthenticationEnabled()) {
+            // 却忘了设置 profile，必须按生产校验失败，不能静默。
+            // 认证关闭本身是生产校验要拒绝的配置，不能因此跳过校验。
+            if (!isLocalAddress(apiBase)) {
                 checkProduction();
             }
             return;

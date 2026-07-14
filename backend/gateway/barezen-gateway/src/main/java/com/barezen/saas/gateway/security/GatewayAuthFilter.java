@@ -32,6 +32,7 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     static final String PERMISSIONS_HEADER = "X-BareZen-Permissions";
     static final String TENANT_HEADER = "X-BareZen-Tenant-Id";
     static final String APPLICATION_HEADER = "X-BareZen-Application-Id";
+    static final String FORWARDED_FOR_HEADER = "X-Forwarded-For";
     private static final int MAX_PATH_LENGTH = 2048;
 
     private static final List<String> PROTECTED_PREFIXES = List.of(
@@ -59,7 +60,7 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        ServerWebExchange sanitized = stripInternalToken(exchange);
+        ServerWebExchange sanitized = withClientAddress(stripInternalToken(exchange));
         if (isUnsafePath(sanitized)) {
             return badRequest(sanitized);
         }
@@ -121,8 +122,11 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
         if (apiKey == null) {
             return unauthorized(exchange);
         }
-        // 限流在验签之前：无效 Key 的爆破同样受每分钟配额约束
-        if (!rateLimiter.allow(apiKeyClientKey(exchange, apiKey))) {
+        // 限流在验签之前：无效 Key 的爆破同时受地址配额约束，轮换 Key 无法绕过
+        String address = exchange.getRequest().getRemoteAddress() == null
+                ? "unknown"
+                : exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
+        if (!rateLimiter.allow(address, apiKey)) {
             return tooManyRequests(exchange);
         }
         return apiKeyVerifier.verify(apiKey)
@@ -144,13 +148,6 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                         .orElseGet(() -> unauthorized(exchange)))
                 .onErrorResume(TenantVerifierUnavailableException.class,
                         error -> serviceUnavailable(exchange));
-    }
-
-    private static String apiKeyClientKey(ServerWebExchange exchange, String apiKey) {
-        String address = exchange.getRequest().getRemoteAddress() == null
-                ? "unknown"
-                : exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
-        return address + ":" + Integer.toHexString(apiKey.hashCode());
     }
 
     private static String apiKeyOf(HttpHeaders headers) {
@@ -181,6 +178,26 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
         }
         String token = authorization.substring("Bearer ".length()).trim();
         return token.isEmpty() ? null : token;
+    }
+
+    /**
+     * 用直连对端地址重写 X-Forwarded-For，丢弃客户端伪造值。
+     * 网关是公网唯一入口，下游服务据此记录真实来源地址。
+     */
+    private static ServerWebExchange withClientAddress(ServerWebExchange exchange) {
+        String address = exchange.getRequest().getRemoteAddress() == null
+                ? null
+                : exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
+        return exchange.mutate()
+                .request(builder -> builder.headers(headers -> {
+                    headers.remove(FORWARDED_FOR_HEADER);
+                    headers.remove("Forwarded");
+                    headers.remove("X-Real-IP");
+                    if (address != null && !address.isBlank()) {
+                        headers.set(FORWARDED_FOR_HEADER, address);
+                    }
+                }))
+                .build();
     }
 
     private static ServerWebExchange stripInternalToken(ServerWebExchange exchange) {

@@ -39,7 +39,7 @@ class GatewayAuthFilterTest {
                                 java.util.UUID.fromString(API_KEY_TENANT),
                                 java.util.UUID.fromString(API_KEY_APPLICATION)))
                         : java.util.Optional.empty()),
-                new ApiKeyRateLimiter(rateLimit));
+                new ApiKeyRateLimiter(rateLimit, 10_000));
     }
 
     private static GatewayAuthFilter filter(boolean authenticationEnabled) {
@@ -49,7 +49,7 @@ class GatewayAuthFilterTest {
         security.setAuthenticationEnabled(authenticationEnabled);
         return new GatewayAuthFilter(security, new GatewayJwtVerifier(properties),
                 apiKey -> reactor.core.publisher.Mono.just(java.util.Optional.empty()),
-                new ApiKeyRateLimiter(120));
+                new ApiKeyRateLimiter(120, 10_000));
     }
 
     @Test
@@ -65,6 +65,25 @@ class GatewayAuthFilterTest {
         filter(false).filter(exchange, chain).block();
 
         assertTrue(called.get());
+    }
+
+    @Test
+    void forgedForwardedForIsReplacedWithPeerAddress() {
+        AtomicReference<String> forwarded = new AtomicReference<>();
+        GatewayFilterChain capture = exchange -> {
+            forwarded.set(exchange.getRequest().getHeaders().getFirst("X-Forwarded-For"));
+            return Mono.empty();
+        };
+        ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/admin-api/v1/products")
+                        .remoteAddress(new java.net.InetSocketAddress("203.0.113.7", 12345))
+                        .header("X-Forwarded-For", "10.9.9.9")
+                        .header("X-Real-IP", "10.9.9.9")
+                        .build());
+
+        filter(false).filter(exchange, capture).block();
+
+        assertEquals("203.0.113.7", forwarded.get());
     }
 
     @Test
@@ -272,7 +291,7 @@ class GatewayAuthFilterTest {
                 new GatewayJwtVerifier(new GatewayAuthProperties()),
                 key -> Mono.error(new TenantVerifierUnavailableException("租户服务暂时不可用",
                         new IllegalStateException("boom"))),
-                new ApiKeyRateLimiter(120));
+                new ApiKeyRateLimiter(120, 10_000));
 
         ServerWebExchange exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.get("/open-api/v1/me")

@@ -6,24 +6,42 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * 开放 API 限流单元测试。
+ * 开放 API 限流单元测试：地址与应用 Key 两级配额。
  */
 class ApiKeyRateLimiterTest {
 
     @Test
-    void limitsPerApplication() {
-        ApiKeyRateLimiter limiter = new ApiKeyRateLimiter(1);
+    void limitsPerApplicationAcrossAddresses() {
+        ApiKeyRateLimiter limiter = new ApiKeyRateLimiter(1, 100);
 
-        assertTrue(limiter.allow("app-1"));
-        assertFalse(limiter.allow("app-1"));
-        assertTrue(limiter.allow("app-2"));
+        assertTrue(limiter.allow("203.0.113.1", "app-1"));
+        assertFalse(limiter.allow("203.0.113.2", "app-1"));
+        assertTrue(limiter.allow("203.0.113.2", "app-2"));
     }
 
     @Test
-    void disabledWhenPerMinuteIsZero() {
-        ApiKeyRateLimiter limiter = new ApiKeyRateLimiter(0);
+    void limitsPerAddressAcrossRotatedKeys() {
+        ApiKeyRateLimiter limiter = new ApiKeyRateLimiter(100, 2);
 
-        assertTrue(limiter.allow("app-1"));
-        assertTrue(limiter.allow("app-1"));
+        assertTrue(limiter.allow("203.0.113.9", "rotated-1"));
+        assertTrue(limiter.allow("203.0.113.9", "rotated-2"));
+        assertFalse(limiter.allow("203.0.113.9", "rotated-3"));
+        assertTrue(limiter.allow("203.0.113.10", "rotated-3"));
+    }
+
+    @Test
+    void addressQuotaAppliesEvenWhenKeyQuotaIsDisabled() {
+        ApiKeyRateLimiter limiter = new ApiKeyRateLimiter(0, 1);
+
+        assertTrue(limiter.allow("203.0.113.9", "app-1"));
+        assertFalse(limiter.allow("203.0.113.9", "app-2"));
+    }
+
+    @Test
+    void disabledWhenBothQuotasAreZero() {
+        ApiKeyRateLimiter limiter = new ApiKeyRateLimiter(0, 0);
+
+        assertTrue(limiter.allow("203.0.113.9", "app-1"));
+        assertTrue(limiter.allow("203.0.113.9", "app-1"));
     }
 }

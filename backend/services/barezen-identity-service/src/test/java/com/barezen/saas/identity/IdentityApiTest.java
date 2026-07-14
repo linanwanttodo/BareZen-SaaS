@@ -371,9 +371,11 @@ class IdentityApiTest {
         assertEquals(200, post("/internal-api/v1/identity/users",
                 createUserBody(email, password)).statusCode());
         String userAgent = "Mozilla/5.0 " + "a".repeat(400);
+        String forwardedFor = "203.0.113.9";
 
-        HttpResponse<String> login = postWithUserAgent("/platform-api/v1/auth/login",
-                credentialsBody(email, password), userAgent);
+        HttpResponse<String> login = postWithUserAgentAndForwardedFor(
+                "/platform-api/v1/auth/login", credentialsBody(email, password),
+                userAgent, forwardedFor);
 
         assertEquals(200, login.statusCode(), login.body());
         String userId = (String) dataOf(login.body()).get("userId");
@@ -384,7 +386,7 @@ class IdentityApiTest {
         assertEquals(1, list.size(), records.body());
         @SuppressWarnings("unchecked")
         Map<String, Object> record = (Map<String, Object>) list.get(0);
-        assertNotNull(record.get("ipAddress"), records.body());
+        assertEquals(forwardedFor, record.get("ipAddress"), records.body());
         assertEquals(userAgent.substring(0, 300), record.get("userAgent"), records.body());
     }
 
@@ -405,6 +407,21 @@ class IdentityApiTest {
                 .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
                 .header("User-Agent", userAgent)
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> postWithUserAgentAndForwardedFor(String path, String body,
+                                                                 String userAgent,
+                                                                 String forwardedFor)
+            throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .header("User-Agent", userAgent)
+                .header("X-Forwarded-For", forwardedFor)
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());

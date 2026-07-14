@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private static final String USER_AGENT_HEADER = "User-Agent";
+    private static final String FORWARDED_FOR_HEADER = "X-Forwarded-For";
+    private static final int MAX_ADDRESS_LENGTH = 64;
 
     private final UserService userService;
 
@@ -42,8 +44,23 @@ public class AuthController {
         return ApiResponse.ok(null);
     }
 
+    /**
+     * 客户端地址：网关转发时用 X-Forwarded-For 写入真实来源，直连时回退对端地址。
+     * 身份服务只在容器网络内可达，该头由网关重写，不信任公网客户端提交的值。
+     */
     private static String ipAddress(HttpServletRequest request) {
-        return request == null ? null : request.getRemoteAddr();
+        if (request == null) {
+            return null;
+        }
+        String forwarded = request.getHeader(FORWARDED_FOR_HEADER);
+        if (forwarded != null && !forwarded.isBlank()) {
+            int comma = forwarded.indexOf(',');
+            String first = (comma >= 0 ? forwarded.substring(0, comma) : forwarded).trim();
+            if (!first.isEmpty() && first.length() <= MAX_ADDRESS_LENGTH) {
+                return first;
+            }
+        }
+        return request.getRemoteAddr();
     }
 
     private static String userAgent(HttpServletRequest request) {

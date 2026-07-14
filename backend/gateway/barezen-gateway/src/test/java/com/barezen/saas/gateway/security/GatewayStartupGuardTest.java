@@ -144,7 +144,7 @@ class GatewayStartupGuardTest {
     }
 
     @Test
-    void noProfileWithAuthenticationDisabledSkipsChecks() {
+    void noProfileWithLoopbackAndAuthenticationDisabledSkipsChecks() {
         MockEnvironment environment = new MockEnvironment();
         BareZenSecurityProperties properties = new BareZenSecurityProperties();
 
@@ -153,6 +153,19 @@ class GatewayStartupGuardTest {
                 "http://127.0.0.1:8080", "http://127.0.0.1:5176");
 
         assertDoesNotThrow(guard::check);
+    }
+
+    @Test
+    void noProfileWithExternalApiBaseAndAuthenticationDisabledFails() {
+        MockEnvironment environment = new MockEnvironment();
+        BareZenSecurityProperties properties = new BareZenSecurityProperties();
+
+        GatewayStartupGuard guard = new GatewayStartupGuard(
+                environment, properties, verifier(""),
+                "https://api.example.com", "https://docs.example.com");
+
+        IllegalStateException error = assertThrows(IllegalStateException.class, guard::check);
+        assertTrue(error.getMessage().contains("authentication-enabled"));
     }
 
     @Test
