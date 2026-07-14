@@ -107,8 +107,9 @@ SMTP 与支付渠道密钥显式注入：
     python3 scripts/replay-dlq.py --queue <队列名> --limit 20
     python3 scripts/replay-dlq.py --queue <队列名> --yes --limit 20
 
-脚本按 `x-death` 头把消息发回原交换机与原路由键；发布失败的消息会保存到
-当前目录的 `dlq-replay-failed-*.json`，不会静默丢失。
+脚本按 `x-death` 头把消息发回原交换机与原路由键，并保留除 `x-death` 外的
+原始消息头（写入管理接口的 `properties.headers`）；发布失败或未路由的消息
+会连同消息头与 payload 保存到当前目录的 `dlq-replay-failed-*.json`，不会静默丢失。
 管理接口地址与凭据通过 `RABBITMQ_MGMT_URL`、`RABBITMQ_USER`、
 `RABBITMQ_PASSWORD`（或 `BAREZEN_RABBITMQ_*`）注入。
 

@@ -73,7 +73,8 @@ def publish(exchange: str, routing_key: str, payload: str,
         "payload_encoding": "base64",
     }
     if headers:
-        body["headers"] = headers
+        # 管理接口只从 properties.headers 读取消息头，顶层字段会被静默忽略
+        body["properties"]["headers"] = headers
     return api("POST", f"/api/exchanges/{vhost()}/{quoted}/publish", body) or {}
 
 
@@ -119,9 +120,15 @@ def main() -> int:
         try:
             result = publish(exchange, routing_key, payload, original_headers)
             if not result.get("routed", False):
+                # 消息已被消费但未路由，同样要落盘保留，不能静默丢失
+                failed.append({"exchange": exchange, "routing_key": routing_key,
+                               "headers": original_headers,
+                               "payload": payload, "error": "not routed"})
                 print(f"未路由: {exchange}/{routing_key}", file=sys.stderr)
+                continue
         except Exception as exception:  # noqa: BLE001
             failed.append({"exchange": exchange, "routing_key": routing_key,
+                           "headers": original_headers,
                            "payload": payload, "error": str(exception)})
             print(f"发布失败，停止: {exception}", file=sys.stderr)
             break
