@@ -58,6 +58,9 @@ DNS 重绑定窗口无法在 JDK 21 `HttpClient` 下消除（无 resolver 钩子
 `docs/SECURITY.md` 第 6 节加运维约束（出站 443/80、生产禁止内网解析）、
 第 8 节写明残余窗口与签名兜底的推理。
 
+> 后续：第 105 步改用 Apache HttpClient 的自定义 DNS 解析器，在建连时完成
+> 校验与解析，窗口已消除；本条保留为当时的状态记录。
+
 ## 5. Stripe 签名常量时间比较（SX-8）
 
 `StripeProvider.parseWebhook` 的签名比较从 `equalsIgnoreCase` 改为

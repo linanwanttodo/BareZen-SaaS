@@ -4,7 +4,10 @@ import com.barezen.saas.common.security.guard.BareZenSecurityProperties;
 import com.barezen.saas.common.web.security.PermissionInterceptor;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -34,6 +37,9 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     static final String APPLICATION_HEADER = "X-BareZen-Application-Id";
     static final String FORWARDED_FOR_HEADER = "X-Forwarded-For";
     private static final int MAX_PATH_LENGTH = 2048;
+    private static final Pattern IPV4 = Pattern.compile(
+            "^(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)"
+                    + "(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}$");
 
     private static final List<String> PROTECTED_PREFIXES = List.of(
             "/admin-api/", "/console-api/",
@@ -47,27 +53,32 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     private final GatewayJwtVerifier verifier;
     private final ApiKeyVerifier apiKeyVerifier;
     private final ApiKeyRateLimiter rateLimiter;
+    private final Set<String> trustedProxies;
 
     public GatewayAuthFilter(BareZenSecurityProperties securityProperties,
                              GatewayJwtVerifier verifier,
                              ApiKeyVerifier apiKeyVerifier,
-                             ApiKeyRateLimiter rateLimiter) {
+                             ApiKeyRateLimiter rateLimiter,
+                             GatewayClientAddressProperties clientAddressProperties) {
         this.securityProperties = securityProperties;
         this.verifier = verifier;
         this.apiKeyVerifier = apiKeyVerifier;
         this.rateLimiter = rateLimiter;
+        this.trustedProxies = normalizeProxies(clientAddressProperties);
     }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        ServerWebExchange sanitized = withClientAddress(stripInternalToken(exchange));
+        ServerWebExchange stripped = stripInternalToken(exchange);
+        String clientAddress = resolveClientAddress(stripped);
+        ServerWebExchange sanitized = withClientAddress(stripped, clientAddress);
         if (isUnsafePath(sanitized)) {
             return badRequest(sanitized);
         }
         String path = sanitized.getRequest().getURI().getPath();
         if (path.startsWith(OPEN_API_PREFIX)) {
             // 开放 API 始终要求 API Key，不受 dev 关闭 JWT 认证影响
-            return verifyApiKey(sanitized, chain);
+            return verifyApiKey(sanitized, clientAddress, chain);
         }
         if (isPublic(path)) {
             return chain.filter(stripCallerHeaders(sanitized));
@@ -117,16 +128,14 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                 .build();
     }
 
-    private Mono<Void> verifyApiKey(ServerWebExchange exchange, GatewayFilterChain chain) {
+    private Mono<Void> verifyApiKey(ServerWebExchange exchange, String clientAddress,
+                                    GatewayFilterChain chain) {
         String apiKey = apiKeyOf(exchange.getRequest().getHeaders());
         if (apiKey == null) {
             return unauthorized(exchange);
         }
         // 限流在验签之前：无效 Key 的爆破同时受地址配额约束，轮换 Key 无法绕过
-        String address = exchange.getRequest().getRemoteAddress() == null
-                ? "unknown"
-                : exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
-        if (!rateLimiter.allow(address, apiKey)) {
+        if (!rateLimiter.allow(clientAddress, apiKey)) {
             return tooManyRequests(exchange);
         }
         return apiKeyVerifier.verify(apiKey)
@@ -181,23 +190,98 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     }
 
     /**
-     * 用直连对端地址重写 X-Forwarded-For，丢弃客户端伪造值。
-     * 网关是公网唯一入口，下游服务据此记录真实来源地址。
+     * 解析客户端地址：默认取直连对端地址并丢弃传入的 X-Forwarded-For。
+     * 只有对端在受信代理列表内时才采用其转发的第一个地址，且必须是合法 IP 字面量；
+     * 否则回退对端地址，避免伪造头注入下游。
      */
-    private static ServerWebExchange withClientAddress(ServerWebExchange exchange) {
-        String address = exchange.getRequest().getRemoteAddress() == null
+    private String resolveClientAddress(ServerWebExchange exchange) {
+        String peer = peerAddress(exchange);
+        if (peer == null) {
+            return null;
+        }
+        String forwardedFor = exchange.getRequest().getHeaders().getFirst(FORWARDED_FOR_HEADER);
+        if (forwardedFor == null || forwardedFor.isBlank() || !trustedProxies.contains(peer)) {
+            return peer;
+        }
+        int comma = forwardedFor.indexOf(',');
+        String candidate = (comma >= 0 ? forwardedFor.substring(0, comma) : forwardedFor).trim();
+        return isIpLiteral(candidate) ? candidate : peer;
+    }
+
+    private static String peerAddress(ServerWebExchange exchange) {
+        return exchange.getRequest().getRemoteAddress() == null
                 ? null
                 : exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
+    }
+
+    /**
+     * 用解析后的客户端地址重写 X-Forwarded-For，并移除其他来源头。
+     */
+    private static ServerWebExchange withClientAddress(ServerWebExchange exchange,
+                                                       String clientAddress) {
         return exchange.mutate()
                 .request(builder -> builder.headers(headers -> {
                     headers.remove(FORWARDED_FOR_HEADER);
                     headers.remove("Forwarded");
                     headers.remove("X-Real-IP");
-                    if (address != null && !address.isBlank()) {
-                        headers.set(FORWARDED_FOR_HEADER, address);
+                    if (clientAddress != null && !clientAddress.isBlank()) {
+                        headers.set(FORWARDED_FOR_HEADER, clientAddress);
                     }
                 }))
                 .build();
+    }
+
+    private static Set<String> normalizeProxies(GatewayClientAddressProperties properties) {
+        Set<String> proxies = new HashSet<>();
+        if (properties != null && properties.getTrustedProxies() != null) {
+            for (String proxy : properties.getTrustedProxies()) {
+                if (proxy != null && !proxy.isBlank()) {
+                    proxies.add(normalizeProxy(proxy));
+                }
+            }
+        }
+        return proxies;
+    }
+
+    /**
+     * 配置里的地址可能带 IPv6 方括号或 zone 后缀，按直连对端地址的形式归一。
+     */
+    private static String normalizeProxy(String proxy) {
+        String normalized = proxy.trim().toLowerCase(java.util.Locale.ROOT);
+        if (normalized.startsWith("[") && normalized.endsWith("]")) {
+            normalized = normalized.substring(1, normalized.length() - 1);
+        }
+        int zone = normalized.indexOf('%');
+        return zone >= 0 ? normalized.substring(0, zone) : normalized;
+    }
+
+    /**
+     * 只接受 IPv4/IPv6 字面量，拒绝主机名、端口与任意文本。
+     */
+    static boolean isIpLiteral(String value) {
+        if (value == null || value.isEmpty() || value.length() > 45) {
+            return false;
+        }
+        if (IPV4.matcher(value).matches()) {
+            return true;
+        }
+        if (value.indexOf(':') <= 0) {
+            return false;
+        }
+        int colons = 0;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == ':') {
+                colons++;
+            } else if (!isHexDigit(c) && c != '.') {
+                return false;
+            }
+        }
+        return colons >= 2;
+    }
+
+    private static boolean isHexDigit(char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
     }
 
     private static ServerWebExchange stripInternalToken(ServerWebExchange exchange) {

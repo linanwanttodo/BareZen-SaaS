@@ -1,34 +1,37 @@
 package com.barezen.saas.webhook.delivery;
 
+import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import org.apache.hc.client5.http.DnsResolver;
+import org.apache.hc.client5.http.classic.methods.HttpPost;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.apache.hc.core5.http.io.entity.StringEntity;
+import org.apache.hc.core5.util.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * 基于 JDK HttpClient 的真实投递实现。
+ * 基于 Apache HttpClient 的真实投递实现。
  *
  * <p>默认拒绝 localhost、回环、链路本地、私网与 IPv6 唯一本地目标，可通过
  * {@code barezen.webhook.allow-private-targets=true} 放开。失败只记录安全文案，
  * 不读取响应体，也不把目标地址或主机名写入错误信息。</p>
  *
- * <p>地址安全校验放在请求构造完成之后、发起连接之前（见
- * {@link TargetAddressPolicy}），以缩短"校验"与"建连"之间的时间窗。
- * 该 JDK 的 HttpClient 没有可注入的地址解析器（不存在 {@code InetAddressResolver}
- * 与 {@code HttpClient.Builder.resolver()}），客户端建连时会自行再做一次 DNS 解析，
- * 因此无法把校验通过的那个 IP 固定为实际建连地址，DNS 重绑定窗口无法完全消除。
- * 固定 IP 建连在现有客户端抽象下不可行：改写 URI 主机为 IP 字面量会丢失原始主机名，
- * HTTP 的 Host 头是受限头无法自行设置，HTTPS 的 SNI 与证书主机名校验也会随之失效，
- * 会直接破坏 HTTPS 投递；进程内 SOCKS 代理虽能兼顾 SNI，但会让所有投递经过自建代理，
- * 可用性问题大于该窗口本身的风险。故此处保持连接前校验并显式记录该局限。</p>
+ * <p>地址校验通过客户端 DNS 解析器在**建连时**执行：解析与连接使用同一次
+ * 解析结果，DNS 重绑定无法把已校验的公网地址换成内网地址。HTTPS 的 SNI 与
+ * 证书主机名校验仍按原主机名进行。重定向与自动重试关闭，避免绕过校验的二次连接。</p>
  */
 @Component
 public class HttpWebhookSender implements WebhookSender {
@@ -39,7 +42,7 @@ public class HttpWebhookSender implements WebhookSender {
     private static final String TIMESTAMP_HEADER = "X-BareZen-Timestamp";
     private static final String SIGNATURE_HEADER = "X-BareZen-Signature";
 
-    private final HttpClient httpClient;
+    private final CloseableHttpClient httpClient;
     private final boolean allowPrivateTargets;
     private final TargetAddressPolicy policy;
     private final Duration timeout;
@@ -54,8 +57,16 @@ public class HttpWebhookSender implements WebhookSender {
         this.allowPrivateTargets = allowPrivateTargets;
         this.policy = policy;
         this.timeout = timeout;
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(timeout)
+        this.httpClient = HttpClients.custom()
+                .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
+                        .setDnsResolver(resolver(policy, allowPrivateTargets))
+                        .build())
+                .disableRedirectHandling()
+                .disableAutomaticRetries()
+                .setDefaultRequestConfig(RequestConfig.custom()
+                        .setConnectTimeout(Timeout.ofMilliseconds(timeout.toMillis()))
+                        .setResponseTimeout(Timeout.ofMilliseconds(timeout.toMillis()))
+                        .build())
                 .build();
     }
 
@@ -67,43 +78,88 @@ public class HttpWebhookSender implements WebhookSender {
         } catch (IllegalArgumentException exception) {
             return DeliveryResult.failure(null, "目标地址不可用");
         }
+        if (!isHttpUri(uri)) {
+            return DeliveryResult.failure(null, "目标地址不可用");
+        }
         String timestamp = String.valueOf(Instant.now().getEpochSecond());
         String signature = WebhookSignatures.sign(target.secret(), timestamp,
                 target.eventId(), target.eventType(), target.payload());
-        HttpRequest request;
+        HttpPost request;
         try {
-            request = HttpRequest.newBuilder()
-                    .uri(uri)
-                    .timeout(timeout)
-                    .header("Content-Type", "application/json")
-                    .header(EVENT_ID_HEADER, target.eventId())
-                    .header(EVENT_TYPE_HEADER, target.eventType())
-                    .header(TIMESTAMP_HEADER, timestamp)
-                    .header(SIGNATURE_HEADER, signature)
-                    .POST(HttpRequest.BodyPublishers.ofString(target.payload()))
-                    .build();
+            request = new HttpPost(uri);
+            request.setHeader("Content-Type", "application/json");
+            request.setHeader(EVENT_ID_HEADER, target.eventId());
+            request.setHeader(EVENT_TYPE_HEADER, target.eventType());
+            request.setHeader(TIMESTAMP_HEADER, timestamp);
+            request.setHeader(SIGNATURE_HEADER, signature);
+            request.setEntity(new StringEntity(target.payload(), ContentType.APPLICATION_JSON));
         } catch (IllegalArgumentException exception) {
             return DeliveryResult.failure(null, "目标地址不可用");
         }
 
-        // 校验紧贴建连执行：此前不做任何耗时工作，避免拉长 DNS 重绑定窗口
+        // 先做一次快速判定给出明确文案；真正的防线是建连时的 DNS 解析器
         if (!allowPrivateTargets && policy.hasDisallowedAddress(uri.getHost())) {
             return DeliveryResult.failure(null, "目标地址不被允许");
         }
 
-        try {
-            HttpResponse<Void> response = httpClient.send(request,
-                    HttpResponse.BodyHandlers.discarding());
-            if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                return DeliveryResult.success(response.statusCode());
+        try (CloseableHttpResponse response = httpClient.execute(request)) {
+            int status = response.getCode();
+            EntityUtils.consumeQuietly(response.getEntity());
+            if (status >= 200 && status < 300) {
+                return DeliveryResult.success(status);
             }
-            return DeliveryResult.failure(response.statusCode(), "目标返回非成功状态");
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            return DeliveryResult.failure(null, "投递被中断");
+            return DeliveryResult.failure(status, "目标返回非成功状态");
         } catch (IOException exception) {
+            if (hasUnknownHostCause(exception)) {
+                return DeliveryResult.failure(null, "目标地址不被允许");
+            }
             return DeliveryResult.failure(null, "投递请求失败");
         }
+    }
+
+    @PreDestroy
+    public void close() throws IOException {
+        httpClient.close();
+    }
+
+    private static DnsResolver resolver(TargetAddressPolicy policy, boolean allowPrivateTargets) {
+        return new DnsResolver() {
+            @Override
+            public InetAddress[] resolve(String host) throws UnknownHostException {
+                return allowPrivateTargets
+                        ? InetAddress.getAllByName(host)
+                        : policy.resolveAllowed(host);
+            }
+
+            @Override
+            public String resolveCanonicalHostname(String host) {
+                // 不做反向解析，避免额外的 DNS 查询
+                return host;
+            }
+        };
+    }
+
+    /**
+     * 只接受带主机名的 http/https 绝对地址，拒绝相对地址与其他协议。
+     */
+    private static boolean isHttpUri(URI uri) {
+        if (!uri.isAbsolute() || uri.getHost() == null || uri.getHost().isBlank()) {
+            return false;
+        }
+        String scheme = uri.getScheme();
+        return scheme != null
+                && ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme));
+    }
+
+    private static boolean hasUnknownHostCause(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof UnknownHostException) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     /**
@@ -154,6 +210,27 @@ public class HttpWebhookSender implements WebhookSender {
                 }
             }
             return false;
+        }
+
+        /**
+         * 建连时的地址解析：只返回全部通过校验的地址，否则抛出 UnknownHostException
+         * 阻止连接。解析结果直接用于连接，重绑定无法在该窗口内替换地址。
+         */
+        InetAddress[] resolveAllowed(String host) throws UnknownHostException {
+            String normalized = stripZone(host);
+            if (normalized == null || normalized.isEmpty()) {
+                throw new UnknownHostException(host);
+            }
+            InetAddress[] addresses = lookup.resolve(normalized);
+            if (addresses.length == 0) {
+                throw new UnknownHostException(host);
+            }
+            for (InetAddress address : addresses) {
+                if (isPrivateAddress(address)) {
+                    throw new UnknownHostException(host);
+                }
+            }
+            return addresses;
         }
 
         /**

@@ -138,6 +138,27 @@ class HttpWebhookSenderTest {
         assertEquals("投递请求失败", result.errorMessage());
     }
 
+    @Test
+    void revalidatesAddressAtConnectTime() {
+        // 预检解析到公网地址，建连时解析到内网地址：必须按内网拒绝，不能建连
+        java.util.concurrent.atomic.AtomicInteger calls =
+                new java.util.concurrent.atomic.AtomicInteger();
+        TargetAddressPolicy.AddressLookup rebinding = host -> {
+            if (calls.getAndIncrement() == 0) {
+                return new InetAddress[]{address("203.0.113.9")};
+            }
+            return new InetAddress[]{PRIVATE};
+        };
+        HttpWebhookSender sender = sender(false, rebinding);
+
+        DeliveryResult result = sender.send(target("http://" + HOST + ":" + port() + "/hook"));
+
+        assertFalse(result.success());
+        assertNull(result.responseStatus());
+        assertEquals("目标地址不被允许", result.errorMessage());
+        assertEquals(0, stub.requestCount, "重绑定后的内网地址不得建立连接");
+    }
+
     private HttpWebhookSender sender(boolean allowPrivateTargets,
                                       TargetAddressPolicy.AddressLookup lookup) {
         return sender(allowPrivateTargets, lookup, Duration.ofSeconds(2));

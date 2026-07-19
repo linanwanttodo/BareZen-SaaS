@@ -169,6 +169,10 @@ barezen:
     tenant-uri: ${BAREZEN_TENANT_URI:http://127.0.0.1:8082}
     rate-limit:
       per-minute: ${BAREZEN_OPEN_API_RATE_LIMIT:120}
+      per-ip-per-minute: ${BAREZEN_OPEN_API_IP_RATE_LIMIT:600}
+    client-address:
+      # 部署在负载均衡之后时填入负载均衡地址，网关才会采用其转发的客户端地址
+      trusted-proxies: ${BAREZEN_GATEWAY_TRUSTED_PROXIES:}
     auth:
       # 未配置时启动守卫拒绝；生产通过环境变量注入，与身份服务共享同一密钥
       jwt-secret: ${BAREZEN_GATEWAY_JWT_SECRET:}

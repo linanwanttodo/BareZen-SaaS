@@ -85,6 +85,8 @@
 | `BAREZEN_PAYMENTS_WECHAT_API_V3_KEY` / `BAREZEN_PAYMENTS_WECHAT_PLATFORM_PUBLIC_KEY` | 微信回调解密与验签 |
 | `BAREZEN_PAYMENTS_MANUAL_ENABLED` | 手工支付渠道开关，prod 默认 false，仅本地开发设为 true |
 | `BAREZEN_OPEN_API_RATE_LIMIT` | 每个应用每分钟开放 API 上限，0 为关闭 |
+| `BAREZEN_OPEN_API_IP_RATE_LIMIT` | 每个来源地址每分钟开放 API 上限，0 为关闭 |
+| `BAREZEN_GATEWAY_TRUSTED_PROXIES` | 受信代理地址，逗号分隔；只有这些地址转发的 `X-Forwarded-For` 被采用 |
 
 生产必须通过密钥管理注入，不得提交到仓库。
 

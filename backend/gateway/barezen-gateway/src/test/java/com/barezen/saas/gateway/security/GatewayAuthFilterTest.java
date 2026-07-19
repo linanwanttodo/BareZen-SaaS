@@ -39,7 +39,8 @@ class GatewayAuthFilterTest {
                                 java.util.UUID.fromString(API_KEY_TENANT),
                                 java.util.UUID.fromString(API_KEY_APPLICATION)))
                         : java.util.Optional.empty()),
-                new ApiKeyRateLimiter(rateLimit, 10_000));
+                new ApiKeyRateLimiter(rateLimit, 10_000),
+                new GatewayClientAddressProperties());
     }
 
     private static GatewayAuthFilter filter(boolean authenticationEnabled) {
@@ -49,7 +50,8 @@ class GatewayAuthFilterTest {
         security.setAuthenticationEnabled(authenticationEnabled);
         return new GatewayAuthFilter(security, new GatewayJwtVerifier(properties),
                 apiKey -> reactor.core.publisher.Mono.just(java.util.Optional.empty()),
-                new ApiKeyRateLimiter(120, 10_000));
+                new ApiKeyRateLimiter(120, 10_000),
+                new GatewayClientAddressProperties());
     }
 
     @Test
@@ -82,6 +84,54 @@ class GatewayAuthFilterTest {
                         .build());
 
         filter(false).filter(exchange, capture).block();
+
+        assertEquals("203.0.113.7", forwarded.get());
+    }
+
+    private static GatewayAuthFilter filterWithTrustedProxy(String proxy) {
+        GatewayAuthProperties properties = new GatewayAuthProperties();
+        properties.setJwtSecret(SECRET);
+        BareZenSecurityProperties security = new BareZenSecurityProperties();
+        security.setAuthenticationEnabled(false);
+        GatewayClientAddressProperties clientAddress = new GatewayClientAddressProperties();
+        clientAddress.setTrustedProxies(java.util.List.of(proxy));
+        return new GatewayAuthFilter(security, new GatewayJwtVerifier(properties),
+                apiKey -> reactor.core.publisher.Mono.just(java.util.Optional.empty()),
+                new ApiKeyRateLimiter(120, 10_000), clientAddress);
+    }
+
+    @Test
+    void trustedProxyClientAddressIsForwarded() {
+        AtomicReference<String> forwarded = new AtomicReference<>();
+        GatewayFilterChain capture = exchange -> {
+            forwarded.set(exchange.getRequest().getHeaders().getFirst("X-Forwarded-For"));
+            return Mono.empty();
+        };
+        ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/admin-api/v1/products")
+                        .remoteAddress(new java.net.InetSocketAddress("203.0.113.7", 12345))
+                        .header("X-Forwarded-For", "198.51.100.4, 203.0.113.7")
+                        .build());
+
+        filterWithTrustedProxy("203.0.113.7").filter(exchange, capture).block();
+
+        assertEquals("198.51.100.4", forwarded.get());
+    }
+
+    @Test
+    void trustedProxyWithInvalidForwardedValueFallsBackToPeer() {
+        AtomicReference<String> forwarded = new AtomicReference<>();
+        GatewayFilterChain capture = exchange -> {
+            forwarded.set(exchange.getRequest().getHeaders().getFirst("X-Forwarded-For"));
+            return Mono.empty();
+        };
+        ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/admin-api/v1/products")
+                        .remoteAddress(new java.net.InetSocketAddress("203.0.113.7", 12345))
+                        .header("X-Forwarded-For", "attacker.example")
+                        .build());
+
+        filterWithTrustedProxy("203.0.113.7").filter(exchange, capture).block();
 
         assertEquals("203.0.113.7", forwarded.get());
     }
@@ -291,7 +341,8 @@ class GatewayAuthFilterTest {
                 new GatewayJwtVerifier(new GatewayAuthProperties()),
                 key -> Mono.error(new TenantVerifierUnavailableException("租户服务暂时不可用",
                         new IllegalStateException("boom"))),
-                new ApiKeyRateLimiter(120, 10_000));
+                new ApiKeyRateLimiter(120, 10_000),
+                new GatewayClientAddressProperties());
 
         ServerWebExchange exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.get("/open-api/v1/me")
