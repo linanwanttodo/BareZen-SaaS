@@ -56,6 +56,8 @@
 登录失败按邮箱锁定：10 分钟内失败 5 次锁定 15 分钟，阈值经
 `barezen.identity.login-guard.max-failures`、`window-seconds`、`lock-seconds` 调整。
 托管结账路由把 `/platform-api/v1/checkout/**` 重写到订阅服务的 `/internal-api/v1/checkout/**`。
+支付成功但买家未返回结账页时，订阅服务每分钟对已过期且未完成的会话做补偿对账：
+按会话幂等键查到成功支付后补建订阅，重复执行不会创建第二条订阅。
 
 ## 4. 响应结构
 
@@ -180,12 +182,12 @@
 | POST | `/admin-api/v1/payments/intents/{id}/confirm` | 确认支付 |
 | POST | `/admin-api/v1/payments/intents/{id}/cancel` | 取消待确认的支付意图 |
 | POST | `/admin-api/v1/payments/intents/{id}/refunds` | 创建退款，按渠道调用退款接口 |
+| GET | `/admin-api/v1/payments/refunds/{id}` | 退款详情 |
+| POST | `/admin-api/v1/payments/refunds/{id}/retry` | 重试失败退款 |
 
 支付意图创建时写入 `expiresAt`（确认窗口 30 分钟）。超过窗口后 `confirm` 与 `initiate`
 返回 409，定时任务把过期的待确认意图置为 CANCELED；`cancel` 对已取消的请求幂等返回。
 渠道异步回调不受确认窗口限制：渠道已实收，必须入账。
-| GET | `/admin-api/v1/payments/refunds/{id}` | 退款详情 |
-| POST | `/admin-api/v1/payments/refunds/{id}/retry` | 重试失败退款 |
 
 ### 账单
 

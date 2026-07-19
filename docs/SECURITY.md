@@ -53,9 +53,9 @@
    - Webhook 出站只允许 443/80 端口，网络出口禁止访问容器网络与内网网段；
    - 生产集群内不部署内网 DNS 记录供 Webhook 域名解析；
    - 高安全要求租户可在端点层使用固定 IP 域名或自建白名单代理。
-2. 签名使用 HMAC-SHA256，覆盖时间戳、事件 ID、事件类型与 payload。
-3. 接收方必须校验签名与时间窗，拒绝过期请求。
-4. 失败投递按退避重试，超过上限进入 `EXHAUSTED` 或死信队列。
+3. 签名使用 HMAC-SHA256，覆盖时间戳、事件 ID、事件类型与 payload。
+4. 接收方必须校验签名与时间窗，拒绝过期请求。
+5. 失败投递按退避重试，超过上限进入 `EXHAUSTED` 或死信队列。
 
 ## 7. 权限与登录保护
 
@@ -68,6 +68,9 @@
    `barezen.identity.login-guard.*` 配置调整。
 3. 登录尝试（成功、密码错误、锁定、禁用）都写入 `login_records`，
    按邮箱而不是用户 ID 计数，未注册邮箱同样计数，避免用户名枚举。
+4. 网关以直连对端地址重写 `X-Forwarded-For` 并丢弃客户端伪造值，身份服务据此
+   记录登录来源。部署在七层负载均衡之后时，需要负载均衡以透明方式保留客户端
+   地址（如 PROXY protocol），否则记录的是负载均衡地址。
 4. 手工支付渠道在生产 profile 默认关闭（`barezen.payments.manual.enabled=false`）。
 5. 各服务内部控制方法用 `@RequiresPermission` 声明权限点，`PermissionInterceptor`
    校验网关写入的 `X-BareZen-Permissions`；认证关闭（dev）时跳过校验。

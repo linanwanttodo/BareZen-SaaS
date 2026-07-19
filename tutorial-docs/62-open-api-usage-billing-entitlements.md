@@ -36,7 +36,7 @@
 
 客户在当前租户下没有任何用量记录时同样返回 `{"total":0,"eventCount":0}`，
 不返回 404：聚合查询按当前租户的计量项过滤，外来客户只能得到 0，不存在跨租户泄露。
-（第 101 步恢复该语义，见 tutorial-docs/101-launch-audit-fixes.md。）
+（第 101 步恢复该语义，见 tutorial-docs/101-launch-audit-medium-fixes.md。）
 
 ### 账单
 
