@@ -11,6 +11,9 @@ services:
   gateway:
     environment:
       <<: *prod-env
+      # 启动守卫要求非回环对外地址；未设置时直接失败而不是静默用回环值
+      BAREZEN_PLATFORM_API_BASE: ${BAREZEN_PLATFORM_API_BASE:?set in .env}
+      BAREZEN_PLATFORM_DOCS_URL: ${BAREZEN_PLATFORM_DOCS_URL:?set in .env}
 
   identity-service:
     environment:
