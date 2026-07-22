@@ -29,17 +29,24 @@ public class RefundInvoiceService {
 
     @Transactional
     public boolean markRefunded(UUID customerId, long paidAmount, boolean fullRefund) {
-        return markRefunded(customerId, null, paidAmount, fullRefund);
+        return markRefunded(null, customerId, null, paidAmount, fullRefund);
     }
 
     /**
-     * 优先按订阅匹配账单；没有订阅归属时才回退到客户与金额启发式匹配。
+     * 退款冲正：优先按订阅匹配账单，没有订阅归属时回退客户与金额启发式匹配。
+     *
+     * <p>同一退款事件重复投递时幂等返回。冲正结果记录退款单号；
+     * 没有退款单号的事件（历史消息）只按账单状态判断。</p>
      */
     @Transactional
-    public boolean markRefunded(UUID customerId, UUID subscriptionId, long paidAmount,
-                                boolean fullRefund) {
+    public boolean markRefunded(UUID refundId, UUID customerId, UUID subscriptionId,
+                                long paidAmount, boolean fullRefund) {
         if (!fullRefund) {
             return false;
+        }
+        if (refundId != null && invoiceRepository.existsByRefundedRefundId(refundId)) {
+            log.info("退款冲正已执行，按幂等成功处理: refundId={}", refundId);
+            return true;
         }
         InvoiceEntity invoice = (subscriptionId == null
                 ? invoiceRepository.findFirstByCustomerIdAndTotalAndStatusOrderByCreatedAtDesc(
@@ -54,10 +61,11 @@ public class RefundInvoiceService {
             return false;
         }
         invoice.setStatus(InvoiceStatus.REFUNDED);
+        invoice.setRefundedRefundId(refundId);
         invoice.setUpdatedAt(Instant.now());
         invoiceRepository.save(invoice);
-        log.info("全额退款账单已标记为已退款: invoiceId={}, number={}", invoice.getId(),
-                invoice.getNumber());
+        log.info("全额退款账单已标记为已退款: invoiceId={}, number={}, refundId={}",
+                invoice.getId(), invoice.getNumber(), refundId);
         return true;
     }
 }

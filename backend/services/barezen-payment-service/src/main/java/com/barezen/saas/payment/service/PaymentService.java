@@ -52,17 +52,20 @@ public class PaymentService {
     private final Map<String, PaymentProvider> paymentProviders;
     private final PaymentEventPublisher paymentEventPublisher;
     private final RefundStateService refundStateService;
+    private final ReadCommittedQueries readCommitted;
 
     public PaymentService(PaymentIntentRepository paymentIntentRepository,
                           RefundRepository refundRepository,
                           Map<String, PaymentProvider> paymentProviders,
                           PaymentEventPublisher paymentEventPublisher,
-                          RefundStateService refundStateService) {
+                          RefundStateService refundStateService,
+                          ReadCommittedQueries readCommitted) {
         this.paymentIntentRepository = paymentIntentRepository;
         this.refundRepository = refundRepository;
         this.paymentProviders = paymentProviders;
         this.paymentEventPublisher = paymentEventPublisher;
         this.refundStateService = refundStateService;
+        this.readCommitted = readCommitted;
     }
 
     /**
@@ -113,11 +116,10 @@ public class PaymentService {
         try {
             paymentIntentRepository.saveAndFlush(intent);
         } catch (DataIntegrityViolationException exception) {
-            // 并发请求同时写入同一幂等键时，返回先落库的记录
-            PaymentIntentEntity raced = paymentIntentRepository
-                    .findByIdempotencyKey(idempotencyKey).orElse(null);
+            // 唯一约束冲突已中止当前事务，回查先落库的记录必须在独立事务执行
+            PaymentIntentEntity raced = readCommitted.findRacedIntent(idempotencyKey);
             if (raced == null) {
-                throw exception;
+                throw invalid("idempotencyKey", "幂等键冲突，请重试");
             }
             return toView(requireCompatible(raced, amount, currency));
         }
@@ -198,8 +200,16 @@ public class PaymentService {
         ProviderCheckout checkout = provider
                 .createCheckout(intent, new PaymentInitiation(successUrl, cancelUrl))
                 .orElseThrow(() -> invalid("provider", "该渠道不支持托管支付页"));
-        intent.setProviderReference(PaymentRules.normalizeProviderReference(
-                checkout.providerReference()));
+        String newReference = PaymentRules.normalizeProviderReference(
+                checkout.providerReference());
+        // 重复发起会覆盖渠道会话引用：旧会话可能已被支付，覆盖后回调找不到订单
+        if (intent.getProviderReference() != null
+                && !intent.getProviderReference().isBlank()
+                && !intent.getProviderReference().equals(newReference)) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付已发起", Map.of("intent", "已有渠道订单，不能重新发起"));
+        }
+        intent.setProviderReference(newReference);
         intent.setClientPayload(checkout.clientPayload());
         intent.setUpdatedAt(Instant.now());
         paymentIntentRepository.save(intent);
@@ -276,7 +286,10 @@ public class PaymentService {
     @Transactional
     public PaymentIntentView syncIntent(UUID paymentIntentId) {
         PaymentIntentEntity intent = requireIntentForUpdate(paymentIntentId);
-        if (intent.getStatus() == PaymentIntentStatus.SUCCEEDED) {
+        if (intent.getStatus() == PaymentIntentStatus.SUCCEEDED
+                || intent.getStatus() == PaymentIntentStatus.PARTIALLY_REFUNDED
+                || intent.getStatus() == PaymentIntentStatus.REFUNDED) {
+            // 已入账或已退款是终态：渠道侧仍可能报 paid，不能回退状态或重发成功事件
             return toView(intent);
         }
         PaymentProvider provider = requireProvider(intent.getProvider());
@@ -434,8 +447,9 @@ public class PaymentService {
             if (queried.get().status() == RefundStatus.PENDING
                     && refund.getCreatedAt().isBefore(
                             Instant.now().minus(java.time.Duration.ofHours(24)))) {
-                refundStateService.markFailed(intent.getId(), refundId,
-                        "渠道处理超时，需人工核对", false);
+                // 渠道长时间不给出结果：冻结额度而不是释放，否则同一笔钱可能退两次
+                refundStateService.markUnknown(intent.getId(), refundId,
+                        "渠道处理超时，需人工核对");
                 return;
             }
             applyRefundOutcome(intent, refund, queried.get());
@@ -443,13 +457,13 @@ public class PaymentService {
         }
         if (refund.getCreatedAt().isBefore(Instant.now().minus(
                 java.time.Duration.ofHours(24)))) {
-            refundStateService.markFailed(intent.getId(), refundId,
-                    "渠道退款状态未知，需人工核对", false);
+            refundStateService.markUnknown(intent.getId(), refundId,
+                    "渠道退款状态未知，需人工核对");
             return;
         }
         if (refund.getRetryCount() >= RefundRetryPolicy.MAX_AUTO_RETRIES + 1) {
-            refundStateService.markFailed(intent.getId(), refundId,
-                    "渠道退款状态未知，需人工核对", false);
+            refundStateService.markUnknown(intent.getId(), refundId,
+                    "渠道退款状态未知，需人工核对");
             return;
         }
         try {
@@ -475,6 +489,8 @@ public class PaymentService {
                     refund.getId(), outcome.providerReference(), null));
             case FAILED -> toView(refundStateService.markFailed(
                     intent.getId(), refund.getId(), "渠道退款失败", true));
+            case UNKNOWN -> toView(refundStateService.markUnknown(
+                    intent.getId(), refund.getId(), "渠道退款状态未知，需人工核对"));
         };
     }
 

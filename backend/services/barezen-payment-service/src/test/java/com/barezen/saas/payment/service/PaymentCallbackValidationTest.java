@@ -40,7 +40,8 @@ class PaymentCallbackValidationTest {
     @BeforeEach
     void setUp() {
         service = new PaymentService(intentRepository, refundRepository,
-                Map.of("alipay", provider), publisher, mock(RefundStateService.class));
+                Map.of("alipay", provider), publisher, mock(RefundStateService.class),
+                new com.barezen.saas.payment.service.ReadCommittedQueries(intentRepository));
         intent = new PaymentIntentEntity();
         intent.setId(UUID.randomUUID());
         intent.setTenantId(UUID.randomUUID());

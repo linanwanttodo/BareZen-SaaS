@@ -53,8 +53,8 @@ public class RefundSucceededBillingListener {
             return;
         }
         try {
-            refundInvoiceService.markRefunded(customerId, subscriptionId,
-                    number.longValue(), true);
+            refundInvoiceService.markRefunded(parseUuid(envelope.data().get("refundId")),
+                    customerId, subscriptionId, number.longValue(), true);
         } catch (RuntimeException exception) {
             log.error("退款账单冲正失败: eventId={}", envelope.eventId(), exception);
             throw exception;

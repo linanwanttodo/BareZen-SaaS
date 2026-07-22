@@ -86,9 +86,11 @@ public class SubscriptionEntitlementService {
      */
     @Transactional
     public int resumeForSubscription(UUID tenantId, UUID customerId, UUID subscriptionId,
-                                     UUID planId, Instant rawPeriodStart, Instant rawPeriodEnd) {
+                                     UUID planId, Instant rawPeriodStart, Instant rawPeriodEnd,
+                                     Instant prePausePeriodStart) {
         Instant periodStart = EntitlementRules.normalizeInstant(rawPeriodStart);
         Instant periodEnd = EntitlementRules.normalizeInstant(rawPeriodEnd);
+        Instant pauseAnchor = EntitlementRules.normalizeInstant(prePausePeriodStart);
         List<PlanFeatureEntity> planFeatures = planFeatureRepository
                 .findByPlanIdOrderByFeatureCodeAsc(planId);
         if (planFeatures.isEmpty()) {
@@ -97,22 +99,28 @@ public class SubscriptionEntitlementService {
         Instant now = Instant.now();
         int resumed = 0;
         for (PlanFeatureEntity planFeature : planFeatures) {
-            Optional<CustomerEntitlementEntity> latest = customerEntitlementRepository
+            // 暂停前的当前周期行必须保留：提前续费会产生多个周期行，
+            // 只挑「最新」行会改错对象。恢复只处理与暂停前周期起点一致的行。
+            List<CustomerEntitlementEntity> rows = customerEntitlementRepository
                     .findBySubscriptionIdAndFeatureCodeForUpdate(
-                            subscriptionId, planFeature.getFeatureCode())
-                    .stream().findFirst();
-            if (latest.isEmpty()) {
+                            subscriptionId, planFeature.getFeatureCode());
+            Optional<CustomerEntitlementEntity> currentPeriod = rows.stream()
+                    .filter(row -> row.getPeriodStart() != null
+                            && row.getPeriodStart().equals(pauseAnchor))
+                    .findFirst();
+            if (currentPeriod.isEmpty()) {
+                // 没有暂停前周期行：可能是首次授予或行已被退款撤销，按新周期新建
                 customerEntitlementRepository.save(newEntitlement(tenantId, customerId,
                         subscriptionId, planFeature, periodStart, periodEnd, now));
                 resumed++;
                 continue;
             }
-            CustomerEntitlementEntity entitlement = latest.get();
-            Optional<CustomerEntitlementEntity> collision = customerEntitlementRepository
-                    .findForUpdateBySubscriptionAndFeatureAndPeriod(
-                            subscriptionId, planFeature.getFeatureCode(), periodStart);
-            if (collision.isPresent() && !collision.get().getId().equals(entitlement.getId())) {
-                entitlement = collision.get();
+            CustomerEntitlementEntity entitlement = currentPeriod.get();
+            if (EntitlementRules.STATUS_REVOKED.equals(entitlement.getStatus())) {
+                // 全额退款撤销的权益不因重放的恢复事件复活
+                log.warn("暂停恢复跳过已撤销权益: subscriptionId={}, featureCode={}",
+                        subscriptionId, planFeature.getFeatureCode());
+                continue;
             }
             entitlement.setPeriodStart(periodStart);
             entitlement.setPeriodEnd(periodEnd);

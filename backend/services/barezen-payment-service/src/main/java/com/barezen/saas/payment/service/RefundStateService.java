@@ -81,7 +81,7 @@ public class RefundStateService {
             if (existing.getStatus() == RefundStatus.FAILED) {
                 // 失败记录不占额度，重试前必须重新核对剩余可退金额
                 long reserved = refundRepository.sumAmountByPaymentIntentIdAndStatusIn(
-                        paymentIntentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING));
+                        paymentIntentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING, RefundStatus.UNKNOWN));
                 if (existing.getAmount() > intent.getAmount() - reserved) {
                     existing.setLastError("可退余额不足，停止重试");
                     existing.setNextRetryAt(null);
@@ -105,7 +105,7 @@ public class RefundStateService {
                     Map.of("status", "只有已支付或部分退款的支付可以退款"));
         }
         long reserved = refundRepository.sumAmountByPaymentIntentIdAndStatusIn(
-                paymentIntentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING));
+                paymentIntentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING, RefundStatus.UNKNOWN));
         if (amount > intent.getAmount() - reserved) {
             throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
                     "请求参数不合法", Map.of("amount", "退款金额不能超过可退金额"));
@@ -177,14 +177,15 @@ public class RefundStateService {
     }
 
     /**
-     * 渠道明确失败或超过自动核对次数：记录失败与退避，按需发布失败事件。
+     * 渠道明确失败：记录失败与退避，发布失败事件；FAILED 不占可退额度，可安全重试。
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public RefundEntity markFailed(UUID paymentIntentId, UUID refundId, String error,
                                    boolean retryable) {
         PaymentIntentEntity intent = lockIntent(paymentIntentId);
         RefundEntity refund = lockRefund(refundId);
-        if (refund.getStatus() == RefundStatus.SUCCEEDED) {
+        if (refund.getStatus() == RefundStatus.SUCCEEDED
+                || refund.getStatus() == RefundStatus.UNKNOWN) {
             return refund;
         }
         int attempts = refund.getRetryCount() + 1;
@@ -198,6 +199,29 @@ public class RefundStateService {
         paymentEventPublisher.publishRefundFailed(intent, refund, refund.getLastError());
         log.warn("退款失败: refundId={}, attempts={}, error={}", refundId, attempts,
                 refund.getLastError());
+        return refund;
+    }
+
+    /**
+     * 渠道结果未知（查询超时、查无记录超过等待期）：额度保持冻结，等待人工核对。
+     *
+     * <p>与明确失败不同，UNKNOWN 不释放可退额度、不发失败事件、不自动重试；
+     * 否则渠道可能仍在处理，同一笔资金会被退两次。</p>
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public RefundEntity markUnknown(UUID paymentIntentId, UUID refundId, String error) {
+        PaymentIntentEntity intent = lockIntent(paymentIntentId);
+        RefundEntity refund = lockRefund(refundId);
+        if (refund.getStatus() == RefundStatus.SUCCEEDED
+                || refund.getStatus() == RefundStatus.UNKNOWN) {
+            return refund;
+        }
+        refund.setStatus(RefundStatus.UNKNOWN);
+        refund.setLastError(truncate(error));
+        refund.setNextRetryAt(null);
+        refundRepository.save(refund);
+        log.error("退款结果未知，冻结额度等待人工核对: refundId={}, error={}",
+                refundId, refund.getLastError());
         return refund;
     }
 

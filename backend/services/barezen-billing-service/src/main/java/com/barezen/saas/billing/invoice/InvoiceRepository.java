@@ -37,6 +37,11 @@ public interface InvoiceRepository extends JpaRepository<InvoiceEntity, UUID> {
             UUID subscriptionId, long total, InvoiceStatus status);
 
     /**
+     * 该退款单号是否已冲正过账单，重复投递的退款事件按此幂等。
+     */
+    boolean existsByRefundedRefundId(UUID refundedRefundId);
+
+    /**
      * 悲观写锁读取账单，明细修改、定稿与付款登记都在锁内串行执行。
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -223,6 +223,10 @@ public class CheckoutService {
                 log.warn("结账会话补偿对账失败: sessionId={}", session.id(), exception);
             }
         }
+        if (completed > 0 && sessions.size() >= RECONCILE_BATCH_SIZE) {
+            // 本轮有会话完成且扫描窗口已满，可能有后续可补会话还没轮到：继续下一轮
+            completed += reconcilePaidSessions();
+        }
         return completed;
     }
 
@@ -293,7 +297,15 @@ public class CheckoutService {
                     "支付金额或币种与当前价格不一致",
                     Map.of("paymentReference", "支付金额或币种不匹配"));
         }
-        return subscriptionService.renewSubscription(subscriptionId, request);
+        SubscriptionView renewed = subscriptionService.renewSubscription(subscriptionId, request);
+        // 续费支付意图绑定到订阅：其他订阅再引用同一意图会被支付服务拒绝
+        try {
+            paymentClient.linkSubscription(paymentIntentId, subscriptionId);
+        } catch (RuntimeException exception) {
+            log.warn("续费支付意图关联订阅失败: paymentIntentId={}, subscriptionId={}",
+                    paymentIntentId, subscriptionId);
+        }
+        return renewed;
     }
 
     private static void ensureDisplayable(CheckoutSessionView session) {

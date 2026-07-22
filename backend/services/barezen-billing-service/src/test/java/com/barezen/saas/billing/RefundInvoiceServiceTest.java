@@ -24,14 +24,16 @@ class RefundInvoiceServiceTest {
     @Test
     void marksPaidInvoiceRefunded() {
         InvoiceRepository repository = mock(InvoiceRepository.class);
+        UUID refundId = UUID.randomUUID();
         UUID customerId = UUID.randomUUID();
+        when(repository.existsByRefundedRefundId(refundId)).thenReturn(false);
         InvoiceEntity invoice = new InvoiceEntity();
         invoice.setNumber("INV-202611-000001");
         when(repository.findFirstByCustomerIdAndTotalAndStatusOrderByCreatedAtDesc(
                 customerId, 9900, InvoiceStatus.PAID)).thenReturn(Optional.of(invoice));
         RefundInvoiceService service = new RefundInvoiceService(repository);
 
-        assertTrue(service.markRefunded(customerId, 9900, true));
+        assertTrue(service.markRefunded(null, customerId, null, 9900, true));
         assertTrue(invoice.getStatus() == InvoiceStatus.REFUNDED);
         verify(repository).save(invoice);
     }
@@ -39,8 +41,10 @@ class RefundInvoiceServiceTest {
     @Test
     void matchesInvoiceBySubscriptionBeforeCustomerAmount() {
         InvoiceRepository repository = mock(InvoiceRepository.class);
+        UUID refundId = UUID.randomUUID();
         UUID customerId = UUID.randomUUID();
         UUID subscriptionId = UUID.randomUUID();
+        when(repository.existsByRefundedRefundId(refundId)).thenReturn(false);
         InvoiceEntity matched = new InvoiceEntity();
         InvoiceEntity sameAmountOtherSubscription = new InvoiceEntity();
         when(repository.findFirstBySubscriptionIdAndTotalAndStatusOrderByCreatedAtDesc(
@@ -50,7 +54,7 @@ class RefundInvoiceServiceTest {
                 .thenReturn(Optional.of(sameAmountOtherSubscription));
         RefundInvoiceService service = new RefundInvoiceService(repository);
 
-        assertTrue(service.markRefunded(customerId, subscriptionId, 9900, true));
+        assertTrue(service.markRefunded(refundId, customerId, subscriptionId, 9900, true));
         assertTrue(matched.getStatus() == InvoiceStatus.REFUNDED);
         assertTrue(sameAmountOtherSubscription.getStatus() != InvoiceStatus.REFUNDED);
         verify(repository).save(matched);
@@ -62,7 +66,18 @@ class RefundInvoiceServiceTest {
         InvoiceRepository repository = mock(InvoiceRepository.class);
         RefundInvoiceService service = new RefundInvoiceService(repository);
 
-        assertFalse(service.markRefunded(UUID.randomUUID(), 9900, false));
+        assertFalse(service.markRefunded(null, UUID.randomUUID(), null, 9900, false));
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void duplicateRefundEventIsIdempotent() {
+        InvoiceRepository repository = mock(InvoiceRepository.class);
+        UUID refundId = UUID.randomUUID();
+        when(repository.existsByRefundedRefundId(refundId)).thenReturn(true);
+        RefundInvoiceService service = new RefundInvoiceService(repository);
+
+        assertTrue(service.markRefunded(refundId, UUID.randomUUID(), null, 9900, true));
         verify(repository, never()).save(any());
     }
 
@@ -74,7 +89,7 @@ class RefundInvoiceServiceTest {
                 customerId, 9900, InvoiceStatus.PAID)).thenReturn(Optional.empty());
         RefundInvoiceService service = new RefundInvoiceService(repository);
 
-        assertFalse(service.markRefunded(customerId, 9900, true));
+        assertFalse(service.markRefunded(null, customerId, null, 9900, true));
         verify(repository, never()).save(any());
     }
 }

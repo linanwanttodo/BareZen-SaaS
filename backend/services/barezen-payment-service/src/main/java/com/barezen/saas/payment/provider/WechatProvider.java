@@ -221,9 +221,10 @@ public class WechatProvider implements PaymentProvider {
             }
             String outTradeNo = payload.path("out_trade_no").asString("");
             var amountNode = payload.path("amount");
-            long amount = amountNode.path("payer_total").asLong(0);
+            // 有优惠时 payer_total 小于订单金额：入账必须按订单金额 total
+            long amount = amountNode.path("total").asLong(0);
             if (amount <= 0) {
-                amount = amountNode.path("total").asLong(0);
+                amount = amountNode.path("payer_total").asLong(0);
             }
             String currency = amountNode.path("currency").asString("CNY");
             if (outTradeNo.isBlank() || amount <= 0) {

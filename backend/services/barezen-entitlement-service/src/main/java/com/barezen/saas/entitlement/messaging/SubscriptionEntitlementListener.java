@@ -91,10 +91,13 @@ public class SubscriptionEntitlementListener {
         }
         boolean fromPause = EVENT_RESUMED.equals(eventType)
                 && String.valueOf(envelope.data().get("detail")).contains("fromPause");
+        Instant prePausePeriodStart = parseInstant(
+                detailValue(envelope.data().get("detail"), "periodStartBeforePause"));
         try {
             if (fromPause) {
                 subscriptionEntitlementService.resumeForSubscription(
-                        tenantId, customerId, subscriptionId, planId, periodStart, periodEnd);
+                        tenantId, customerId, subscriptionId, planId, periodStart, periodEnd,
+                        prePausePeriodStart == null ? periodStart : prePausePeriodStart);
             } else {
                 subscriptionEntitlementService.grantForSubscription(
                         tenantId, customerId, subscriptionId, planId, periodStart, periodEnd);
@@ -135,6 +138,21 @@ public class SubscriptionEntitlementListener {
         } catch (IllegalArgumentException exception) {
             return null;
         }
+    }
+
+    /**
+     * 从 detail 串里取 key=value 项的值；缺失或为空返回 null。
+     */
+    private static String detailValue(Object detail, String key) {
+        String text = detail == null ? "" : detail.toString();
+        for (String part : text.split(";")) {
+            String item = part.trim();
+            if (item.startsWith(key + "=")) {
+                String value = item.substring(key.length() + 1).trim();
+                return value.isEmpty() ? null : value;
+            }
+        }
+        return null;
     }
 
     private static Instant parseInstant(Object value) {

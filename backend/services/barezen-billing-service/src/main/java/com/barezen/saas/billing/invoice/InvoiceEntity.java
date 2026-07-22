@@ -32,6 +32,12 @@ public class InvoiceEntity {
     @Column(name = "subscription_id")
     private UUID subscriptionId;
 
+    /**
+     * 冲正本账单的退款单号；同一退款重复投递时按此列幂等。
+     */
+    @Column(name = "refunded_refund_id")
+    private UUID refundedRefundId;
+
     @Column(name = "number", nullable = false, unique = true, length = 30)
     private String number;
 
@@ -96,6 +102,14 @@ public class InvoiceEntity {
 
     public void setSubscriptionId(UUID subscriptionId) {
         this.subscriptionId = subscriptionId;
+    }
+
+    public UUID getRefundedRefundId() {
+        return refundedRefundId;
+    }
+
+    public void setRefundedRefundId(UUID refundedRefundId) {
+        this.refundedRefundId = refundedRefundId;
     }
 
     public String getNumber() {

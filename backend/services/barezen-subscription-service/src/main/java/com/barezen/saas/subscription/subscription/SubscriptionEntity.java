@@ -64,6 +64,12 @@ public class SubscriptionEntity {
     private String lastPaymentReference;
 
     /**
+     * 历史续费使用的支付引用，逗号分隔。同一支付不能重复延长周期。
+     */
+    @Column(name = "renewed_payment_references", length = 4000)
+    private String renewedPaymentReferences;
+
+    /**
      * 暂停时间点，恢复时用于顺延周期。非暂停状态为 null。
      */
     @Column(name = "paused_at")
@@ -190,6 +196,33 @@ public class SubscriptionEntity {
 
     public void setLastPaymentReference(String lastPaymentReference) {
         this.lastPaymentReference = lastPaymentReference;
+    }
+
+    public String getRenewedWithPaymentReferences() {
+        return renewedPaymentReferences;
+    }
+
+    public void setRenewedWithPaymentReferences(String renewedPaymentReferences) {
+        this.renewedPaymentReferences = renewedPaymentReferences;
+    }
+
+    /**
+     * 追加一条续费支付引用；引用以逗号分隔，超过列长时从头部丢弃最旧的记录。
+     */
+    public void addRenewedPaymentReference(String paymentReference) {
+        if (paymentReference == null || paymentReference.isBlank()) {
+            return;
+        }
+        String existing = renewedPaymentReferences == null ? "" : renewedPaymentReferences;
+        String updated = existing.isEmpty() ? paymentReference : existing + "," + paymentReference;
+        while (updated.length() > 4000) {
+            int comma = updated.indexOf(',');
+            if (comma < 0) {
+                return;
+            }
+            updated = updated.substring(comma + 1);
+        }
+        renewedPaymentReferences = updated;
     }
 
     public Instant getPausedAt() {

@@ -124,25 +124,50 @@ class SubscriptionEntitlementServiceTest {
         Instant newEnd = Instant.parse("2026-12-11T00:00:00Z");
         when(planFeatureRepository.findByPlanIdOrderByFeatureCodeAsc(planId))
                 .thenReturn(List.of(planFeature("api_calls", 1000L)));
-        CustomerEntitlementEntity existing = entitlement(EntitlementRules.STATUS_REVOKED);
+        // 暂停期间权益行因周期到期被落定为 EXPIRED，恢复时必须重新激活且保留已用量
+        CustomerEntitlementEntity existing = entitlement(EntitlementRules.STATUS_EXPIRED);
         existing.setUsedValue(900L);
         existing.setPeriodStart(oldStart);
         when(customerEntitlementRepository
                 .findBySubscriptionIdAndFeatureCodeForUpdate(subscriptionId, "api_calls"))
                 .thenReturn(List.of(existing));
-        when(customerEntitlementRepository
-                .findForUpdateBySubscriptionAndFeatureAndPeriod(
-                        subscriptionId, "api_calls", newStart))
-                .thenReturn(Optional.empty());
 
         int resumed = service.resumeForSubscription(
-                UUID.randomUUID(), customerId, subscriptionId, planId, newStart, newEnd);
+                UUID.randomUUID(), customerId, subscriptionId, planId, newStart, newEnd,
+                oldStart);
 
         assertEquals(1, resumed);
         assertEquals(900L, existing.getUsedValue());
         assertEquals(newStart, existing.getPeriodStart());
         assertEquals(newEnd, existing.getPeriodEnd());
         assertTrue(EntitlementRules.STATUS_ACTIVE.equals(existing.getStatus()));
+    }
+
+    @Test
+    void resumeSkipsRevokedEntitlementInsteadOfReviving() {
+        UUID customerId = UUID.randomUUID();
+        UUID subscriptionId = UUID.randomUUID();
+        UUID planId = UUID.randomUUID();
+        Instant pauseAnchor = Instant.parse("2026-11-01T00:00:00Z");
+        Instant newStart = Instant.parse("2026-11-11T00:00:00Z");
+        Instant newEnd = Instant.parse("2026-12-11T00:00:00Z");
+        when(planFeatureRepository.findByPlanIdOrderByFeatureCodeAsc(planId))
+                .thenReturn(List.of(planFeature("api_calls", 1000L)));
+        CustomerEntitlementEntity refunded = entitlement(EntitlementRules.STATUS_REVOKED);
+        refunded.setPeriodStart(pauseAnchor);
+        when(customerEntitlementRepository
+                .findBySubscriptionIdAndFeatureCodeForUpdate(subscriptionId, "api_calls"))
+                .thenReturn(List.of(refunded));
+
+        int resumed = service.resumeForSubscription(
+                UUID.randomUUID(), customerId, subscriptionId, planId, newStart, newEnd,
+                pauseAnchor);
+
+        assertEquals(0, resumed);
+        assertEquals(EntitlementRules.STATUS_REVOKED, refunded.getStatus());
+        assertEquals(pauseAnchor, refunded.getPeriodStart(),
+                "退款撤销的权益行不得被恢复事件改期或复活");
+        verify(customerEntitlementRepository, never()).save(any());
     }
 
     @Test

@@ -159,12 +159,14 @@ class SubscriptionEntitlementListenerTest {
         data.put("planId", planId.toString());
         data.put("currentPeriodStart", start.toString());
         data.put("currentPeriodEnd", end.toString());
-        data.put("detail", "fromPause;pausedSeconds=3600");
+        data.put("detail", "fromPause;pausedSeconds=3600"
+                + ";periodStartBeforePause=" + start.minusSeconds(3600));
 
         listener.onMessage(message(SubscriptionEntitlementListener.EVENT_RESUMED, data));
 
         verify(entitlementService).resumeForSubscription(
-                tenantId, customerId, subscriptionId, planId, start, end);
+                tenantId, customerId, subscriptionId, planId, start, end,
+                start.minusSeconds(3600));
     }
 
     @Test

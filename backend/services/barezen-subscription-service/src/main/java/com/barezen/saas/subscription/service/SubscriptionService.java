@@ -471,6 +471,8 @@ public class SubscriptionService {
         Instant now = Instant.now();
         Duration paused = subscription.getPausedAt() == null
                 ? Duration.ZERO : Duration.between(subscription.getPausedAt(), now);
+        String prePausePeriodStart = subscription.getCurrentPeriodStart() == null
+                ? "" : subscription.getCurrentPeriodStart().toString();
         if (subscription.getCurrentPeriodStart() != null
                 && subscription.getCurrentPeriodEnd() != null) {
             subscription.setCurrentPeriodStart(
@@ -483,9 +485,11 @@ public class SubscriptionService {
         subscription.setUpdatedAt(now);
         subscriptionRepository.save(subscription);
         appendEvent(subscription.getId(), SubscriptionEventType.RESUMED,
-                "fromPause;pausedSeconds=" + paused.getSeconds());
+                "fromPause;pausedSeconds=" + paused.getSeconds()
+                        + ";periodStartBeforePause=" + prePausePeriodStart);
         subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_RESUMED,
-                subscription, "fromPause;pausedSeconds=" + paused.getSeconds());
+                subscription, "fromPause;pausedSeconds=" + paused.getSeconds()
+                        + ";periodStartBeforePause=" + prePausePeriodStart);
         return toView(subscription);
     }
 
@@ -511,6 +515,15 @@ public class SubscriptionService {
         if (paymentReference.equals(subscription.getLastPaymentReference())) {
             return toView(subscription);
         }
+        // 已用于本订阅历史续费的支付意图不能再次顺延周期；
+        // 关联由支付服务串行化，其他订阅关联同一意图会收到 409
+        if (subscription.getRenewedWithPaymentReferences() != null
+                && subscription.getRenewedWithPaymentReferences()
+                        .contains(paymentReference)) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付已用于续费",
+                    Map.of("paymentReference", "该支付意图已被本订阅使用"));
+        }
         Instant now = Instant.now();
         Instant periodStart = subscription.getCurrentPeriodStart();
         Instant periodEnd = subscription.getCurrentPeriodEnd();
@@ -521,9 +534,19 @@ public class SubscriptionService {
         // 周期按创建时落库的计费周期与起订日锚点重新推算，保持续费日稳定；
         // 不按首期时长顺延，也不反查目录服务
         Instant newStart = periodEnd.isAfter(now) ? periodEnd : now;
-        Instant newEnd = SubscriptionRules.periodEnd(newStart,
-                subscription.getBillingAnchorDay(), subscription.getBillingInterval(),
-                subscription.getIntervalCount());
+        Instant newEnd;
+        if (periodEnd.isAfter(now)) {
+            // 提前续费：从未结束的周期末顺延，锚点对齐起订日
+            newEnd = SubscriptionRules.periodEnd(newStart,
+                    subscription.getBillingAnchorDay(), subscription.getBillingInterval(),
+                    subscription.getIntervalCount());
+        } else {
+            // 逾期续费：从续费当天开始一个完整周期，锚点只影响日号选择，
+            // 不把过去锚点套到当天（否则周期可能只有一天或长达两个月）
+            newEnd = SubscriptionRules.periodEnd(now,
+                    SubscriptionRules.anchorDay(now), subscription.getBillingInterval(),
+                    subscription.getIntervalCount());
+        }
 
         subscription.setStatus(SubscriptionStatus.ACTIVE);
         subscription.setCancelAtPeriodEnd(false);
@@ -531,6 +554,7 @@ public class SubscriptionService {
         subscription.setCurrentPeriodStart(newStart);
         subscription.setCurrentPeriodEnd(newEnd);
         subscription.setLastPaymentReference(paymentReference);
+        subscription.addRenewedPaymentReference(paymentReference);
         subscription.setUpdatedAt(now);
         subscriptionRepository.save(subscription);
         appendEvent(subscription.getId(), SubscriptionEventType.RENEWED,

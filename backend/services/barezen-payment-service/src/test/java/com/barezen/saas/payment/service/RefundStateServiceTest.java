@@ -51,7 +51,7 @@ class RefundStateServiceTest {
                 .thenReturn(Optional.of(intent(1000, PaymentIntentStatus.SUCCEEDED)));
         when(refundRepository.findByIdempotencyKey("key-1")).thenReturn(Optional.empty());
         when(refundRepository.sumAmountByPaymentIntentIdAndStatusIn(
-                intentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING)))
+                intentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING, RefundStatus.UNKNOWN)))
                 .thenReturn(600L);
 
         RefundStateService.Reservation reservation =
@@ -68,7 +68,7 @@ class RefundStateServiceTest {
                 .thenReturn(Optional.of(intent(1000, PaymentIntentStatus.SUCCEEDED)));
         when(refundRepository.findByIdempotencyKey("key-2")).thenReturn(Optional.empty());
         when(refundRepository.sumAmountByPaymentIntentIdAndStatusIn(
-                intentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING)))
+                intentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING, RefundStatus.UNKNOWN)))
                 .thenReturn(900L);
 
         assertThrows(BareZenException.class,
@@ -99,7 +99,7 @@ class RefundStateServiceTest {
         when(refundRepository.findByIdempotencyKey("key-retry"))
                 .thenReturn(Optional.of(existing));
         when(refundRepository.sumAmountByPaymentIntentIdAndStatusIn(
-                intentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING)))
+                intentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING, RefundStatus.UNKNOWN)))
                 .thenReturn(600L);
 
         assertThrows(BareZenException.class,
