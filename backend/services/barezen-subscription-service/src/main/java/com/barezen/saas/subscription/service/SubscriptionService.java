@@ -600,8 +600,8 @@ public class SubscriptionService {
             return toView(subscription);
         }
 
-        if (subscription.getStatus() == SubscriptionStatus.ACTIVE
-                && subscription.isCancelAtPeriodEnd()) {
+        if (SubscriptionRules.shouldCancelAtPeriodEnd(subscription.getStatus(),
+                subscription.isCancelAtPeriodEnd())) {
             subscription.setStatus(SubscriptionStatus.CANCELED);
             subscription.setCancelAtPeriodEnd(false);
             subscription.setCanceledAt(now);

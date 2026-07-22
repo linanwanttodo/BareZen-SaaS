@@ -427,6 +427,35 @@ class SubscriptionApiTest {
     }
 
     @Test
+    void trialingSubscriptionWithScheduledCancelEndsAsCanceled() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "Trial Cancel Customer");
+        String sessionId = createCheckoutSession(tenantId, customerId);
+        HttpResponse<String> completed = post(BASE + "/checkout-sessions/" + sessionId
+                        + "/complete",
+                MAPPER.writeValueAsString(Map.of(
+                        "paymentReference", "pay_" + UUID.randomUUID(),
+                        "billingInterval", "MONTH",
+                        "intervalCount", 1,
+                        "trial", true)));
+        assertEquals(200, completed.statusCode(), completed.body());
+        String subscriptionId = (String) dataOf(completed.body()).get("id");
+        assertEquals(200, post(BASE + "/subscriptions/" + subscriptionId + "/cancel",
+                MAPPER.writeValueAsString(Map.of("atPeriodEnd", true))).statusCode());
+
+        SubscriptionEntity subscription = subscriptionRepository
+                .findById(UUID.fromString(subscriptionId)).orElseThrow();
+        subscription.setCurrentPeriodEnd(Instant.now().minusSeconds(60));
+        subscriptionRepository.save(subscription);
+
+        HttpResponse<String> due = post(BASE + "/subscriptions/"
+                + subscriptionId + "/process-due", "");
+
+        assertEquals(200, due.statusCode(), due.body());
+        assertEquals("CANCELED", dataOf(due.body()).get("status"));
+    }
+
+    @Test
     void cancelsImmediately() throws Exception {
         Fixture fixture = newSubscription();
 

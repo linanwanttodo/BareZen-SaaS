@@ -211,6 +211,17 @@ public final class SubscriptionRules {
     }
 
     /**
+     * 周期末取消是否可以生效：TRIALING 试用到期同样按计划取消；
+     * PAUSED 冻结了周期与暂停时长，到期时间由恢复时顺延，暂停期间不执行取消。
+     */
+    public static boolean shouldCancelAtPeriodEnd(SubscriptionStatus status,
+                                                  boolean cancelAtPeriodEnd) {
+        return cancelAtPeriodEnd
+                && (status == SubscriptionStatus.ACTIVE
+                        || status == SubscriptionStatus.TRIALING);
+    }
+
+    /**
      * 只有 PAUSED 订阅可以恢复运行。
      */
     public static boolean canResumeFromPause(SubscriptionStatus status) {
