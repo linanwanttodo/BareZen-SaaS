@@ -95,7 +95,12 @@ public class RbacService {
                     "请求参数不合法", Map.of("permissions", "存在未定义的权限编码"));
         }
 
-        rolePermissionRepository.deleteByRoleId(role.getId());
+        // 先落删除再插入：重叠集合下否则唯一约束 (role_id, permission_id) 冲突
+        rolePermissionRepository.deleteByRoleIdAndPermissionIdIn(role.getId(),
+                permissions.stream().map(PermissionEntity::getId).toList());
+        rolePermissionRepository.deleteByRoleIdAndPermissionIdNotIn(role.getId(),
+                permissions.stream().map(PermissionEntity::getId).toList());
+        rolePermissionRepository.flush();
         for (PermissionEntity permission : permissions) {
             RolePermissionEntity link = new RolePermissionEntity();
             link.setId(UUID.randomUUID());
