@@ -168,7 +168,7 @@ public class UsageService {
         UUID requiredCustomerId = requireId(customerId, "customerId", "客户 ID");
         UsageRules.requireRange(from, to);
         return usageEventRepository
-                .findByMeterIdAndCustomerIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDesc(
+                .findEventsInWindow(
                         requiredMeterId, requiredCustomerId, from, to, pageRequest(page, size))
                 .map(UsageService::toView);
     }

@@ -17,9 +17,23 @@ public interface UsageEventRepository extends JpaRepository<UsageEventEntity, UU
     Optional<UsageEventEntity> findByMeterIdAndIdempotencyKey(
             UUID meterId, String idempotencyKey);
 
-    Page<UsageEventEntity>
-            findByMeterIdAndCustomerIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDesc(
-                    UUID meterId, UUID customerId, Instant from, Instant to, Pageable pageable);
+    /**
+     * 分页事件列表。排序必须稳定：同一时刻可能有多条事件，
+     * 只按 occurredAt 排序时跨页会重复或漏行，追加主键升序作平局判定。
+     */
+    @Query("""
+            select e from UsageEventEntity e
+            where e.meterId = :meterId
+              and e.customerId = :customerId
+              and e.occurredAt >= :from
+              and e.occurredAt < :to
+            order by e.occurredAt desc, e.id asc
+            """)
+    Page<UsageEventEntity> findEventsInWindow(@Param("meterId") UUID meterId,
+                                              @Param("customerId") UUID customerId,
+                                              @Param("from") Instant from,
+                                              @Param("to") Instant to,
+                                              Pageable pageable);
 
     @Query("""
             select coalesce(sum(e.quantity), 0) as total,

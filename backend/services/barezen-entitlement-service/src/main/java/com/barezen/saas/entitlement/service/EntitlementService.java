@@ -187,7 +187,7 @@ public class EntitlementService {
                 customerId, "customerId", "客户 ID");
         int safeSize = size < 1 ? 20 : Math.min(size, 100);
         return customerEntitlementRepository
-                .findByCustomerIdOrderByPeriodStartDesc(requiredCustomerId,
+                .findPageByCustomer(requiredCustomerId,
                         PageRequest.of(Math.max(page, 0), safeSize))
                 .map(EntitlementService::toView);
     }

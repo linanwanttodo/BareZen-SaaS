@@ -23,8 +23,16 @@ public interface CustomerEntitlementRepository
 
     List<CustomerEntitlementEntity> findByCustomerIdOrderByPeriodStartDesc(UUID customerId);
 
-    Page<CustomerEntitlementEntity> findByCustomerIdOrderByPeriodStartDesc(
-            UUID customerId, Pageable pageable);
+    /**
+     * 分页权益列表。同一周期的多功能行 periodStart 相同，追加主键升序保证跨页稳定。
+     */
+    @Query("""
+            select e from CustomerEntitlementEntity e
+            where e.customerId = :customerId
+            order by e.periodStart desc, e.id asc
+            """)
+    Page<CustomerEntitlementEntity> findPageByCustomer(@Param("customerId") UUID customerId,
+                                                       Pageable pageable);
 
     List<CustomerEntitlementEntity> findByCustomerIdAndStatus(UUID customerId, String status);
 
