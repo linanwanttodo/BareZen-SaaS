@@ -40,6 +40,13 @@ function token(): string | undefined {
   return readSession()?.accessToken;
 }
 
+async function search(): Promise<void> {
+  // 租户或模板变化后回到第一页，避免停留在旧租户的空页
+  templatePage.value = 0;
+  messagePage.value = 0;
+  await load();
+}
+
 async function load(): Promise<void> {
   errorMessage.value = "";
   state.value = "loading";
@@ -95,6 +102,7 @@ async function submitMessage(): Promise<void> {
       },
       token(),
     );
+    messagePage.value = 0;
     await load();
   } catch (error) {
     errorMessage.value = error instanceof PlatformApiError ? error.message : "创建消息失败";
@@ -141,7 +149,7 @@ function formatTime(value: string | null): string {
     <h1 class="page-title">通知</h1>
     <p class="page-note">模板与消息保存在 notification_db；本地渠道只记录掩码后的收件人。</p>
 
-    <form class="toolbar" @submit.prevent="load">
+    <form class="toolbar" @submit.prevent="search">
       <label>
         <span>租户 ID</span>
         <input v-model="tenantId" required />

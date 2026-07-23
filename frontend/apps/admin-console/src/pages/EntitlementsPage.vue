@@ -36,7 +36,8 @@ const newName = ref("");
 const newType = ref("QUOTA");
 const grantTenantId = ref("00000000-0000-0000-0000-000000000201");
 const grantFeatureCode = ref("api_calls");
-const grantLimit = ref<number | null>(1000);
+const grantLimit = ref<number | string | null>(1000);
+const consumeSubmitting = ref(false);
 const grantStart = ref(localDateTime(new Date()));
 const grantEnd = ref(localDateTime(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)));
 const grantSubmitting = ref(false);
@@ -104,6 +105,19 @@ async function submitGrant(): Promise<void> {
     errorMessage.value = "功能编码不能为空";
     return;
   }
+  const rawValue: string | number | null = grantLimit.value;
+  const rawLimit = typeof rawValue === "string"
+    ? rawValue.trim()
+    : rawValue === null || rawValue === undefined ? "" : String(rawValue);
+  let limitValue: number | null = null;
+  if (rawLimit !== "") {
+    const parsed = Number(rawLimit);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      errorMessage.value = "额度必须是正整数，留空为不限量";
+      return;
+    }
+    limitValue = parsed;
+  }
   grantSubmitting.value = true;
   try {
     await grantEntitlement(
@@ -112,7 +126,7 @@ async function submitGrant(): Promise<void> {
         tenantId: grantTenantId.value.trim(),
         customerId: customerId.value.trim(),
         featureCode: grantFeatureCode.value.trim(),
-        limitValue: grantLimit.value === null ? null : Number(grantLimit.value),
+        limitValue,
         periodStart: new Date(grantStart.value).toISOString(),
         periodEnd: new Date(grantEnd.value).toISOString(),
       },
@@ -141,7 +155,11 @@ async function doCheck(): Promise<void> {
 }
 
 async function doConsume(): Promise<void> {
+  if (consumeSubmitting.value) {
+    return;
+  }
   errorMessage.value = "";
+  consumeSubmitting.value = true;
   try {
     check.value = await consumeEntitlement(
       apiBase,
@@ -153,6 +171,8 @@ async function doConsume(): Promise<void> {
     await load();
   } catch (error) {
     errorMessage.value = error instanceof PlatformApiError ? error.message : "消费失败";
+  } finally {
+    consumeSubmitting.value = false;
   }
 }
 
@@ -210,8 +230,13 @@ function localDateTime(date: Date): string {
         <input v-model="grantFeatureCode" required />
       </label>
       <label>
-        <span>额度（空为不限）</span>
-        <input v-model.number="grantLimit" type="number" min="1" />
+        <span>额度（留空为不限量）</span>
+        <input
+          v-model="grantLimit"
+          type="text"
+          inputmode="numeric"
+          placeholder="留空为不限量"
+        />
       </label>
       <label>
         <span>周期开始</span>
@@ -297,7 +322,9 @@ function localDateTime(date: Date): string {
           <input v-model.number="consumeAmount" type="number" min="1" />
         </label>
         <button type="submit">检查</button>
-        <button type="button" class="secondary" @click="doConsume">消费</button>
+        <button type="button" class="secondary" :disabled="consumeSubmitting" @click="doConsume">
+          {{ consumeSubmitting ? "消费中" : "消费" }}
+        </button>
       </form>
 
       <p v-if="check" class="check-line">

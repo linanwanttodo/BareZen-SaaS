@@ -29,6 +29,7 @@ const selected = ref<InvoiceView | null>(null);
 const lineDescription = ref("订阅费用");
 const lineQuantity = ref(1);
 const lineUnitYuan = ref("99.00");
+const lineSubmitting = ref(false);
 const actionError = ref("");
 
 function token(): string | undefined {
@@ -108,7 +109,7 @@ async function createDraft(): Promise<void> {
 }
 
 async function addLine(): Promise<void> {
-  if (!selected.value) {
+  if (!selected.value || lineSubmitting.value) {
     return;
   }
   actionError.value = "";
@@ -117,6 +118,7 @@ async function addLine(): Promise<void> {
     actionError.value = "单价必须大于 0";
     return;
   }
+  lineSubmitting.value = true;
   const invoiceId = selected.value.id;
   try {
     selected.value = await addInvoiceLine(
@@ -132,6 +134,8 @@ async function addLine(): Promise<void> {
     await load();
   } catch (error) {
     actionError.value = error instanceof PlatformApiError ? error.message : "添加明细失败";
+  } finally {
+    lineSubmitting.value = false;
   }
 }
 
@@ -254,7 +258,9 @@ function formatTime(value: string): string {
         <input v-model="lineDescription" required maxlength="200" placeholder="明细说明" />
         <input v-model.number="lineQuantity" type="number" min="1" max="1000" required />
         <input v-model="lineUnitYuan" type="number" min="0.01" step="0.01" required />
-        <button type="submit">添加明细</button>
+        <button type="submit" :disabled="lineSubmitting">
+          {{ lineSubmitting ? "添加中" : "添加明细" }}
+        </button>
       </form>
 
       <div class="actions">

@@ -43,6 +43,9 @@ function newKey(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`;
 }
 
+const refundSubmitting = ref(false);
+const intentIdempotencyKey = ref("");
+
 async function load(): Promise<void> {
   actionError.value = "";
   state.value = "loading";
@@ -82,6 +85,12 @@ async function submitIntent(): Promise<void> {
     actionError.value = "金额必须大于 0";
     return;
   }
+  // 幂等键按输入派生：同一表单内容重复提交返回同一意图，超时重试不会重复扣款
+  const amount = Math.round(yuan * 100);
+  const intentKey = `intent-${tenantId.value.trim()}-${customerId.value.trim()}-${amount}-${description.value.trim()}`;
+  if (intentIdempotencyKey.value !== intentKey) {
+    intentIdempotencyKey.value = intentKey;
+  }
   submitting.value = true;
   try {
     await createPaymentIntent(
@@ -89,10 +98,10 @@ async function submitIntent(): Promise<void> {
       {
         tenantId: tenantId.value.trim(),
         customerId: customerId.value.trim(),
-        amount: Math.round(yuan * 100),
+        amount,
         currency: "CNY",
         description: description.value.trim() || undefined,
-        idempotencyKey: newKey("intent"),
+        idempotencyKey: intentIdempotencyKey.value,
       },
       token(),
     );
@@ -137,6 +146,9 @@ function refundAmountOf(intent: PaymentIntentView): number {
 }
 
 async function refund(intent: PaymentIntentView): Promise<void> {
+  if (refundSubmitting.value) {
+    return;
+  }
   actionError.value = "";
   let amount: number;
   try {
@@ -145,6 +157,9 @@ async function refund(intent: PaymentIntentView): Promise<void> {
     actionError.value = error instanceof Error ? error.message : "退款金额不合法";
     return;
   }
+  // 幂等键按意图与金额派生：请求超时后重试不会生成第二笔退款
+  const idempotencyKey = `refund-${intent.id}-${amount}`;
+  refundSubmitting.value = true;
   try {
     await createRefund(
       apiBase,
@@ -152,7 +167,7 @@ async function refund(intent: PaymentIntentView): Promise<void> {
       {
         amount,
         reason: "本地演示退款",
-        idempotencyKey: newKey("refund"),
+        idempotencyKey,
       },
       token(),
     );
@@ -160,6 +175,8 @@ async function refund(intent: PaymentIntentView): Promise<void> {
     await load();
   } catch (error) {
     actionError.value = error instanceof PlatformApiError ? error.message : "退款失败";
+  } finally {
+    refundSubmitting.value = false;
   }
 }
 

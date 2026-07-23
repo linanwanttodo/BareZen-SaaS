@@ -5,12 +5,12 @@
  * 环境选项来自平台环境端点；只有开发环境时只显示一个真实选项。
  * 不展示或伪造 API Key、密钥和租户业务数据。
  */
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
 import { getPlatformEnvironment, logoutSession } from "@barezen/api-client";
 import type { PlatformEnvironmentResponse } from "@barezen/shared-types";
 import { StateBlock } from "@barezen/ui";
-import { clearSession, readSession } from "@/auth";
+import { clearSession, ensureRefreshed, readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const state = ref<"loading" | "ready" | "error">("loading");
@@ -20,6 +20,7 @@ const route = useRoute();
 const router = useRouter();
 const session = ref(readSession());
 const isLoginPage = computed(() => route.name === "login");
+let refreshTimer: ReturnType<typeof setInterval> | undefined;
 
 function logout(): void {
   const current = session.value;
@@ -48,7 +49,28 @@ router.afterEach(() => {
   session.value = readSession();
 });
 
-onMounted(load);
+// 外壳定时续期：工作区长时间停留也能保持访问令牌有效
+async function refreshIfNeeded(): Promise<void> {
+  await ensureRefreshed(apiBase, () => {
+    session.value = null;
+    void router.replace({ name: "login" });
+  });
+  session.value = readSession();
+}
+
+onMounted(() => {
+  void load();
+  void refreshIfNeeded();
+  refreshTimer = setInterval(() => {
+    void refreshIfNeeded();
+  }, 30_000);
+});
+
+onUnmounted(() => {
+  if (refreshTimer) {
+    clearInterval(refreshTimer);
+  }
+});
 </script>
 
 <template>
