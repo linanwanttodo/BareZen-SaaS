@@ -123,7 +123,10 @@ public class SubscriptionService {
      */
     @Transactional
     public CustomerView updateCustomer(UUID customerId, UpdateCustomerRequest request) {
-        CustomerEntity customer = requireCustomer(customerId);
+        // 行锁串行化并发更新：改名请求不能把同时发生的停用覆盖回 ACTIVE
+        CustomerEntity customer = customerRepository.findByIdForUpdate(
+                requireId(customerId, "customerId"))
+                .orElseThrow(SubscriptionService::customerNotFound);
         if (request == null) {
             throw invalid("request", "请求体不能为空");
         }
