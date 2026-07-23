@@ -4,6 +4,7 @@ import com.barezen.saas.contracts.event.EventEnvelope;
 import com.barezen.saas.contracts.event.EventTypes;
 import com.barezen.saas.notification.client.CustomerClient;
 import com.barezen.saas.notification.client.CustomerContact;
+import com.barezen.saas.notification.service.NotificationRules;
 import com.barezen.saas.notification.web.CreateMessageRequest;
 import com.barezen.saas.notification.web.MessageView;
 import java.util.LinkedHashMap;
@@ -58,10 +59,21 @@ public class SubscriptionWelcomeService {
             return false;
         }
 
-        if (notificationService.findMessageByEvent(tenantId, envelope.eventId().toString())
-                .isPresent()) {
-            log.info("事件已处理，跳过去重通知: eventId={}", envelope.eventId());
-            return false;
+        Optional<MessageView> existing = notificationService
+                .findMessageByEvent(tenantId, envelope.eventId().toString());
+        if (existing.isPresent()) {
+            // 已发送或发送中按幂等跳过；之前发送失败的消息重投时补发一次
+            if (!NotificationRules.MESSAGE_FAILED.equals(existing.get().status())) {
+                log.info("事件已处理，跳过去重通知: eventId={}", envelope.eventId());
+                return false;
+            }
+            try {
+                notificationService.sendMessage(existing.get().id());
+                return true;
+            } catch (RuntimeException exception) {
+                log.warn("补发失败通知未成功: messageId={}", existing.get().id());
+                return false;
+            }
         }
 
         Optional<CustomerContact> contact = customerClient.findCustomer(customerId)
