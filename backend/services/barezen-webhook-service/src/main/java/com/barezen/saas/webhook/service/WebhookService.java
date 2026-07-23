@@ -344,7 +344,15 @@ public class WebhookService {
             try {
                 attemptDelivery(delivery.getId());
                 attempted++;
-            } catch (RuntimeException exception) {
+            } catch (BareZenException exception) {
+                if (exception.getMessage() != null
+                        && exception.getMessage().contains("端点已停用")) {
+                    // 停用端点的投递永远无法投出：直接置为 EXHAUSTED，
+                    // 否则它占据每轮扫描的前 20 位，其他投递被饿死
+                    deliveryRepository.markExhausted(delivery.getId(), Instant.now(),
+                            "端点已停用，停止重试");
+                    continue;
+                }
                 // 单条失败不影响其余投递，下一轮扫描会再次尝试
             }
         }

@@ -90,4 +90,21 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
             """)
     int recoverStalePending(@Param("now") Instant now,
                             @Param("threshold") Instant threshold);
+
+    /**
+     * 端点停用后投递无法完成：直接置为 EXHAUSTED，避免它占据每轮重试扫描。
+     */
+    @Modifying
+    @Transactional
+    @Query("""
+            update WebhookDeliveryEntity d
+            set d.status = 'EXHAUSTED',
+                d.nextAttemptAt = null,
+                d.lastError = :error,
+                d.updatedAt = :now
+            where d.id = :id
+              and d.status = 'RETRYING'
+            """)
+    int markExhausted(@Param("id") UUID id, @Param("now") Instant now,
+                      @Param("error") String error);
 }
