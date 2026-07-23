@@ -93,6 +93,27 @@ services:
     networks:
       - barezen
 
+  alertmanager:
+    image: prom/alertmanager:v0.27.3
+    container_name: barezen-alertmanager
+    profiles: ["infra"]
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      # 环境变量替换 webhook 地址；.env 未配置时落到占位端点，告警仍可在 UI 查看
+      - ./alertmanager/alertmanager.yml.tmpl:/etc/alertmanager/config.tmpl:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        # 容器内只看这两个变量；未配置 webhook 时告警落到占位端点，UI 仍可查看
+        export BAREZEN_ALERT_WEBHOOK_URL="${BAREZEN_ALERT_WEBHOOK_URL:-http://localhost:1/}"
+        export BAREZEN_ALERT_WEBHOOK_URL_DEFAULT="${BAREZEN_ALERT_WEBHOOK_URL_DEFAULT:-$$BAREZEN_ALERT_WEBHOOK_URL}"
+        envsubst "$$BAREZEN_ALERT_WEBHOOK_URL_DEFAULT $$BAREZEN_ALERT_WEBHOOK_URL" < /etc/alertmanager/config.tmpl > /etc/alertmanager/alertmanager.yml
+        exec /bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yml
+    networks:
+      - barezen
+
   grafana:
     image: grafana/grafana:11.4.0
     container_name: barezen-grafana
@@ -125,6 +146,8 @@ services:
       MANAGEMENT_PORT: "19090"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_USERNAME: ${BAREZEN_NACOS_USERNAME:-nacos}
+      SPRING_CLOUD_NACOS_PASSWORD: ${BAREZEN_NACOS_PASSWORD:-}
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-gateway.yaml?group=DEFAULT_GROUP"
       BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS: "http://127.0.0.1:5130,http://127.0.0.1:5131,http://127.0.0.1:5132,http://127.0.0.1:5176"
       BAREZEN_IDENTITY_URI: "http://identity-service:8080"
@@ -171,6 +194,8 @@ services:
       BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_USERNAME: ${BAREZEN_NACOS_USERNAME:-nacos}
+      SPRING_CLOUD_NACOS_PASSWORD: ${BAREZEN_NACOS_PASSWORD:-}
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-identity-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/identity_db
       BAREZEN_DB_USERNAME: identity_user
@@ -203,6 +228,8 @@ services:
       BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_USERNAME: ${BAREZEN_NACOS_USERNAME:-nacos}
+      SPRING_CLOUD_NACOS_PASSWORD: ${BAREZEN_NACOS_PASSWORD:-}
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-tenant-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_CLIENTS_IDENTITY_BASE_URL: http://identity-service:8080
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/tenant_db
@@ -235,6 +262,8 @@ services:
       BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_USERNAME: ${BAREZEN_NACOS_USERNAME:-nacos}
+      SPRING_CLOUD_NACOS_PASSWORD: ${BAREZEN_NACOS_PASSWORD:-}
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-catalog-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/catalog_db
       BAREZEN_DB_USERNAME: catalog_user
@@ -266,6 +295,8 @@ services:
       BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_USERNAME: ${BAREZEN_NACOS_USERNAME:-nacos}
+      SPRING_CLOUD_NACOS_PASSWORD: ${BAREZEN_NACOS_PASSWORD:-}
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-subscription-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_CLIENTS_CATALOG_BASE_URL: http://catalog-service:8080
       BAREZEN_CLIENTS_PAYMENT_BASE_URL: http://payment-service:8080
@@ -307,6 +338,8 @@ services:
       BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_USERNAME: ${BAREZEN_NACOS_USERNAME:-nacos}
+      SPRING_CLOUD_NACOS_PASSWORD: ${BAREZEN_NACOS_PASSWORD:-}
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-payment-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/payment_db
       BAREZEN_DB_USERNAME: payment_user
@@ -359,6 +392,8 @@ services:
       BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_USERNAME: ${BAREZEN_NACOS_USERNAME:-nacos}
+      SPRING_CLOUD_NACOS_PASSWORD: ${BAREZEN_NACOS_PASSWORD:-}
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-billing-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_CLIENTS_CATALOG_BASE_URL: http://catalog-service:8080
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/billing_db
@@ -398,6 +433,8 @@ services:
       BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_USERNAME: ${BAREZEN_NACOS_USERNAME:-nacos}
+      SPRING_CLOUD_NACOS_PASSWORD: ${BAREZEN_NACOS_PASSWORD:-}
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-usage-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/usage_db
       BAREZEN_DB_USERNAME: usage_user
@@ -429,6 +466,8 @@ services:
       BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_USERNAME: ${BAREZEN_NACOS_USERNAME:-nacos}
+      SPRING_CLOUD_NACOS_PASSWORD: ${BAREZEN_NACOS_PASSWORD:-}
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-entitlement-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/entitlement_db
       BAREZEN_DB_USERNAME: entitlement_user
@@ -466,6 +505,8 @@ services:
       BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_USERNAME: ${BAREZEN_NACOS_USERNAME:-nacos}
+      SPRING_CLOUD_NACOS_PASSWORD: ${BAREZEN_NACOS_PASSWORD:-}
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-webhook-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/webhook_db
       BAREZEN_DB_USERNAME: webhook_user
@@ -504,6 +545,8 @@ services:
       BAREZEN_SECURITY_TRUST_INCOMING_TRACE: "true"
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_USERNAME: ${BAREZEN_NACOS_USERNAME:-nacos}
+      SPRING_CLOUD_NACOS_PASSWORD: ${BAREZEN_NACOS_PASSWORD:-}
       SPRING_CONFIG_IMPORT: "optional:nacos:barezen-notification-service.yaml?group=DEFAULT_GROUP"
       BAREZEN_CLIENTS_SUBSCRIPTION_BASE_URL: http://subscription-service:8080
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/notification_db

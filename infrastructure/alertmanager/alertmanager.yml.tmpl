@@ -1,0 +1,23 @@
+# Alertmanager 路由与接收器。
+# compose 启动时用 envsubst 渲染本文件：先在 shell 里给 WEBHOOK_DEFAULT 与 WEBHOOK
+# 赋默认值，再交给 envsubst 替换。仓库不提供真实通知地址。
+route:
+  receiver: default
+  group_by: [alertname, job]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - receiver: critical
+      matchers:
+        - severity = "critical"
+
+receivers:
+  - name: default
+    webhook_configs:
+      - url: "$BAREZEN_ALERT_WEBHOOK_URL_DEFAULT"
+        send_resolved: true
+  - name: critical
+    webhook_configs:
+      - url: "$BAREZEN_ALERT_WEBHOOK_URL"
+        send_resolved: true

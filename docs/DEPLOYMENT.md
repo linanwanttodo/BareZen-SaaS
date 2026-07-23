@@ -87,6 +87,9 @@
 | `BAREZEN_OPEN_API_RATE_LIMIT` | 每个应用每分钟开放 API 上限，0 为关闭 |
 | `BAREZEN_OPEN_API_IP_RATE_LIMIT` | 每个来源地址每分钟开放 API 上限，0 为关闭 |
 | `BAREZEN_GATEWAY_TRUSTED_PROXIES` | 受信代理地址，逗号分隔；只有这些地址转发的 `X-Forwarded-For` 被采用 |
+| `BAREZEN_ALERT_WEBHOOK_URL` | Alertmanager critical 告警的 webhook 地址；未配置时告警只在 UI 可见 |
+| `BAREZEN_NACOS_USERNAME` / `BAREZEN_NACOS_PASSWORD` | 生产 Nacos 认证凭据，服务端与全部客户端共用 |
+| `BAREZEN_NACOS_IDENTITY_KEY` / `BAREZEN_NACOS_IDENTITY_VALUE` | 生产 Nacos 服务端身份标识 |
 
 生产必须通过密钥管理注入，不得提交到仓库。
 
@@ -140,4 +143,7 @@ SMTP 与支付渠道密钥显式注入：
 1. 未提供 Kubernetes 清单与 Helm Chart。
 2. 未实现蓝绿发布、灰度与自动回滚。
 3. 未实现数据库自动备份与灾难恢复演练。
-4. Nacos 在本地关闭认证，生产需要开启并配置访问控制。
+4. Nacos 认证：生产覆盖文件挂载 `nacos-prod.properties` 并强制注入认证凭据；
+   本地 dev 保持关闭，仅限隔离环境运行。
+5. Outbox 发布、退款对账、订阅续期等定时任务是单实例设计：多实例部署同一服务
+   会重复处理。水平扩容前需要为调度器增加分布式锁或任务认领。

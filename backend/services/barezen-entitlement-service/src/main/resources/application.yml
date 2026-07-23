@@ -9,8 +9,12 @@ spring:
     nacos:
       discovery:
         server-addr: ${SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR:127.0.0.1:8848}
+        username: ${SPRING_CLOUD_NACOS_USERNAME:}
+        password: ${SPRING_CLOUD_NACOS_PASSWORD:}
       config:
         server-addr: ${SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR:127.0.0.1:8848}
+        username: ${SPRING_CLOUD_NACOS_USERNAME:}
+        password: ${SPRING_CLOUD_NACOS_PASSWORD:}
   datasource:
     url: ${BAREZEN_DB_URL:jdbc:postgresql://127.0.0.1:5432/entitlement_db}
     username: ${BAREZEN_DB_USERNAME:entitlement_user}

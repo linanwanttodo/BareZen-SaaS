@@ -6,8 +6,22 @@ x-prod-env: &prod-env
   SPRING_PROFILES_ACTIVE: prod
   BAREZEN_INTERNAL_TOKEN: ${BAREZEN_INTERNAL_TOKEN:?set in .env}
   BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS: ${BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS:?set in .env}
+  # Nacos 认证：服务端开启后所有客户端必须携带同一组凭据
+  SPRING_CLOUD_NACOS_USERNAME: ${BAREZEN_NACOS_USERNAME:?set in .env}
+  SPRING_CLOUD_NACOS_PASSWORD: ${BAREZEN_NACOS_PASSWORD:?set in .env}
 
 services:
+  nacos:
+    volumes:
+      - ./nacos/nacos-prod.properties:/home/nacos/conf/application.properties:ro
+    environment:
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_TOKEN: ${BAREZEN_NACOS_AUTH_TOKEN:?set in .env}
+      NACOS_AUTH_IDENTITY_KEY: ${BAREZEN_NACOS_IDENTITY_KEY:?set in .env}
+      NACOS_AUTH_IDENTITY_VALUE: ${BAREZEN_NACOS_IDENTITY_VALUE:?set in .env}
+      NACOS_AUTH_USERNAME: ${BAREZEN_NACOS_USERNAME:?set in .env}
+      NACOS_AUTH_PASSWORD: ${BAREZEN_NACOS_PASSWORD:?set in .env}
+
   gateway:
     environment:
       <<: *prod-env
