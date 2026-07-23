@@ -98,7 +98,7 @@ public class LoginGuardService {
      */
     @Transactional(readOnly = true)
     public List<LoginRecordEntity> recentOfUser(UUID userId) {
-        return loginRecordRepository.findByUserIdOrderByCreatedAtDesc(
+        return loginRecordRepository.findRecentByUserId(
                 userId, Instant.now().minus(Duration.ofDays(30)));
     }
 

@@ -13,7 +13,17 @@ import org.springframework.data.repository.query.Param;
  */
 public interface LoginRecordRepository extends JpaRepository<LoginRecordEntity, UUID> {
 
-    List<LoginRecordEntity> findByUserIdOrderByCreatedAtDesc(UUID userId, Instant since);
+    /**
+     * 用户最近登录记录，只返回 since 之后的条目。
+     */
+    @Query("""
+            select r from LoginRecordEntity r
+            where r.userId = :userId
+              and r.createdAt >= :since
+            order by r.createdAt desc
+            """)
+    List<LoginRecordEntity> findRecentByUserId(@Param("userId") UUID userId,
+                                               @Param("since") Instant since);
 
     Optional<LoginRecordEntity> findFirstByEmailAndSuccessFalseOrderByCreatedAtDesc(String email);
 

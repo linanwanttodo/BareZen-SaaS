@@ -165,10 +165,13 @@ public class UserService {
      * 校验凭证并签发访问令牌与刷新令牌。邮箱不存在与密码错误使用同一错误码和文案。
      * 登录尝试记录独立事务落库；同一邮箱窗口内失败达到上限后锁定。
      *
+     * <p>本方法不开启事务：登录路径只有读查询与令牌签发，审计记录自身用
+     * REQUIRES_NEW 写库。若外层事务持有连接，池（5 连接）会在并发登录时耗尽，
+     * REQUIRES_NEW 拿不到第二个连接而挂起。</p>
+     *
      * <p>ipAddress 与 userAgent 由调用方（Web 控制器）从当前请求取值后显式传入，
      * 记录时优雅降级为 null。</p>
      */
-    @Transactional
     public TokenResponse login(String email, String password, String ipAddress, String userAgent) {
         loginGuardService.lockedSecondsRemaining(email)
                 .ifPresent(ignored -> {
