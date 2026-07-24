@@ -36,6 +36,13 @@ public class OutboxEventEntity {
     @Column(name = "published_at")
     private Instant publishedAt;
 
+    /**
+     * 调度器认领时间。多实例部署时同一事件只允许一个实例投递，
+     * 认领超时的记录会被其他实例重新接管。
+     */
+    @Column(name = "claimed_at")
+    private Instant claimedAt;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -93,6 +100,14 @@ public class OutboxEventEntity {
 
     public void setPublishedAt(Instant publishedAt) {
         this.publishedAt = publishedAt;
+    }
+
+    public Instant getClaimedAt() {
+        return claimedAt;
+    }
+
+    public void setClaimedAt(Instant claimedAt) {
+        this.claimedAt = claimedAt;
     }
 
     public Instant getCreatedAt() {

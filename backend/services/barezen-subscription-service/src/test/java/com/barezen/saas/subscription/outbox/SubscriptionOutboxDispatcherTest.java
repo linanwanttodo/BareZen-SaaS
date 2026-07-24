@@ -1,0 +1,110 @@
+package com.barezen.saas.subscription.outbox;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.barezen.saas.common.messaging.EnvelopeCodec;
+import com.barezen.saas.contracts.event.EventEnvelope;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.data.domain.Pageable;
+
+/**
+ * 订阅 Outbox 多实例认领：只有认领成功的实例投递，失败释放认领并退避。
+ */
+class SubscriptionOutboxDispatcherTest {
+
+    private static final String PAYLOAD = new String(EnvelopeCodec.encode(new EventEnvelope(
+            UUID.randomUUID(),
+            "subscription.created",
+            1,
+            Instant.parse("2026-12-02T08:00:00Z"),
+            "barezen-subscription-service",
+            "tenant-1",
+            "subscription",
+            "subscription-1",
+            "4bf92f3577b34da6a3ce929d0e0e4736",
+            "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+            Map.of("status", "ACTIVE"))), StandardCharsets.UTF_8);
+
+    private final OutboxEventRepository repository = mock(OutboxEventRepository.class);
+    private final RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
+    private final SubscriptionOutboxDispatcher dispatcher =
+            new SubscriptionOutboxDispatcher(repository, rabbitTemplate);
+
+    private OutboxEventEntity event;
+
+    @BeforeEach
+    void setUp() {
+        event = new OutboxEventEntity();
+        event.setId(UUID.randomUUID());
+        event.setEventId(UUID.randomUUID());
+        event.setEventType("subscription.created");
+        event.setPayload(PAYLOAD);
+        event.setAttempts(0);
+        event.setNextAttemptAt(Instant.now().minusSeconds(5));
+        event.setCreatedAt(Instant.now().minusSeconds(10));
+        when(repository.findDue(any(), any(), any(Pageable.class))).thenReturn(List.of(event));
+    }
+
+    @Test
+    void skipsEventClaimedByAnotherInstance() {
+        when(repository.claim(eq(event.getId()), any(), any())).thenReturn(0);
+
+        dispatcher.dispatchDueEvents();
+
+        verify(rabbitTemplate, never())
+                .convertAndSend(anyString(), anyString(), any(Object.class), any(CorrelationData.class));
+        verify(repository, never()).markPublished(any(), any());
+        verify(repository, never()).reschedule(any(), anyInt(), any());
+    }
+
+    @Test
+    void marksPublishedAfterBrokerAck() {
+        when(repository.claim(eq(event.getId()), any(), any())).thenReturn(1);
+        doAnswer(invocation -> {
+            CorrelationData correlation = invocation.getArgument(3);
+            correlation.getFuture().complete(new CorrelationData.Confirm(true, null));
+            return null;
+        }).when(rabbitTemplate).convertAndSend(anyString(), anyString(), any(Object.class),
+                any(CorrelationData.class));
+
+        dispatcher.dispatchDueEvents();
+
+        verify(repository).markPublished(eq(event.getId()), any());
+        verify(repository, never()).reschedule(any(), anyInt(), any());
+    }
+
+    @Test
+    void releasesClaimAndBacksOffWhenPublishFails() {
+        when(repository.claim(eq(event.getId()), any(), any())).thenReturn(1);
+        doThrow(new IllegalStateException("broker 未确认事件"))
+                .when(rabbitTemplate).convertAndSend(anyString(), anyString(), any(Object.class),
+                        any(CorrelationData.class));
+        Instant before = Instant.now();
+
+        dispatcher.dispatchDueEvents();
+
+        ArgumentCaptor<Instant> nextAttemptAt = ArgumentCaptor.forClass(Instant.class);
+        verify(repository).reschedule(eq(event.getId()), eq(1), nextAttemptAt.capture());
+        assertTrue(!nextAttemptAt.getValue().isBefore(before));
+        verify(repository, never()).markPublished(any(), any());
+    }
+}
