@@ -73,7 +73,7 @@
 | `BAREZEN_SECURITY_CORS_ALLOWED_ORIGINS` | 允许的浏览器来源，逗号分隔 |
 | `BAREZEN_PLATFORM_API_BASE` / `BAREZEN_PLATFORM_DOCS_URL` | 对外地址 |
 | `BAREZEN_NOTIFICATION_PROVIDER` | `logging`（仅 dev）或 `smtp`（生产必须） |
-| `BAREZEN_SMTP_*` | 邮件服务器配置 |
+| `BAREZEN_SMTP_*` | 邮件服务器配置；生产必须启用 STARTTLS 或 SSL |
 | `BAREZEN_WEBHOOK_ALLOW_PRIVATE_TARGETS` | 是否允许投递到私网，默认 false |
 | `BAREZEN_PAYMENTS_STRIPE_SECRET_KEY` | Stripe 密钥，未配置时 Stripe 渠道不可用 |
 | `BAREZEN_PAYMENTS_STRIPE_WEBHOOK_SECRET` | Stripe Webhook 验签密钥 |
@@ -135,15 +135,54 @@ SMTP 与支付渠道密钥显式注入：
 3. 配置 CORS 白名单，禁止通配符。
 4. 通过反向代理暴露网关，管理端口与业务端口不对外。
 5. 配置日志收集与告警；死信用 `scripts/replay-dlq.py` 重放。
-6. 关闭或替换日志通知渠道与手工支付渠道。
+6. 关闭或替换日志通知渠道与手工支付渠道。生产 SMTP 必须启用 STARTTLS
+   或 SSL：`BAREZEN_SMTP_STARTTLS=true`（默认）或显式开启 SSL；两者都关闭时
+   通知服务在 prod 启动失败，不允许明文投递。
 7. 运行 `./mvnw verify`、前端构建与端到端冒烟。
 
-## 8. 已知限制
+## 8. 反向代理与 TLS
+
+网关只监听容器网络内的 8080，生产必须由反向代理终止 TLS。以 nginx 为例：
+
+    server {
+        listen 443 ssl;
+        server_name api.example.com;
+
+        ssl_certificate     /etc/letsencrypt/live/api.example.com/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/api.example.com/privkey.pem;
+
+        location / {
+            proxy_pass http://127.0.0.1:8080;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_read_timeout 60s;
+        }
+    }
+
+    server {
+        listen 80;
+        server_name api.example.com;
+        return 301 https://$host$request_uri;
+    }
+
+1. 只把网关 8080 交给反向代理。不要代理管理端口 19090，也不要暴露
+   PostgreSQL、RabbitMQ、Nacos、Prometheus 与 Grafana。
+2. 把反向代理地址写入 `BAREZEN_GATEWAY_TRUSTED_PROXIES`（例如
+   `127.0.0.1/32` 或代理所在网段，逗号分隔）。网关只接受受信代理转发的
+   `X-Forwarded-For`，其他来源的同名头被忽略，防止伪造来源地址绕过限流。
+3. 支付渠道回调地址（Stripe、支付宝、微信）必须指向同一个公网 HTTPS 域名；
+   `BAREZEN_PLATFORM_API_BASE` 与 `BAREZEN_PLATFORM_DOCS_URL` 同步改为公网地址。
+4. 前端静态站点由反向代理或对象存储单独提供，CORS 白名单只包含实际域名。
+5. 证书续期后重载 nginx，网关不直接持有证书。
+
+## 9. 已知限制
 
 1. 未提供 Kubernetes 清单与 Helm Chart。
 2. 未实现蓝绿发布、灰度与自动回滚。
 3. 未实现数据库自动备份与灾难恢复演练。
 4. Nacos 认证：生产覆盖文件挂载 `nacos-prod.properties` 并强制注入认证凭据；
    本地 dev 保持关闭，仅限隔离环境运行。
-5. Outbox 发布、退款对账、订阅续期等定时任务是单实例设计：多实例部署同一服务
-   会重复处理。水平扩容前需要为调度器增加分布式锁或任务认领。
+5. Outbox 发布已支持多实例原子认领（认领超时自动接管），退款对账、订阅续期、
+   结账补偿与通知回收等其余定时任务仍是单实例设计：多实例部署同一服务仍可能
+   重复扫描。水平扩容前需要为这些任务增加分布式锁或任务认领。
