@@ -142,6 +142,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 103 | [103-launch-audit-p1-fixes.md](103-launch-audit-p1-fixes.md) | 上线体检 P1 项与验证补充 | 已提交 |
 | 104 | [104-pre-launch-audit-fixes.md](104-pre-launch-audit-fixes.md) | 上线前变更审计修复 | 已提交 |
 | 105 | [105-network-boundary-hardening.md](105-network-boundary-hardening.md) | 网络边界加固 | 已提交 |
+| 106 | [106-full-system-audit-fixes.md](106-full-system-audit-fixes.md) | 全系统审计修复 | 已提交 |
 
 ## 4. 教程结构
 
