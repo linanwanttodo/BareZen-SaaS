@@ -1,6 +1,8 @@
 package com.barezen.saas.notification;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mock.env.MockEnvironment;
 
 /**
  * SMTP 渠道单元测试，不连接真实邮件服务器。
@@ -32,7 +35,8 @@ class SmtpNotificationProviderTest {
         mailSender = mock(JavaMailSender.class);
         when(mailSender.createMimeMessage()).thenAnswer(invocation -> new MimeMessage(
                 Session.getInstance(new Properties())));
-        provider = new SmtpNotificationProvider(mailSender, "no-reply@example.com");
+        provider = new SmtpNotificationProvider(mailSender, "no-reply@example.com",
+                false, false, new MockEnvironment());
     }
 
     @Test
@@ -52,6 +56,41 @@ class SmtpNotificationProviderTest {
 
         assertFalse(result.success());
         assertTrue(result.errorMessage() != null && !result.errorMessage().contains("smtp down"));
+    }
+
+    @Test
+    void prodRejectsPlaintextSmtp() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod");
+
+        assertThrows(IllegalStateException.class, () -> new SmtpNotificationProvider(
+                mailSender, "no-reply@example.com", false, false, environment));
+    }
+
+    @Test
+    void prodAllowsStartTls() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod");
+
+        assertDoesNotThrow(() -> new SmtpNotificationProvider(
+                mailSender, "no-reply@example.com", true, false, environment));
+    }
+
+    @Test
+    void prodAllowsImplicitTls() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod");
+
+        assertDoesNotThrow(() -> new SmtpNotificationProvider(
+                mailSender, "no-reply@example.com", false, true, environment));
+    }
+
+    @Test
+    void devAllowsLocalPlaintextSmtp() {
+        MockEnvironment environment = new MockEnvironment();
+
+        assertDoesNotThrow(() -> new SmtpNotificationProvider(
+                mailSender, "no-reply@example.com", false, false, environment));
     }
 
     private static NotificationRequest request() {

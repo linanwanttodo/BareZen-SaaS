@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.env.Environment;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
@@ -30,7 +31,16 @@ public class SmtpNotificationProvider implements NotificationProvider {
 
     public SmtpNotificationProvider(JavaMailSender mailSender,
                                     @Value("${barezen.notification.from:no-reply@barezen.local}")
-                                    String fromAddress) {
+                                    String fromAddress,
+                                    @Value("${spring.mail.properties.mail.smtp.starttls.enable:false}")
+                                    boolean starttlsEnabled,
+                                    @Value("${spring.mail.properties.mail.smtp.ssl.enable:false}")
+                                    boolean sslEnabled,
+                                    Environment environment) {
+        if (environment.matchesProfiles("prod") && !starttlsEnabled && !sslEnabled) {
+            throw new IllegalStateException(
+                    "生产环境 SMTP 必须启用 STARTTLS 或 SSL，拒绝明文投递");
+        }
         this.mailSender = mailSender;
         this.fromAddress = fromAddress;
     }
