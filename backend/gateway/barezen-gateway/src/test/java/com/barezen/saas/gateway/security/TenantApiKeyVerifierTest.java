@@ -47,7 +47,8 @@ class TenantApiKeyVerifierTest {
                 return;
             } else {
                 byte[] body = ("{\"data\":{\"id\":\"" + UUID.randomUUID() + "\","
-                        + "\"tenantId\":\"" + UUID.randomUUID() + "\"},\"error\":null}")
+                        + "\"tenantId\":\"" + UUID.randomUUID() + "\","
+                        + "\"apiSecret\":\"bz_sk_test\"},\"error\":null}")
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
                 exchange.sendResponseHeaders(200, body.length);
@@ -78,6 +79,7 @@ class TenantApiKeyVerifierTest {
                 .block(java.time.Duration.ofSeconds(5));
 
         assertTrue(identity.isPresent());
+        assertEquals("bz_sk_test", identity.get().apiSecret());
     }
 
     @Test

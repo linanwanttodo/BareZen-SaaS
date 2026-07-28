@@ -53,6 +53,7 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     private final GatewayJwtVerifier verifier;
     private final ApiKeyVerifier apiKeyVerifier;
     private final ApiKeyRateLimiter rateLimiter;
+    private final OpenApiSignatureVerifier signatureVerifier;
     private final Set<String> trustedProxies;
 
     public GatewayAuthFilter(BareZenSecurityProperties securityProperties,
@@ -60,11 +61,23 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
                              ApiKeyVerifier apiKeyVerifier,
                              ApiKeyRateLimiter rateLimiter,
                              GatewayClientAddressProperties clientAddressProperties) {
+        this(securityProperties, verifier, apiKeyVerifier, rateLimiter,
+                clientAddressProperties, new OpenApiSignatureVerifier());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public GatewayAuthFilter(BareZenSecurityProperties securityProperties,
+                             GatewayJwtVerifier verifier,
+                             ApiKeyVerifier apiKeyVerifier,
+                             ApiKeyRateLimiter rateLimiter,
+                             GatewayClientAddressProperties clientAddressProperties,
+                             OpenApiSignatureVerifier signatureVerifier) {
         this.securityProperties = securityProperties;
         this.verifier = verifier;
         this.apiKeyVerifier = apiKeyVerifier;
         this.rateLimiter = rateLimiter;
         this.trustedProxies = normalizeProxies(clientAddressProperties);
+        this.signatureVerifier = signatureVerifier;
     }
 
     @Override
@@ -140,23 +153,46 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
         }
         return apiKeyVerifier.verify(apiKey)
                 .flatMap(optional -> optional
-                        .map(identity -> {
-                            return chain.filter(exchange.mutate()
-                                .request(builder -> builder.headers(headers -> {
-                                    headers.remove(USER_HEADER);
-                                    headers.remove(ROLES_HEADER);
-                                    headers.remove(PERMISSIONS_HEADER);
-                                    headers.remove(TENANT_HEADER);
-                                    headers.remove(APPLICATION_HEADER);
-                                    headers.set(TENANT_HEADER, identity.tenantId().toString());
-                                    headers.set(APPLICATION_HEADER,
-                                            identity.applicationId().toString());
-                                }))
-                                .build());
-                        })
+                        .map(identity -> verifySignatureAndForward(exchange, identity, chain))
                         .orElseGet(() -> unauthorized(exchange)))
                 .onErrorResume(TenantVerifierUnavailableException.class,
                         error -> serviceUnavailable(exchange));
+    }
+
+    /**
+     * 新应用必须携带请求签名；旧应用没有签名密钥时保持 Key 认证。
+     */
+    private Mono<Void> verifySignatureAndForward(ServerWebExchange exchange,
+                                                 ApiKeyVerifier.Identity identity,
+                                                 GatewayFilterChain chain) {
+        String secret = identity.apiSecret();
+        if (secret == null || secret.isBlank()) {
+            return forwardOpenApi(exchange, identity, chain);
+        }
+        return signatureVerifier.verify(exchange, identity.applicationId(), secret)
+                .flatMap(verified -> verified
+                        .map(candidate -> forwardOpenApi(candidate, identity, chain))
+                        .orElseGet(() -> unauthorized(exchange)));
+    }
+
+    private static Mono<Void> forwardOpenApi(ServerWebExchange exchange,
+                                             ApiKeyVerifier.Identity identity,
+                                             GatewayFilterChain chain) {
+        return chain.filter(exchange.mutate()
+                .request(builder -> builder.headers(headers -> {
+                    headers.remove(USER_HEADER);
+                    headers.remove(ROLES_HEADER);
+                    headers.remove(PERMISSIONS_HEADER);
+                    headers.remove(TENANT_HEADER);
+                    headers.remove(APPLICATION_HEADER);
+                    headers.remove(OpenApiSignatureVerifier.TIMESTAMP_HEADER);
+                    headers.remove(OpenApiSignatureVerifier.NONCE_HEADER);
+                    headers.remove(OpenApiSignatureVerifier.SIGNATURE_HEADER);
+                    headers.set(TENANT_HEADER, identity.tenantId().toString());
+                    headers.set(APPLICATION_HEADER,
+                            identity.applicationId().toString());
+                }))
+                .build());
     }
 
     private static String apiKeyOf(HttpHeaders headers) {

@@ -37,7 +37,8 @@ class GatewayAuthFilterTest {
                 key -> Mono.just("bz_live_ok".equals(key)
                         ? java.util.Optional.of(new ApiKeyVerifier.Identity(
                                 java.util.UUID.fromString(API_KEY_TENANT),
-                                java.util.UUID.fromString(API_KEY_APPLICATION)))
+                                java.util.UUID.fromString(API_KEY_APPLICATION),
+                                null))
                         : java.util.Optional.empty()),
                 new ApiKeyRateLimiter(rateLimit, 10_000),
                 new GatewayClientAddressProperties());

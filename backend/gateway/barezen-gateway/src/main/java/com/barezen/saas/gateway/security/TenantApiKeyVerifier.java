@@ -55,7 +55,7 @@ public class TenantApiKeyVerifier implements ApiKeyVerifier {
                 .bodyToMono(RESPONSE_TYPE)
                 .map(envelope -> envelope.data() == null ? Optional.<Identity>empty()
                         : Optional.of(new Identity(envelope.data().tenantId(),
-                                envelope.data().id())))
+                                envelope.data().id(), envelope.data().apiSecret())))
                 .timeout(TIMEOUT)
                 .onErrorResume(this::onVerifyFailure);
     }
@@ -80,8 +80,8 @@ public class TenantApiKeyVerifier implements ApiKeyVerifier {
     }
 
     /**
-     * 应用标识字段。
+     * 应用标识字段。签名密钥只在内部校验接口返回，用于网关验签。
      */
-    record ApplicationData(UUID id, UUID tenantId) {
+    record ApplicationData(UUID id, UUID tenantId, String apiSecret) {
     }
 }

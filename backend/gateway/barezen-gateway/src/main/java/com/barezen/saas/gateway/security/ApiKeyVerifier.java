@@ -12,8 +12,8 @@ public interface ApiKeyVerifier {
     Mono<Optional<Identity>> verify(String apiKey);
 
     /**
-     * 校验通过后的应用身份。
+     * 校验通过后的应用身份。签名密钥为空表示旧应用，仍按 Key 认证。
      */
-    record Identity(UUID tenantId, UUID applicationId) {
+    record Identity(UUID tenantId, UUID applicationId, String apiSecret) {
     }
 }
