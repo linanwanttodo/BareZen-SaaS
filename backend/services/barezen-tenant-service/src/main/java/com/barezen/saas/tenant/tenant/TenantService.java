@@ -266,8 +266,10 @@ public class TenantService {
         application.setName(name);
         application.setClientId(TenantRules.newClientId());
         String apiKey = newApiKey();
+        String apiSecret = newApiSecret();
         application.setApiKeyPrefix(apiKey.substring(0, 12));
         application.setApiKeyHash(hash(apiKey));
+        application.setApiSecret(apiSecret);
         application.setStatus(ApplicationStatus.ACTIVE);
         application.setCreatedAt(Instant.now());
 
@@ -277,7 +279,7 @@ public class TenantService {
             throw applicationConflict();
         }
         recordAudit(tenantId, application.getId(), "CREATED", actor, name);
-        return toView(application, apiKey);
+        return toView(application, apiKey, apiSecret);
     }
 
     /**
@@ -291,11 +293,13 @@ public class TenantService {
                     "应用已停用", Map.of("status", "停用应用不能轮换密钥"));
         }
         String apiKey = newApiKey();
+        String apiSecret = newApiSecret();
         application.setApiKeyPrefix(apiKey.substring(0, 12));
         application.setApiKeyHash(hash(apiKey));
+        application.setApiSecret(apiSecret);
         applicationRepository.save(application);
         recordAudit(tenantId, applicationId, "KEY_ROTATED", actor, null);
-        return toView(application, apiKey);
+        return toView(application, apiKey, apiSecret);
     }
 
     /**
@@ -308,7 +312,7 @@ public class TenantService {
         application.setStatus(ApplicationStatus.DISABLED);
         applicationRepository.save(application);
         recordAudit(tenantId, applicationId, "DISABLED", actor, null);
-        return toView(application, null);
+        return toView(application, null, null);
     }
 
     /**
@@ -360,7 +364,7 @@ public class TenantService {
         }
         return applicationRepository.findByApiKeyHash(hash(rawKey.trim()))
                 .filter(application -> application.getStatus() == ApplicationStatus.ACTIVE)
-                .map(application -> toView(application, null));
+                .map(application -> toView(application, null, application.getApiSecret()));
     }
 
     /**
@@ -371,7 +375,7 @@ public class TenantService {
         requireTenant(tenantId);
         return applicationRepository.findByTenantIdOrderByCreatedAtAsc(tenantId,
                         pageRequest(page, size))
-                .map(application -> toView(application, null));
+                .map(application -> toView(application, null, null));
     }
 
     private static PageRequest pageRequest(int page, int size) {
@@ -404,16 +408,26 @@ public class TenantService {
                 member.getRole().name(), member.getStatus().name(), member.getCreatedAt());
     }
 
-    private static ApplicationView toView(TenantApplicationEntity application, String apiKey) {
+    private static ApplicationView toView(TenantApplicationEntity application, String apiKey,
+                                          String apiSecret) {
         return new ApplicationView(application.getId(), application.getTenantId(),
                 application.getName(), application.getClientId(), application.getApiKeyPrefix(),
-                apiKey, application.getStatus().name(), application.getCreatedAt());
+                apiKey, apiSecret, application.getStatus().name(), application.getCreatedAt());
     }
 
     private static String newApiKey() {
         byte[] raw = new byte[24];
         new SecureRandom().nextBytes(raw);
         return "bz_live_" + Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+    }
+
+    /**
+     * 生成开放 API 请求签名密钥，32 字节随机值。
+     */
+    private static String newApiSecret() {
+        byte[] raw = new byte[32];
+        new SecureRandom().nextBytes(raw);
+        return "bz_sk_" + Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
     }
 
     private static String hash(String value) {

@@ -13,6 +13,7 @@ public record ApplicationView(
         String clientId,
         String apiKeyPrefix,
         String apiKey,
+        String apiSecret,
         String status,
         Instant createdAt) {
 }

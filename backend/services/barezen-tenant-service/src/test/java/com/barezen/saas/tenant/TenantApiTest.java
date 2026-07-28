@@ -412,6 +412,9 @@ class TenantApiTest {
         String apiKey = (String) data.get("apiKey");
         assertNotNull(apiKey);
         assertTrue(apiKey.startsWith("bz_live_"));
+        String apiSecret = (String) data.get("apiSecret");
+        assertNotNull(apiSecret);
+        assertTrue(apiSecret.startsWith("bz_sk_"));
         assertNotNull(data.get("apiKeyPrefix"));
 
         HttpResponse<String> list = get("/internal-api/v1/tenants/" + tenantId + "/applications");
@@ -420,6 +423,7 @@ class TenantApiTest {
         assertEquals(1, applications.size());
         assertEquals(clientId, applications.get(0).get("clientId"));
         assertEquals(null, applications.get(0).get("apiKey"));
+        assertEquals(null, applications.get(0).get("apiSecret"));
         assertEquals(data.get("apiKeyPrefix"), applications.get(0).get("apiKeyPrefix"));
 
         HttpRequest verifyRequest = HttpRequest.newBuilder()
@@ -432,6 +436,7 @@ class TenantApiTest {
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(200, verify.statusCode(), verify.body());
         assertEquals(tenantId, dataOf(verify.body()).get("tenantId"));
+        assertEquals(apiSecret, dataOf(verify.body()).get("apiSecret"));
     }
 
     @Test
@@ -471,15 +476,20 @@ class TenantApiTest {
                 MAPPER.writeValueAsString(Map.of("name", "Rotate App"))).body());
         String applicationId = (String) created.get("id");
         String oldKey = (String) created.get("apiKey");
+        String oldSecret = (String) created.get("apiSecret");
 
         Map<String, Object> rotated = dataOf(post(
                 "/internal-api/v1/tenants/" + tenantId + "/applications/" + applicationId
                         + "/rotate-key", "").body());
         String newKey = (String) rotated.get("apiKey");
+        String newSecret = (String) rotated.get("apiSecret");
         assertNotNull(newKey);
+        assertNotNull(newSecret);
         assertFalse(oldKey.equals(newKey));
+        assertFalse(oldSecret.equals(newSecret));
         assertEquals(401, verifyKey(oldKey).statusCode());
         assertEquals(200, verifyKey(newKey).statusCode());
+        assertEquals(newSecret, dataOf(verifyKey(newKey).body()).get("apiSecret"));
 
         assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/applications/"
                 + applicationId + "/disable", "").statusCode());

@@ -40,6 +40,12 @@ public class TenantApplicationEntity {
     @Column(name = "api_key_hash", length = 64)
     private String apiKeyHash;
 
+    /**
+     * 开放 API 请求签名密钥。只在创建或轮换时返回一次，验签需要原文。
+     */
+    @Column(name = "api_secret", length = 64)
+    private String apiSecret;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private ApplicationStatus status;
@@ -93,6 +99,14 @@ public class TenantApplicationEntity {
 
     public void setApiKeyHash(String apiKeyHash) {
         this.apiKeyHash = apiKeyHash;
+    }
+
+    public String getApiSecret() {
+        return apiSecret;
+    }
+
+    public void setApiSecret(String apiSecret) {
+        this.apiSecret = apiSecret;
     }
 
     public ApplicationStatus getStatus() {
