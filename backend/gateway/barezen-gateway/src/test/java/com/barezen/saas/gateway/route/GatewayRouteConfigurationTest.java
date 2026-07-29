@@ -69,6 +69,7 @@ class GatewayRouteConfigurationTest {
         assertTrue(routes.stream().anyMatch(route -> "payment-callbacks".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "open-tenant-me".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "open-subscription-customers".equals(route.getId())));
+        assertTrue(routes.stream().anyMatch(route -> "open-checkout".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "open-usage".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "open-billing".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "open-entitlements".equals(route.getId())));

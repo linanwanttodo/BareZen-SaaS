@@ -769,6 +769,35 @@ class SubscriptionApiTest {
         assertEquals(404, otherTenant.statusCode(), otherTenant.body());
     }
 
+    @Test
+    void openApiCreatesCheckoutSessionScopedToKeyTenant() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID customerId = UUID.fromString(
+                createCustomer(tenantId, uniqueEmail(), "Open Checkout Customer"));
+        UUID planId = UUID.randomUUID();
+        UUID priceId = UUID.randomUUID();
+        String body = MAPPER.writeValueAsString(Map.of(
+                "tenantId", UUID.randomUUID().toString(),
+                "customerId", customerId.toString(),
+                "planId", planId.toString(),
+                "priceId", priceId.toString(),
+                "successUrl", "https://example.com/success",
+                "cancelUrl", "https://example.com/cancel"));
+
+        HttpResponse<String> created = postWithTenant(
+                "/internal-api/v1/open/checkout/sessions", tenantId, body);
+
+        assertEquals(200, created.statusCode(), created.body());
+        Map<String, Object> data = dataOf(created.body());
+        assertEquals(tenantId.toString(), data.get("tenantId"));
+        assertEquals(customerId.toString(), data.get("customerId"));
+        assertEquals("OPEN", data.get("status"));
+
+        HttpResponse<String> otherTenant = postWithTenant(
+                "/internal-api/v1/open/checkout/sessions", UUID.randomUUID(), body);
+        assertEquals(404, otherTenant.statusCode(), otherTenant.body());
+    }
+
     private HttpResponse<String> postWithTenant(String path, UUID tenantId, String body)
             throws Exception {
         HttpRequest request = HttpRequest.newBuilder()

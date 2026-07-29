@@ -173,33 +173,45 @@ public class SubscriptionService {
      */
     @Transactional
     public CheckoutSessionView createCheckoutSession(CreateCheckoutSessionRequest request) {
-        UUID tenantId = requireId(request.tenantId(), "tenantId");
-        UUID customerId = requireId(request.customerId(), "customerId");
-        UUID planId = requireId(request.planId(), "planId");
-        UUID priceId = requireId(request.priceId(), "priceId");
-        CustomerEntity customer = requireCustomer(customerId);
-        if (!customer.getTenantId().equals(tenantId)) {
+        return createCheckoutSessionForTenant(request.tenantId(), request.customerId(),
+                request.planId(), request.priceId(), request.successUrl(), request.cancelUrl());
+    }
+
+    /**
+     * 在指定租户下创建结账会话。开放 API 的租户来自 API Key 上下文。
+     */
+    @Transactional
+    public CheckoutSessionView createCheckoutSessionForTenant(UUID tenantId, UUID customerId,
+                                                              UUID planId, UUID priceId,
+                                                              String successUrl,
+                                                              String cancelUrl) {
+        UUID requiredTenantId = requireId(tenantId, "tenantId");
+        UUID requiredCustomerId = requireId(customerId, "customerId");
+        UUID requiredPlanId = requireId(planId, "planId");
+        UUID requiredPriceId = requireId(priceId, "priceId");
+        CustomerEntity customer = requireCustomer(requiredCustomerId);
+        if (!customer.getTenantId().equals(requiredTenantId)) {
             throw customerNotFound();
         }
         if (customer.getStatus() != CustomerStatus.ACTIVE) {
             throw new BareZenException(CommonErrorCode.CONFLICT, "客户已停用",
                     Map.of("status", "停用客户不能创建结账会话"));
         }
-        String successUrl = SubscriptionRules.normalizeOptionalUrl(
-                request.successUrl(), "successUrl");
-        String cancelUrl = SubscriptionRules.normalizeOptionalUrl(
-                request.cancelUrl(), "cancelUrl");
+        String requiredSuccessUrl = SubscriptionRules.normalizeOptionalUrl(
+                successUrl, "successUrl");
+        String requiredCancelUrl = SubscriptionRules.normalizeOptionalUrl(
+                cancelUrl, "cancelUrl");
 
         Instant now = Instant.now();
         CheckoutSessionEntity session = new CheckoutSessionEntity();
         session.setId(UUID.randomUUID());
-        session.setTenantId(tenantId);
-        session.setCustomerId(customerId);
-        session.setPlanId(planId);
-        session.setPriceId(priceId);
+        session.setTenantId(requiredTenantId);
+        session.setCustomerId(requiredCustomerId);
+        session.setPlanId(requiredPlanId);
+        session.setPriceId(requiredPriceId);
         session.setStatus(CheckoutSessionStatus.OPEN);
-        session.setSuccessUrl(successUrl);
-        session.setCancelUrl(cancelUrl);
+        session.setSuccessUrl(requiredSuccessUrl);
+        session.setCancelUrl(requiredCancelUrl);
         session.setExpiresAt(now.plus(CHECKOUT_SESSION_TTL));
         session.setCreatedAt(now);
         checkoutSessionRepository.saveAndFlush(session);

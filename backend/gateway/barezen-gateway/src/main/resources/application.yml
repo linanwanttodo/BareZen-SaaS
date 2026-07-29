@@ -73,6 +73,12 @@ spring:
                 - Path=/open-api/v1/subscriptions/**
               filters:
                 - RewritePath=/open-api/v1/subscriptions(?<segment>.*), /internal-api/v1/open/subscriptions${segment}
+            - id: open-checkout
+              uri: ${BAREZEN_SUBSCRIPTION_URI:http://127.0.0.1:8084}
+              predicates:
+                - Path=/open-api/v1/checkout/**
+              filters:
+                - RewritePath=/open-api/v1/checkout(?<segment>.*), /internal-api/v1/open/checkout${segment}
             - id: open-usage
               uri: ${BAREZEN_USAGE_URI:http://127.0.0.1:8087}
               predicates:
