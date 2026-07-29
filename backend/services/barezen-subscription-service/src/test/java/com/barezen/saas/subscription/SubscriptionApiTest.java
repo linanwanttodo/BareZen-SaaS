@@ -741,6 +741,46 @@ class SubscriptionApiTest {
         assertEquals(404, otherTenant.statusCode(), otherTenant.body());
     }
 
+    @Test
+    void openApiCreatesCustomerScopedToKeyTenant() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String email = uniqueEmail();
+        String body = MAPPER.writeValueAsString(Map.of(
+                "tenantId", UUID.randomUUID().toString(),
+                "email", email,
+                "name", "Open API Customer",
+                "externalRef", "crm-open-1"));
+
+        HttpResponse<String> created = postWithTenant(
+                "/internal-api/v1/open/customers", tenantId, body);
+
+        assertEquals(200, created.statusCode(), created.body());
+        Map<String, Object> data = dataOf(created.body());
+        assertEquals(tenantId.toString(), data.get("tenantId"));
+        assertEquals(email, data.get("email"));
+        assertEquals("crm-open-1", data.get("externalRef"));
+
+        HttpResponse<String> duplicate = postWithTenant(
+                "/internal-api/v1/open/customers", tenantId, body);
+        assertEquals(409, duplicate.statusCode(), duplicate.body());
+
+        HttpResponse<String> otherTenant = getWithTenant(
+                "/internal-api/v1/open/customers/" + data.get("id"), UUID.randomUUID());
+        assertEquals(404, otherTenant.statusCode(), otherTenant.body());
+    }
+
+    private HttpResponse<String> postWithTenant(String path, UUID tenantId, String body)
+            throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .header("X-BareZen-Tenant-Id", tenantId.toString())
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
     private HttpResponse<String> getWithTenant(String path, UUID tenantId) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("http://127.0.0.1:" + serverPort + path))

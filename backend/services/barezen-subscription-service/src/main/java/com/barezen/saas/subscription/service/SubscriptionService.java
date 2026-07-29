@@ -70,21 +70,31 @@ public class SubscriptionService {
      */
     @Transactional
     public CustomerView createCustomer(CreateCustomerRequest request) {
-        UUID tenantId = requireId(request.tenantId(), "tenantId");
-        String email = SubscriptionRules.requireEmail(request.email());
-        String name = SubscriptionRules.requireName(request.name());
-        String externalRef = SubscriptionRules.normalizeExternalRef(request.externalRef());
-        if (customerRepository.existsByTenantIdAndEmail(tenantId, email)) {
+        return createCustomerForTenant(request.tenantId(), request.email(), request.name(),
+                request.externalRef());
+    }
+
+    /**
+     * 在指定租户下创建客户。开放 API 的租户来自 API Key 上下文。
+     */
+    @Transactional
+    public CustomerView createCustomerForTenant(UUID tenantId, String email, String name,
+                                                String externalRef) {
+        UUID requiredTenantId = requireId(tenantId, "tenantId");
+        String requiredEmail = SubscriptionRules.requireEmail(email);
+        String requiredName = SubscriptionRules.requireName(name);
+        String requiredExternalRef = SubscriptionRules.normalizeExternalRef(externalRef);
+        if (customerRepository.existsByTenantIdAndEmail(requiredTenantId, requiredEmail)) {
             throw customerConflict();
         }
 
         Instant now = Instant.now();
         CustomerEntity customer = new CustomerEntity();
         customer.setId(UUID.randomUUID());
-        customer.setTenantId(tenantId);
-        customer.setEmail(email);
-        customer.setName(name);
-        customer.setExternalRef(externalRef);
+        customer.setTenantId(requiredTenantId);
+        customer.setEmail(requiredEmail);
+        customer.setName(requiredName);
+        customer.setExternalRef(requiredExternalRef);
         customer.setStatus(CustomerStatus.ACTIVE);
         customer.setCreatedAt(now);
         customer.setUpdatedAt(now);
