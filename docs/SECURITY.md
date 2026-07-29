@@ -5,7 +5,7 @@
 1. 只有网关发布到宿主机，业务服务端口不映射。
 2. 网关只接受显式路由，不启用服务发现动态代理。
 3. `/internal-api/**` 没有网关路由，只在容器网络内可达。
-4. 管理端、控制台与开放接口前缀由网关统一校验访问令牌。
+4. 管理端与控制台前缀由网关校验访问令牌；开放接口校验 API Key 与请求签名。
 5. 调用者头 `X-BareZen-User-Id`、`X-BareZen-Roles`、`X-BareZen-Permissions`
    在校验后重写，客户端伪造会被移除。
 6. 服务间调用使用内部令牌头 `X-BareZen-Internal-Token`；
@@ -18,6 +18,19 @@
 3. 登出撤销刷新令牌，重复调用幂等。
 4. 密码使用 BCrypt 保存，按 UTF-8 字节数限制在 72 字节内。
 5. 登录失败统一返回 401，不区分邮箱不存在与密码错误。
+
+### 2.1 开放 API 签名
+
+1. 创建应用与轮换 Key 时返回一次 API Key 与签名密钥；数据库只保存 Key 的
+   SHA-256 哈希，签名密钥需要参与 HMAC，按原文保存。
+2. 新应用的每次开放 API 请求必须携带 `X-BareZen-Timestamp`、
+   `X-BareZen-Nonce`、`X-BareZen-Signature`。签名串为：
+   `METHOD\nPATH\nTIMESTAMP\nNONCE\nSHA256(BODY)`，使用签名密钥做
+   HMAC-SHA-256。
+3. 时间戳只接受前后 300 秒；Nonce 为 8 到 64 位字母、数字、下划线或连字符，
+   同一应用 600 秒内只能使用一次；请求体上限 1 MB。
+4. 签名缺失、格式错误、时间戳过期、Nonce 重放或摘要不匹配统一返回 401。
+5. 旧应用没有签名密钥时仍只按 API Key 认证；轮换 Key 后自动要求签名。
 
 ## 3. 启动守卫
 
@@ -54,7 +67,7 @@
    （纵深防御）：
    - Webhook 出站只允许 443/80 端口，网络出口禁止访问容器网络与内网网段；
    - 生产集群内不部署内网 DNS 记录供 Webhook 域名解析。
-3. 签名使用 HMAC-SHA256，覆盖时间戳、事件 ID、事件类型与 payload。
+3. 签名使用 HMAC-SHA-256，覆盖时间戳、事件 ID、事件类型与 payload。
 4. 接收方必须校验签名与时间窗，拒绝过期请求。
 5. 失败投递按退避重试，超过上限进入 `EXHAUSTED` 或死信队列。
 
@@ -74,10 +87,10 @@
    `barezen.gateway.client-address.trusted-proxies`（逗号分隔）；只有受信代理
    转发的第一个 `X-Forwarded-For` 值会被采用，且必须是合法 IP 字面量。
    未配置受信代理时记录的是负载均衡地址。
-4. 手工支付渠道在生产 profile 默认关闭（`barezen.payments.manual.enabled=false`）。
-5. 各服务内部控制方法用 `@RequiresPermission` 声明权限点，`PermissionInterceptor`
+5. 手工支付渠道在生产 profile 默认关闭（`barezen.payments.manual.enabled=false`）。
+6. 各服务内部控制方法用 `@RequiresPermission` 声明权限点，`PermissionInterceptor`
    校验网关写入的 `X-BareZen-Permissions`；认证关闭（dev）时跳过校验。
-6. 内部服务互调携带 `X-BareZen-Internal-Token`：令牌匹配时跳过权限点校验，
+7. 内部服务互调携带 `X-BareZen-Internal-Token`：令牌匹配时跳过权限点校验，
    避免开启认证后服务间调用被拒绝。生产必须设置同一令牌。
 
 ## 8. 已知风险
@@ -91,6 +104,8 @@
 5. 内部令牌为静态共享密钥，没有轮换机制；服务间调用信任容器网络。
 6. 网关限流是单实例内存实现。多网关实例部署时各实例独立计数，
    需要共享限流存储（如 Redis）才能得到全局配额；当前 compose 只运行一个网关实例。
+7. 开放 API 签名密钥明文保存在 `applications.api_secret`，需要数据库访问控制
+   与备份加密；Nonce 去重同样是单实例内存实现，多网关实例部署时需要共享存储。
 
 ## 9. 报告问题
 

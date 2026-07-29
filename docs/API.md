@@ -265,12 +265,60 @@
 | GET | `/open-api/v1/invoices?customerId=` | 查询当前租户账单 |
 | GET | `/open-api/v1/entitlements?customerId=` | 查询当前租户权益 |
 
-开放 API 使用应用 API Key，创建应用时返回一次明文，之后只显示前缀。
+开放 API 使用应用 API Key 与请求签名。创建应用和轮换 Key 时返回一次
+`apiKey` 与 `apiSecret` 明文，之后只显示 `apiKeyPrefix`。
+
+新应用的每次请求必须携带：
+
+| 请求头 | 说明 |
+|---|---|
+| `X-Api-Key` | 应用 API Key |
+| `X-BareZen-Timestamp` | Unix 秒，只接受前后 300 秒 |
+| `X-BareZen-Nonce` | 8 到 64 位字母、数字、下划线或连字符，同一应用 600 秒内只能用一次 |
+| `X-BareZen-Signature` | 64 位小写十六进制 HMAC-SHA-256 签名 |
+
+签名串为五行，使用换行分隔：
+
+```text
+METHOD
+PATH（含原始查询串）
+TIMESTAMP
+NONCE
+SHA256(BODY) 的十六进制
+```
+
+签名值：
+
+```text
+hex(HMAC-SHA-256(apiSecret, 签名串))
+```
+
+请求体上限 1 MB；空请求体使用空串的 SHA-256。签名缺失、格式错误、时间戳
+过期、Nonce 重放或摘要不匹配统一返回 401。旧应用没有 `apiSecret` 时仍只按
+API Key 认证；轮换 Key 后自动要求签名。
+
+签名示例（GET，无请求体）：
+
+```bash
+TS=$(date +%s)
+NONCE="nonce123456789"
+EMPTY=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+CANON=$(printf 'GET\n/open-api/v1/me\n%s\n%s\n%s' "$TS" "$NONCE" "$EMPTY")
+SIG=$(printf '%s' "$CANON" | openssl dgst -sha256 -hmac "$SECRET" -hex \
+  | sed 's/^.*= //')
+curl -H "X-Api-Key: $API_KEY" \
+  -H "X-BareZen-Timestamp: $TS" \
+  -H "X-BareZen-Nonce: $NONCE" \
+  -H "X-BareZen-Signature: $SIG" \
+  http://127.0.0.1:8080/open-api/v1/me
+```
+
 开放 API 列表接口支持 `page`、`size`，响应头返回 `X-Total-Count`、`X-Page`、`X-Page-Size`。
 
 开放 API 的 Key 校验调用租户服务：Key 不存在返回 401；租户服务 403、5xx、
 超时或连接失败返回 503（`COMMON_SERVICE_UNAVAILABLE`），与无效 Key 区分，
 避免下游抖动被静默折叠成全部接口未认证。网关生产启动要求 `barezen.security.internal-token`。
+签名校验在网关完成，Nonce 去重是单实例内存实现；多网关实例部署时需要共享存储。
 
 用量聚合的归属校验：计量项不存在或不属于当前租户时返回 404。
 两种情况返回同一种「资源不存在」，`details` 同时包含 `meterId` 与 `customerId`，
