@@ -11,6 +11,8 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -30,6 +32,17 @@ public class OpenUsageController {
     public OpenUsageController(UsageService usageService, MeterRepository meterRepository) {
         this.usageService = usageService;
         this.meterRepository = meterRepository;
+    }
+
+    /**
+     * 在当前 API Key 所属租户下上报用量事件。
+     */
+    @PostMapping("/records")
+    public ApiResponse<UsageEventView> recordEvent(
+            @RequestHeader("X-BareZen-Tenant-Id") String tenantId,
+            @RequestBody CreateUsageEventRequest request) {
+        return ApiResponse.ok(usageService.recordEventForTenant(
+                parseUuid(tenantId), request));
     }
 
     @GetMapping("/aggregate")

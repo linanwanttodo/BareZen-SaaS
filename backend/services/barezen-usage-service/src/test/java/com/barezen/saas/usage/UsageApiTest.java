@@ -484,6 +484,34 @@ class UsageApiTest {
         assertEquals("COMMON_NOT_FOUND", errorOf(response.body()).get("code"));
     }
 
+    @Test
+    void openApiRecordsUsageScopedToKeyTenant() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String meterId = createMeter(tenantId, "open-record");
+        UUID customerId = UUID.randomUUID();
+        String idempotencyKey = "idem-" + UUID.randomUUID();
+        String body = eventBody(meterId, customerId, 5L,
+                Instant.now().minus(Duration.ofMinutes(5)), idempotencyKey, null);
+
+        HttpResponse<String> created = postWithTenant(
+                OPEN_BASE + "/records", tenantId, body);
+
+        assertEquals(200, created.statusCode(), created.body());
+        Map<String, Object> data = dataOf(created.body());
+        assertEquals(meterId, data.get("meterId"));
+        assertEquals(customerId.toString(), data.get("customerId"));
+        assertEquals(5L, numberValue(data.get("quantity")));
+
+        HttpResponse<String> replay = postWithTenant(
+                OPEN_BASE + "/records", tenantId, body);
+        assertEquals(200, replay.statusCode(), replay.body());
+        assertEquals(data.get("id"), dataOf(replay.body()).get("id"));
+
+        HttpResponse<String> otherTenant = postWithTenant(
+                OPEN_BASE + "/records", UUID.randomUUID(), body);
+        assertEquals(404, otherTenant.statusCode(), otherTenant.body());
+    }
+
     private String createEvent(String meterId, UUID customerId, long quantity,
                                Instant occurredAt) throws Exception {
         HttpResponse<String> response = post(BASE + "/events",
@@ -525,6 +553,18 @@ class UsageApiTest {
                 .timeout(Duration.ofSeconds(10))
                 .header(TENANT_HEADER, tenantId.toString())
                 .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> postWithTenant(String path, UUID tenantId, String body)
+            throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .header(TENANT_HEADER, tenantId.toString())
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                 .build();
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
     }

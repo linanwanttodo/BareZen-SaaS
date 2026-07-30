@@ -94,6 +94,20 @@ public class UsageService {
     }
 
     /**
+     * 在指定租户下上报用量事件。计量项必须属于该租户。
+     */
+    public UsageEventView recordEventForTenant(UUID tenantId, CreateUsageEventRequest request) {
+        UUID requiredTenantId = requireId(tenantId, "tenantId", "租户 ID");
+        UUID meterId = requireId(request == null ? null : request.meterId(),
+                "meterId", "计量项 ID");
+        MeterEntity meter = requireMeter(meterId);
+        if (!meter.getTenantId().equals(requiredTenantId)) {
+            throw meterNotFound();
+        }
+        return recordEvent(request);
+    }
+
+    /**
      * 上报用量事件。同幂等键重复上报时返回已有事件。
      *
      * <p>并发同键上报时，写入事务以独立短事务提交；唯一约束冲突后回查已有事件，
