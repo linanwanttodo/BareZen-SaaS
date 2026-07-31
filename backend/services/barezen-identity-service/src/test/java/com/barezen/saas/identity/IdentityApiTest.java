@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.barezen.saas.identity.auth.JwtClaims;
 import com.barezen.saas.identity.auth.JwtService;
+import com.barezen.saas.identity.auth.VerificationMail;
+import com.barezen.saas.identity.auth.VerificationNotifier;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -15,10 +17,15 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -45,6 +52,7 @@ import tools.jackson.databind.json.JsonMapper;
                 "management.server.port=0",
                 "barezen.security.trust-incoming-trace-parent=false"
         })
+@Import(IdentityApiTest.RecordingNotifierConfig.class)
 class IdentityApiTest {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
@@ -59,12 +67,15 @@ class IdentityApiTest {
     @Autowired
     private JwtService jwtService;
 
+    @Autowired
+    private RecordingVerificationNotifier verificationNotifier;
+
     @Test
     void createsUserAndReturnsSafeView() throws Exception {
         String email = uniqueEmail("create");
 
         HttpResponse<String> response = post("/internal-api/v1/identity/users",
-                createUserBody(email, "Passw0rd!"));
+                createUserBody(email, "Passw0rd1"));
 
         assertEquals(200, response.statusCode(), response.body());
         Map<String, Object> data = dataOf(response.body());
@@ -81,10 +92,10 @@ class IdentityApiTest {
     void duplicateEmailReturnsConflict() throws Exception {
         String email = uniqueEmail("duplicate");
         assertEquals(200, post("/internal-api/v1/identity/users",
-                createUserBody(email, "Passw0rd!")).statusCode());
+                createUserBody(email, "Passw0rd1")).statusCode());
 
         HttpResponse<String> second = post("/internal-api/v1/identity/users",
-                createUserBody(email.toUpperCase(), "Passw0rd!"));
+                createUserBody(email.toUpperCase(), "Passw0rd1"));
 
         assertEquals(409, second.statusCode(), second.body());
         Map<String, Object> error = errorOf(second.body());
@@ -270,10 +281,10 @@ class IdentityApiTest {
     void recordsLoginAttemptsAndLocksAfterRepeatedFailures() throws Exception {
         String email = uniqueEmail("lock");
         assertEquals(200, post("/internal-api/v1/identity/users",
-                createUserBody(email, "Passw0rd!")).statusCode());
+                createUserBody(email, "Passw0rd1")).statusCode());
 
         HttpResponse<String> ok = post("/platform-api/v1/auth/login",
-                credentialsBody(email, "Passw0rd!"));
+                credentialsBody(email, "Passw0rd1"));
         assertEquals(200, ok.statusCode(), ok.body());
         String userId = (String) dataOf(ok.body()).get("userId");
 
@@ -290,7 +301,7 @@ class IdentityApiTest {
         }
 
         HttpResponse<String> locked = post("/platform-api/v1/auth/login",
-                credentialsBody(email, "Passw0rd!"));
+                credentialsBody(email, "Passw0rd1"));
         assertEquals(401, locked.statusCode(), locked.body());
         assertEquals("登录尝试过多，请稍后再试", errorOf(locked.body()).get("message"));
 
@@ -350,7 +361,7 @@ class IdentityApiTest {
     void getsUserByIdAndEmailWithoutPassword() throws Exception {
         String email = uniqueEmail("get");
         Map<String, Object> created = dataOf(post("/internal-api/v1/identity/users",
-                createUserBody(email, "Passw0rd!")).body());
+                createUserBody(email, "Passw0rd1")).body());
         String userId = (String) created.get("id");
 
         HttpResponse<String> byId = get("/internal-api/v1/identity/users/" + userId);
@@ -388,6 +399,75 @@ class IdentityApiTest {
         Map<String, Object> record = (Map<String, Object>) list.get(0);
         assertEquals(forwardedFor, record.get("ipAddress"), records.body());
         assertEquals(userAgent.substring(0, 300), record.get("userAgent"), records.body());
+    }
+
+    @Test
+    void registersPendingUserAndVerifiesEmail() throws Exception {
+        String email = uniqueEmail("register");
+        HttpResponse<String> register = post("/platform-api/v1/auth/register",
+                registerBody(email, "Passw0rd1", "New Developer"));
+
+        assertEquals(200, register.statusCode(), register.body());
+        assertEquals("如果邮箱可用，验证邮件已发送",
+                dataOf(register.body()).get("message"));
+        String token = verificationNotifier.tokenFor(email);
+        assertNotNull(token, "注册应生成验证令牌");
+
+        assertEquals(401, post("/platform-api/v1/auth/login",
+                credentialsBody(email, "Passw0rd1")).statusCode());
+
+        HttpResponse<String> verify = post("/platform-api/v1/auth/verify-email",
+                MAPPER.writeValueAsString(Map.of("token", token)));
+        assertEquals(200, verify.statusCode(), verify.body());
+
+        assertEquals(200, post("/platform-api/v1/auth/login",
+                credentialsBody(email, "Passw0rd1")).statusCode());
+
+        HttpResponse<String> replay = post("/platform-api/v1/auth/verify-email",
+                MAPPER.writeValueAsString(Map.of("token", token)));
+        assertEquals(400, replay.statusCode(), replay.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(replay.body()).get("code"));
+    }
+
+    @Test
+    void registerExistingActiveEmailKeepsAccountAndSendsNoMail() throws Exception {
+        String email = uniqueEmail("active");
+        assertEquals(200, post("/internal-api/v1/identity/users",
+                createUserBody(email, "Passw0rd1")).statusCode());
+
+        HttpResponse<String> register = post("/platform-api/v1/auth/register",
+                registerBody(email, "Passw0rd1", "Existing User"));
+
+        assertEquals(200, register.statusCode(), register.body());
+        assertFalse(verificationNotifier.seen(email));
+        assertEquals(200, post("/platform-api/v1/auth/login",
+                credentialsBody(email, "Passw0rd1")).statusCode());
+    }
+
+    @Test
+    void registeringPendingEmailAgainInvalidatesOldToken() throws Exception {
+        String email = uniqueEmail("resend");
+        post("/platform-api/v1/auth/register", registerBody(email, "Passw0rd1", "Resend"));
+        String firstToken = verificationNotifier.tokenFor(email);
+        post("/platform-api/v1/auth/register", registerBody(email, "Passw0rd1", "Resend"));
+        String secondToken = verificationNotifier.tokenFor(email);
+
+        assertNotNull(firstToken);
+        assertNotNull(secondToken);
+        assertFalse(firstToken.equals(secondToken));
+        assertEquals(400, post("/platform-api/v1/auth/verify-email",
+                MAPPER.writeValueAsString(Map.of("token", firstToken))).statusCode());
+        assertEquals(200, post("/platform-api/v1/auth/verify-email",
+                MAPPER.writeValueAsString(Map.of("token", secondToken))).statusCode());
+    }
+
+    @Test
+    void invalidVerificationTokenReturnsInvalidArgument() throws Exception {
+        HttpResponse<String> response = post("/platform-api/v1/auth/verify-email",
+                MAPPER.writeValueAsString(Map.of("token", "not-a-token")));
+
+        assertEquals(400, response.statusCode(), response.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(response.body()).get("code"));
     }
 
     private HttpResponse<String> post(String path, String body) throws Exception {
@@ -453,6 +533,13 @@ class IdentityApiTest {
                 "password", password));
     }
 
+    private static String registerBody(String email, String password, String displayName) {
+        return MAPPER.writeValueAsString(Map.of(
+                "email", email,
+                "password", password,
+                "displayName", displayName));
+    }
+
     private static Map<String, Object> dataOf(String body) {
         Map<String, Object> root = parse(body);
         @SuppressWarnings("unchecked")
@@ -472,5 +559,33 @@ class IdentityApiTest {
     private static Map<String, Object> parse(String body) {
         return MAPPER.readValue(body, new TypeReference<Map<String, Object>>() {
         });
+    }
+
+    @TestConfiguration
+    static class RecordingNotifierConfig {
+
+        @Bean
+        @Primary
+        RecordingVerificationNotifier recordingVerificationNotifier() {
+            return new RecordingVerificationNotifier();
+        }
+    }
+
+    static class RecordingVerificationNotifier implements VerificationNotifier {
+
+        private final Map<String, String> tokens = new ConcurrentHashMap<>();
+
+        @Override
+        public void send(VerificationMail mail) {
+            tokens.put(mail.email(), mail.token());
+        }
+
+        String tokenFor(String email) {
+            return tokens.get(email);
+        }
+
+        boolean seen(String email) {
+            return tokens.containsKey(email);
+        }
     }
 }

@@ -32,6 +32,7 @@ services:
   identity-service:
     environment:
       <<: *prod-env
+      BAREZEN_IDENTITY_VERIFICATION_BASE_URL: ${BAREZEN_IDENTITY_VERIFICATION_BASE_URL:?set in .env}
 
   tenant-service:
     environment:

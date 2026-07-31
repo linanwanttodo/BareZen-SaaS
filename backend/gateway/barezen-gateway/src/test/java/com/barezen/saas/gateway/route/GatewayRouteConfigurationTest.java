@@ -76,6 +76,8 @@ class GatewayRouteConfigurationTest {
         assertTrue(routes.stream().anyMatch(route -> "open-subscription-subscriptions".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "identity-auth-refresh".equals(route.getId())));
         assertTrue(routes.stream().anyMatch(route -> "identity-auth-logout".equals(route.getId())));
+        assertTrue(routes.stream().anyMatch(route -> "identity-auth-register".equals(route.getId())));
+        assertTrue(routes.stream().anyMatch(route -> "identity-auth-verify-email".equals(route.getId())));
     }
 
     @Test

@@ -47,6 +47,8 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     private static final String OPEN_API_PREFIX = "/open-api/";
     private static final List<String> PUBLIC_PATHS = List.of(
             "/platform-api/v1/auth/login",
+            "/platform-api/v1/auth/register",
+            "/platform-api/v1/auth/verify-email",
             "/platform-api/v1/system/environment");
 
     private final BareZenSecurityProperties securityProperties;

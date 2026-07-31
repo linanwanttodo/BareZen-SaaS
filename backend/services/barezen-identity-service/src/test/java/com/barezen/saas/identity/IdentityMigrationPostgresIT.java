@@ -55,7 +55,8 @@ class IdentityMigrationPostgresIT {
     void migrationScriptsApplyAndBootstrapPlatformAdmin() throws Exception {
         MigrateResult first = flyway("migration_core",
                 "filesystem:" + dbRoot() + "/migration").migrate();
-        assertEquals(3, first.migrationsExecuted, "生产迁移路径应有 V1/V3/V6 三个脚本");
+        assertEquals(4, first.migrationsExecuted,
+                "生产迁移路径应有 V1/V3/V6/V7 四个脚本");
 
         try (Connection connection = POSTGRES.createConnection("")) {
             try (PreparedStatement role = connection.prepareStatement("select id from migration_core.roles where code = ?")) {
@@ -95,8 +96,8 @@ class IdentityMigrationPostgresIT {
                 "filesystem:" + dbRoot() + "/migration",
                 "filesystem:" + dbRoot() + "/seed").migrate();
 
-        assertEquals(6, result.migrationsExecuted,
-                "迁移与种子共用版本号空间，六个脚本应全部应用");
+        assertEquals(7, result.migrationsExecuted,
+                "迁移与种子共用版本号空间，七个脚本应全部应用");
         try (Connection connection = POSTGRES.createConnection("")) {
             try (PreparedStatement role = connection.prepareStatement("select count(*) from migration_seed.roles where code = ?")) {
                 role.setString(1, "ADMIN");

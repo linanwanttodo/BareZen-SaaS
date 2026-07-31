@@ -63,7 +63,13 @@ barezen:
     authentication-enabled: ${BAREZEN_SECURITY_AUTH_ENABLED:false}
     internal-token: ${BAREZEN_INTERNAL_TOKEN:}
     trust-incoming-trace-parent: ${BAREZEN_SECURITY_TRUST_INCOMING_TRACE:false}
+  clients:
+    notification:
+      base-url: ${BAREZEN_CLIENTS_NOTIFICATION_BASE_URL:http://127.0.0.1:8090}
   identity:
+    verification:
+      enabled: ${BAREZEN_IDENTITY_VERIFICATION_ENABLED:true}
+      base-url: ${BAREZEN_IDENTITY_VERIFICATION_BASE_URL:http://127.0.0.1:5131}
     # 未配置时启动失败；dev 默认值只写在 application-dev.yml
     jwt-secret: ${BAREZEN_IDENTITY_JWT_SECRET:}
     issuer: ${BAREZEN_IDENTITY_JWT_ISSUER:barezen-identity}

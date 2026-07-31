@@ -1,6 +1,8 @@
 package com.barezen.saas.identity.web;
 
 import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.identity.auth.RegistrationService;
+import com.barezen.saas.identity.auth.VerificationNotifier;
 import com.barezen.saas.identity.user.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -21,9 +23,28 @@ public class AuthController {
     private static final int MAX_ADDRESS_LENGTH = 64;
 
     private final UserService userService;
+    private final RegistrationService registrationService;
+    private final VerificationNotifier verificationNotifier;
 
-    public AuthController(UserService userService) {
+    public AuthController(UserService userService,
+                          RegistrationService registrationService,
+                          VerificationNotifier verificationNotifier) {
         this.userService = userService;
+        this.registrationService = registrationService;
+        this.verificationNotifier = verificationNotifier;
+    }
+
+    @PostMapping("/register")
+    public ApiResponse<RegisterResponse> register(
+            @Valid @RequestBody RegisterRequest request) {
+        registrationService.register(request).ifPresent(verificationNotifier::send);
+        return ApiResponse.ok(new RegisterResponse("如果邮箱可用，验证邮件已发送"));
+    }
+
+    @PostMapping("/verify-email")
+    public ApiResponse<Void> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        registrationService.verifyEmail(request.token());
+        return ApiResponse.ok(null);
     }
 
     @PostMapping("/login")

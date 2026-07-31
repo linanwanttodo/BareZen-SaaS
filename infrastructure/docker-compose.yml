@@ -200,6 +200,8 @@ services:
       BAREZEN_DB_URL: jdbc:postgresql://postgres:5432/identity_db
       BAREZEN_DB_USERNAME: identity_user
       BAREZEN_DB_PASSWORD: ${BAREZEN_DB_PASSWORD:?set in .env}
+      BAREZEN_CLIENTS_NOTIFICATION_BASE_URL: "http://notification-service:8080"
+      BAREZEN_IDENTITY_VERIFICATION_BASE_URL: ${BAREZEN_IDENTITY_VERIFICATION_BASE_URL:-http://127.0.0.1:5131}
       BAREZEN_IDENTITY_JWT_SECRET: ${BAREZEN_JWT_SECRET:?set in .env}
     depends_on:
       postgres:

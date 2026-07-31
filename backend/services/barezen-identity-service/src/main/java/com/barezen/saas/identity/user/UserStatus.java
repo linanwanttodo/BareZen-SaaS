@@ -6,5 +6,6 @@ package com.barezen.saas.identity.user;
 public enum UserStatus {
 
     ACTIVE,
+    PENDING_VERIFICATION,
     DISABLED
 }
