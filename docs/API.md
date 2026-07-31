@@ -259,11 +259,18 @@
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/open-api/v1/me` | 返回当前租户与应用 ID |
+| POST | `/open-api/v1/customers` | 在当前租户下创建客户，邮箱重复返回 409 |
+| POST | `/open-api/v1/checkout/sessions` | 在当前租户下创建结账会话 |
+| POST | `/open-api/v1/usage/records` | 在当前租户下上报用量事件 |
 | GET | `/open-api/v1/customers/{id}` | 查询当前租户客户 |
 | GET | `/open-api/v1/subscriptions?customerId=` | 查询当前租户客户订阅 |
 | GET | `/open-api/v1/usage/aggregate` | 查询当前租户用量聚合 |
 | GET | `/open-api/v1/invoices?customerId=` | 查询当前租户账单 |
 | GET | `/open-api/v1/entitlements?customerId=` | 查询当前租户权益 |
+
+写接口的租户一律来自 API Key 上下文，请求体不接受 `tenantId`；客户与计量项
+必须属于当前租户。创建结账会话时客户不匹配返回 404，停用客户返回 409。
+用量上报按 `(meterId, idempotencyKey)` 去重，重复上报返回同一事件。
 
 开放 API 使用应用 API Key 与请求签名。创建应用和轮换 Key 时返回一次
 `apiKey` 与 `apiSecret` 明文，之后只显示 `apiKeyPrefix`。

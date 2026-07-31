@@ -145,6 +145,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 106 | [106-full-system-audit-fixes.md](106-full-system-audit-fixes.md) | 全系统审计修复 | 已提交 |
 | 107 | [107-go-live-hardening.md](107-go-live-hardening.md) | 上线前最后三项加固 | 已提交 |
 | 108 | [108-open-api-signature.md](108-open-api-signature.md) | 开放 API 请求签名与密钥 | 已提交 |
+| 109 | [109-open-api-write-paths.md](109-open-api-write-paths.md) | 开放 API 客户、结账与用量写路径 | 已提交 |
 
 ## 4. 教程结构
 
