@@ -109,6 +109,8 @@
 | POST | `/platform-api/v1/auth/login` | 登录，返回访问令牌与刷新令牌 |
 | POST | `/platform-api/v1/auth/refresh` | 刷新令牌轮换 |
 | POST | `/platform-api/v1/auth/logout` | 撤销刷新令牌 |
+| POST | `/platform-api/v1/auth/register` | 公开注册，创建待验证用户并发送验证邮件 |
+| POST | `/platform-api/v1/auth/verify-email` | 消费验证令牌并激活用户 |
 | GET | `/platform-api/v1/system/environment` | 环境名称、API 基址、文档地址 |
 | GET | `/platform-api/v1/system/services` | 各服务健康状态 |
 
