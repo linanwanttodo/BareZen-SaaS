@@ -1,7 +1,10 @@
 package com.barezen.saas.gateway.security;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HexFormat;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -58,9 +61,19 @@ public class ApiKeyRateLimiter {
         if (perKeyPerMinute <= 0) {
             return true;
         }
-        // 只按 Key 分桶：同一应用从多个地址发起的请求共享配额
-        String keyBucket = KEY_PREFIX + Integer.toHexString(String.valueOf(apiKey).hashCode());
+        // 只按 Key 分桶：同一应用从多个地址发起的请求共享配额。
+        // 分桶用 Key 的 SHA-256，不同 Key 哈希碰撞会互相挤占配额，内存里也不保留明文 Key。
+        String keyBucket = KEY_PREFIX + bucketOf(apiKey);
         return record(keyBucket, perKeyPerMinute, now, threshold);
+    }
+
+    private static String bucketOf(String apiKey) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(apiKey.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception exception) {
+            throw new IllegalStateException("无法计算 Key 分桶哈希", exception);
+        }
     }
 
     private boolean record(String bucket, int limit, long now, long threshold) {
