@@ -481,7 +481,8 @@ class PaymentApiTest {
         String intentId = (String) dataOf(created.body()).get("id");
 
         HttpResponse<String> byId = get(BASE + "/intents/" + intentId);
-        HttpResponse<String> byKey = get(BASE + "/intents?idempotencyKey=" + key);
+        HttpResponse<String> byKey = get(BASE + "/intents?idempotencyKey=" + key
+                + "&tenantId=" + tenantId);
         HttpResponse<String> byCustomer = get(BASE + "/intents?customerId=" + customerId);
 
         assertEquals(200, byId.statusCode(), byId.body());
@@ -492,6 +493,24 @@ class PaymentApiTest {
         List<Map<String, Object>> listed = dataListOf(byCustomer.body());
         assertEquals(1, listed.size());
         assertEquals(intentId, listed.get(0).get("id"));
+    }
+
+    @Test
+    void sameIdempotencyKeyAllowedAcrossTenants() throws Exception {
+        String key = uniqueKey();
+        UUID firstTenant = UUID.randomUUID();
+        UUID secondTenant = UUID.randomUUID();
+
+        HttpResponse<String> first = post(BASE + "/intents",
+                intentBody(firstTenant, UUID.randomUUID(), 500L, "USD", key));
+        HttpResponse<String> second = post(BASE + "/intents",
+                intentBody(secondTenant, UUID.randomUUID(), 800L, "EUR", key));
+
+        assertEquals(200, first.statusCode(), first.body());
+        assertEquals(200, second.statusCode(), second.body());
+        assertEquals(firstTenant.toString(), dataOf(first.body()).get("tenantId"));
+        assertEquals(secondTenant.toString(), dataOf(second.body()).get("tenantId"));
+        assertFalse(dataOf(first.body()).get("id").equals(dataOf(second.body()).get("id")));
     }
 
     @Test

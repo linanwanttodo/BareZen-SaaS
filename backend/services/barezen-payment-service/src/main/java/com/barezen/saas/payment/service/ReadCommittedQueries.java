@@ -2,6 +2,7 @@ package com.barezen.saas.payment.service;
 
 import com.barezen.saas.payment.intent.PaymentIntentEntity;
 import com.barezen.saas.payment.intent.PaymentIntentRepository;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +23,8 @@ public class ReadCommittedQueries {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
-    public PaymentIntentEntity findRacedIntent(String idempotencyKey) {
-        return paymentIntentRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
+    public PaymentIntentEntity findRacedIntent(UUID tenantId, String idempotencyKey) {
+        return paymentIntentRepository
+                .findByTenantIdAndIdempotencyKey(tenantId, idempotencyKey).orElse(null);
     }
 }

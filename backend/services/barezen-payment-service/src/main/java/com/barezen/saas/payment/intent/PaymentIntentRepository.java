@@ -18,7 +18,11 @@ import org.springframework.data.repository.query.Param;
  */
 public interface PaymentIntentRepository extends JpaRepository<PaymentIntentEntity, UUID> {
 
-    Optional<PaymentIntentEntity> findByIdempotencyKey(String idempotencyKey);
+    /**
+     * 幂等键在租户内唯一，查询必须携带租户。
+     */
+    Optional<PaymentIntentEntity> findByTenantIdAndIdempotencyKey(
+            UUID tenantId, String idempotencyKey);
 
     Optional<PaymentIntentEntity> findByProviderReference(String providerReference);
 

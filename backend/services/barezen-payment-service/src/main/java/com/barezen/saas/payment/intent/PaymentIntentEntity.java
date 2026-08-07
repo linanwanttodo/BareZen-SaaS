@@ -6,6 +6,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -15,7 +16,9 @@ import java.util.UUID;
  * <p>租户、客户与订阅只按 ID 引用其他服务的数据，本服务不保存客户资料。</p>
  */
 @Entity
-@Table(name = "payment_intents")
+@Table(name = "payment_intents", uniqueConstraints = @UniqueConstraint(
+        name = "uk_payment_intents_tenant_key",
+        columnNames = {"tenant_id", "idempotency_key"}))
 public class PaymentIntentEntity {
 
     @Id
@@ -53,7 +56,7 @@ public class PaymentIntentEntity {
     @Column(name = "description", length = 200)
     private String description;
 
-    @Column(name = "idempotency_key", nullable = false, unique = true, length = 100)
+    @Column(name = "idempotency_key", nullable = false, length = 100)
     private String idempotencyKey;
 
     @Column(name = "created_at", nullable = false)

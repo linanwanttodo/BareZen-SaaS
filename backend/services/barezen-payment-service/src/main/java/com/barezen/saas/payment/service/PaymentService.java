@@ -86,7 +86,7 @@ public class PaymentService {
         }
 
         PaymentIntentEntity existing = paymentIntentRepository
-                .findByIdempotencyKey(idempotencyKey).orElse(null);
+                .findByTenantIdAndIdempotencyKey(tenantId, idempotencyKey).orElse(null);
         if (existing != null) {
             PaymentIntentEntity compatible = requireCompatible(existing, amount, currency);
             if (!compatible.getProvider().equals(provider)) {
@@ -117,7 +117,7 @@ public class PaymentService {
             paymentIntentRepository.saveAndFlush(intent);
         } catch (DataIntegrityViolationException exception) {
             // 唯一约束冲突已中止当前事务，回查先落库的记录必须在独立事务执行
-            PaymentIntentEntity raced = readCommitted.findRacedIntent(idempotencyKey);
+            PaymentIntentEntity raced = readCommitted.findRacedIntent(tenantId, idempotencyKey);
             if (raced == null) {
                 throw invalid("idempotencyKey", "幂等键冲突，请重试");
             }
@@ -154,12 +154,14 @@ public class PaymentService {
     }
 
     /**
-     * 按幂等键查询支付意图。
+     * 按租户与幂等键查询支付意图。
      */
     @Transactional(readOnly = true)
-    public PaymentIntentView findIntentByIdempotencyKey(String rawIdempotencyKey) {
+    public PaymentIntentView findIntentByIdempotencyKey(UUID tenantId, String rawIdempotencyKey) {
+        UUID requiredTenantId = requireId(tenantId, "tenantId");
         String idempotencyKey = PaymentRules.requireIdempotencyKey(rawIdempotencyKey);
-        return paymentIntentRepository.findByIdempotencyKey(idempotencyKey)
+        return paymentIntentRepository
+                .findByTenantIdAndIdempotencyKey(requiredTenantId, idempotencyKey)
                 .map(this::toView)
                 .orElseThrow(PaymentService::intentNotFound);
     }

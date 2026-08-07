@@ -79,8 +79,10 @@ public class InternalPaymentController {
     @GetMapping(value = "/intents", params = "idempotencyKey")
     @RequiresPermission("PAYMENT.READ")
     public ApiResponse<PaymentIntentView> findIntentByIdempotencyKey(
+            @RequestParam String tenantId,
             @RequestParam String idempotencyKey) {
-        return ApiResponse.ok(paymentService.findIntentByIdempotencyKey(idempotencyKey));
+        return ApiResponse.ok(paymentService.findIntentByIdempotencyKey(
+                parseUuid(tenantId, "租户 ID"), idempotencyKey));
     }
 
     @GetMapping(value = "/intents", params = "customerId")
