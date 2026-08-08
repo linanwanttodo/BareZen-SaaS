@@ -177,7 +177,7 @@
 |---|---|---|
 | POST | `/admin-api/v1/payments/intents` | 创建支付意图 |
 | GET | `/admin-api/v1/payments/intents/{id}` | 支付详情 |
-| GET | `/admin-api/v1/payments/intents?idempotencyKey=` | 按幂等键查询 |
+| GET | `/admin-api/v1/payments/intents?idempotencyKey=&tenantId=` | 按租户与幂等键查询 |
 | GET | `/admin-api/v1/payments/intents?customerId=` | 客户支付列表 |
 | POST | `/admin-api/v1/payments/intents/{id}/initiate` | 发起渠道支付，返回跳转地址 |
 | POST | `/admin-api/v1/payments/intents/{id}/sync` | 查询渠道支付结果 |

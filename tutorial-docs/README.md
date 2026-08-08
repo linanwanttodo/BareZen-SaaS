@@ -147,6 +147,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 108 | [108-open-api-signature.md](108-open-api-signature.md) | 开放 API 请求签名与密钥 | 已提交 |
 | 109 | [109-open-api-write-paths.md](109-open-api-write-paths.md) | 开放 API 客户、结账与用量写路径 | 已提交 |
 | 110 | [110-developer-registration.md](110-developer-registration.md) | 开发者注册与邮箱验证 | 已提交 |
+| 111 | [111-launch-hardening.md](111-launch-hardening.md) | 限流分桶、幂等键与迁移覆盖加固 | 已提交 |
 
 ## 4. 教程结构
 
