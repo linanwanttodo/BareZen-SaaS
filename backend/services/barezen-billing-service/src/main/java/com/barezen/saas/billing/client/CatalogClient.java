@@ -11,5 +11,5 @@ import java.util.UUID;
  */
 public interface CatalogClient {
 
-    Optional<CatalogCheckoutDetail> findCheckoutDetail(UUID planId, UUID priceId);
+    Optional<CatalogCheckoutDetail> findCheckoutDetail(UUID tenantId, UUID planId, UUID priceId);
 }

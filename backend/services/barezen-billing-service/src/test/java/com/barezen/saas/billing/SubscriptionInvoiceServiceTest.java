@@ -52,7 +52,7 @@ class SubscriptionInvoiceServiceTest {
         SubscriptionInvoiceCommand command = command();
         when(invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(any(), any()))
                 .thenReturn(Optional.empty());
-        when(catalogClient.findCheckoutDetail(command.planId(), command.priceId()))
+        when(catalogClient.findCheckoutDetail(any(), any(), any()))
                 .thenReturn(Optional.of(detail(true)));
         InvoiceView draft = mock(InvoiceView.class);
         when(draft.id()).thenReturn(UUID.randomUUID());
@@ -99,7 +99,7 @@ class SubscriptionInvoiceServiceTest {
         SubscriptionInvoiceCommand command = command();
         when(invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(any(), any()))
                 .thenReturn(Optional.empty());
-        when(catalogClient.findCheckoutDetail(command.planId(), command.priceId()))
+        when(catalogClient.findCheckoutDetail(any(), any(), any()))
                 .thenReturn(Optional.empty());
 
         assertThrows(BareZenException.class, () -> service.createForSubscription(command));
@@ -128,7 +128,7 @@ class SubscriptionInvoiceServiceTest {
                 Instant.parse("2026-12-01T00:00:00Z"), false);
         when(invoiceRepository.findFirstBySubscriptionIdAndPeriodStart(any(), any()))
                 .thenReturn(Optional.empty());
-        when(catalogClient.findCheckoutDetail(command.planId(), command.priceId()))
+        when(catalogClient.findCheckoutDetail(any(), any(), any()))
                 .thenReturn(Optional.of(detail(false)));
         InvoiceView draft = mock(InvoiceView.class);
         when(draft.id()).thenReturn(UUID.randomUUID());

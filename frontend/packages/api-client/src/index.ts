@@ -324,11 +324,12 @@ function authHeaders(accessToken?: string): Record<string, string> {
 
 export async function getProducts(
   apiBase: string,
+  tenantId: string,
   accessToken?: string,
   page = 0,
   size = 20,
 ): Promise<ProductView[]> {
-  const query = `?page=${page}&size=${size}`;
+  const query = `?tenantId=${encodeURIComponent(tenantId)}&page=${page}&size=${size}`;
   return requestPlatformApi<ProductView[]>(
     apiBase,
     `/admin-api/v1/catalog/products${query}`,
@@ -338,10 +339,13 @@ export async function getProducts(
 
 export async function createProduct(
   apiBase: string,
+  tenantId: string,
   request: { code: string; name: string; description?: string },
   accessToken?: string,
 ): Promise<ProductView> {
-  return requestPlatformApi<ProductView>(apiBase, "/admin-api/v1/catalog/products", {
+  return requestPlatformApi<ProductView>(
+    apiBase,
+    `/admin-api/v1/catalog/products?tenantId=${encodeURIComponent(tenantId)}`, {
     method: "POST",
     body: JSON.stringify(request),
     headers: authHeaders(accessToken),
@@ -350,36 +354,44 @@ export async function createProduct(
 
 export async function getProductDetail(
   apiBase: string,
+  tenantId: string,
   productId: string,
   accessToken?: string,
 ): Promise<ProductDetailView> {
   return requestPlatformApi<ProductDetailView>(
     apiBase,
-    `/admin-api/v1/catalog/products/${encodeURIComponent(productId)}/detail`,
+    `/admin-api/v1/catalog/products/${encodeURIComponent(productId)}/detail`
+      + `?tenantId=${encodeURIComponent(tenantId)}`,
     { headers: authHeaders(accessToken) },
   );
 }
 
 export async function createPlan(
   apiBase: string,
+  tenantId: string,
   productId: string,
   request: { code: string; name: string; billingInterval: string; intervalCount: number },
   accessToken?: string,
 ): Promise<{ id: string }> {
   return requestPlatformApi(
     apiBase,
-    `/admin-api/v1/catalog/products/${encodeURIComponent(productId)}/plans`,
+    `/admin-api/v1/catalog/products/${encodeURIComponent(productId)}/plans`
+      + `?tenantId=${encodeURIComponent(tenantId)}`,
     { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },
   );
 }
 
 export async function createPrice(
   apiBase: string,
+  tenantId: string,
   planId: string,
   request: { currency: string; unitAmount: number; type: string },
   accessToken?: string,
 ): Promise<PriceView> {
-  return requestPlatformApi<PriceView>(apiBase, `/admin-api/v1/catalog/plans/${encodeURIComponent(planId)}/prices`, {
+  return requestPlatformApi<PriceView>(
+    apiBase,
+    `/admin-api/v1/catalog/plans/${encodeURIComponent(planId)}/prices`
+      + `?tenantId=${encodeURIComponent(tenantId)}`, {
     method: "POST",
     body: JSON.stringify(request),
     headers: authHeaders(accessToken),

@@ -53,6 +53,8 @@ class CatalogApiTest {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
     private static final String BASE = "/internal-api/v1/catalog";
+    private static final String TENANT = "11111111-1111-4111-8111-111111111111";
+    private static final String OTHER_TENANT = "22222222-2222-4222-8222-222222222222";
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
@@ -459,6 +461,39 @@ class CatalogApiTest {
         assertEquals("COMMON_NOT_FOUND", errorOf(createPlan.body()).get("code"));
     }
 
+    @Test
+    void catalogIsIsolatedBetweenTenants() throws Exception {
+        String code = uniqueCode("p");
+        HttpResponse<String> created = post(BASE + "/products",
+                productBody(code, "Isolated Product"));
+        assertEquals(200, created.statusCode(), created.body());
+        String productId = (String) dataOf(created.body()).get("id");
+
+        HttpResponse<String> otherTenantProduct = get(BASE + "/products/" + productId
+                + "?tenantId=" + OTHER_TENANT);
+        HttpResponse<String> otherTenantList = get(BASE + "/products?tenantId=" + OTHER_TENANT);
+        HttpResponse<String> otherTenantCreate = post(BASE + "/products"
+                + "?tenantId=" + OTHER_TENANT, productBody(code, "Other Tenant Product"));
+
+        assertEquals(404, otherTenantProduct.statusCode(), otherTenantProduct.body());
+        assertEquals(200, otherTenantList.statusCode(), otherTenantList.body());
+        assertEquals(0, dataListOf(otherTenantList.body()).size(),
+                "其他租户不应看到本租户的产品");
+        assertEquals(200, otherTenantCreate.statusCode(),
+                "不同租户可以使用同一产品编码");    }
+
+    @Test
+    void priceOfAnotherTenantIsNotFound() throws Exception {
+        String planId = createPlan("Cross Tenant Price Product");
+        String priceId = createPrice(planId, "CNY", 6600);
+
+        HttpResponse<String> response = get(BASE + "/checkout-detail?planId=" + planId
+                + "&priceId=" + priceId + "&tenantId=" + OTHER_TENANT);
+
+        assertEquals(404, response.statusCode(), response.body());
+        assertEquals("COMMON_NOT_FOUND", errorOf(response.body()).get("code"));
+    }
+
     private String createProduct(String name) throws Exception {
         HttpResponse<String> response = post(BASE + "/products",
                 productBody(uniqueCode("p"), name));
@@ -488,7 +523,7 @@ class CatalogApiTest {
 
     private HttpResponse<String> post(String path, String body) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .uri(URI.create("http://127.0.0.1:" + serverPort + withTenant(path)))
                 .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -498,11 +533,21 @@ class CatalogApiTest {
 
     private HttpResponse<String> get(String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .uri(URI.create("http://127.0.0.1:" + serverPort + withTenant(path)))
                 .timeout(Duration.ofSeconds(10))
                 .GET()
                 .build();
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    /**
+     * 目录接口都按租户隔离，请求统一带上当前租户。
+     */
+    private static String withTenant(String path) {
+        if (path.contains("tenantId=")) {
+            return path;
+        }
+        return path.contains("?") ? path + "&tenantId=" + TENANT : path + "?tenantId=" + TENANT;
     }
 
     private static String uniqueCode(String prefix) {

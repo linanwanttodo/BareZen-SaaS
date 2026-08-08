@@ -1,6 +1,7 @@
 package com.barezen.saas.identity.auth;
 
 import com.barezen.saas.common.web.security.PermissionInterceptor;
+import com.barezen.saas.contracts.api.platform.PlatformTenant;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -25,8 +26,6 @@ public class NotificationVerificationNotifier implements VerificationNotifier {
 
     private static final Logger log =
             LoggerFactory.getLogger(NotificationVerificationNotifier.class);
-    private static final UUID PLATFORM_TENANT =
-            UUID.fromString("00000000-0000-0000-0000-0000000000f1");
     private static final String TEMPLATE_CODE = "identity-email-verification";
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
@@ -72,7 +71,7 @@ public class NotificationVerificationNotifier implements VerificationNotifier {
                     "verifyUrl", verifyUrl(mail.token())));
             MessageEnvelope created = restClient.post()
                     .uri("/internal-api/v1/notifications/messages")
-                    .body(new CreateMessage(PLATFORM_TENANT, mail.email(), TEMPLATE_CODE,
+                    .body(new CreateMessage(PlatformTenant.PLATFORM_TENANT_ID, mail.email(), TEMPLATE_CODE,
                             payload))
                     .retrieve()
                     .body(MessageEnvelope.class);

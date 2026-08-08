@@ -8,6 +8,7 @@ import java.util.UUID;
  */
 public record ProductView(
         UUID id,
+        UUID tenantId,
         String code,
         String name,
         String description,

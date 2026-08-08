@@ -56,11 +56,13 @@ public class CatalogClientConfiguration {
         }
 
         @Override
-        public Optional<CatalogCheckoutDetail> findCheckoutDetail(UUID planId, UUID priceId) {
+        public Optional<CatalogCheckoutDetail> findCheckoutDetail(UUID tenantId, UUID planId,
+                                                                  UUID priceId) {
             try {
                 CatalogEnvelope response = restClient.get()
                         .uri(uriBuilder -> uriBuilder
                                 .path("/internal-api/v1/catalog/checkout-detail")
+                                .queryParam("tenantId", tenantId)
                                 .queryParam("planId", planId)
                                 .queryParam("priceId", priceId)
                                 .build())

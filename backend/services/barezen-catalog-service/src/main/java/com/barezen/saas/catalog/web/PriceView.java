@@ -8,6 +8,7 @@ import java.util.UUID;
  */
 public record PriceView(
         UUID id,
+        UUID tenantId,
         UUID planId,
         String currency,
         long unitAmount,

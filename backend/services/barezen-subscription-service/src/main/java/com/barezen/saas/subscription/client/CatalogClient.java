@@ -11,5 +11,5 @@ public interface CatalogClient {
     /**
      * 查询结账展示数据。目录不可用或返回非成功响应时抛出 503 业务异常。
      */
-    CatalogCheckoutDetail findCheckoutDetail(UUID planId, UUID priceId);
+    CatalogCheckoutDetail findCheckoutDetail(UUID tenantId, UUID planId, UUID priceId);
 }

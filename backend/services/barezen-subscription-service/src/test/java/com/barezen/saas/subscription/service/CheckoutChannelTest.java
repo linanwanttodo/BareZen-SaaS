@@ -52,7 +52,7 @@ class CheckoutChannelTest {
                 new com.barezen.saas.subscription.web.CustomerView(UUID.randomUUID(),
                         UUID.randomUUID(), "buyer@example.com", "买家", null, "ACTIVE",
                         Instant.now(), Instant.now()));
-        when(catalogClient.findCheckoutDetail(planId, priceId))
+        when(catalogClient.findCheckoutDetail(any(), any(), any()))
                 .thenReturn(detail(planId, priceId));
         when(paymentClient.findByIdempotencyKey(anyString())).thenReturn(Optional.empty());
         PaymentIntent created = intent(session, "alipay", null);

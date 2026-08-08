@@ -8,6 +8,7 @@ import java.util.UUID;
  */
 public record PlanView(
         UUID id,
+        UUID tenantId,
         UUID productId,
         String code,
         String name,

@@ -11,9 +11,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
  */
 public interface ProductRepository extends JpaRepository<ProductEntity, UUID> {
 
-    Optional<ProductEntity> findByCode(String code);
+    Optional<ProductEntity> findByTenantIdAndCode(UUID tenantId, String code);
 
-    boolean existsByCode(String code);
+    boolean existsByTenantIdAndCode(UUID tenantId, String code);
 
-    Page<ProductEntity> findAllByOrderByCreatedAtDesc(Pageable pageable);
+    Page<ProductEntity> findByTenantIdOrderByCreatedAtDesc(UUID tenantId, Pageable pageable);
 }

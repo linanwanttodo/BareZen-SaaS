@@ -28,6 +28,9 @@ public class PlanEntity {
     @Column(name = "product_id", nullable = false)
     private UUID productId;
 
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
+
     @Column(name = "code", nullable = false, length = 50)
     private String code;
 
@@ -57,6 +60,14 @@ public class PlanEntity {
 
     public void setId(UUID id) {
         this.id = id;
+    }
+
+    public UUID getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(UUID tenantId) {
+        this.tenantId = tenantId;
     }
 
     public UUID getProductId() {

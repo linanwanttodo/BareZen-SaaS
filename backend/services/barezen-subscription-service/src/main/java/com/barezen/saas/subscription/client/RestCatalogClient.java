@@ -27,11 +27,12 @@ public class RestCatalogClient implements CatalogClient {
     }
 
     @Override
-    public CatalogCheckoutDetail findCheckoutDetail(UUID planId, UUID priceId) {
+    public CatalogCheckoutDetail findCheckoutDetail(UUID tenantId, UUID planId, UUID priceId) {
         try {
             ApiEnvelope<CatalogCheckoutDetail> envelope = restClient.get()
                     .uri(uriBuilder -> uriBuilder
                             .path("/internal-api/v1/catalog/checkout-detail")
+                            .queryParam("tenantId", tenantId)
                             .queryParam("planId", planId)
                             .queryParam("priceId", priceId)
                             .build())

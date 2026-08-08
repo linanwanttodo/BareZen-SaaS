@@ -11,14 +11,17 @@ import {
   createProduct,
   getProductDetail,
   getProducts,
+  getTenants,
 } from "@barezen/api-client";
-import type { ProductDetailView, ProductView } from "@barezen/shared-types";
+import type { ProductDetailView, ProductView, TenantView } from "@barezen/shared-types";
 import { PlatformApiError, formatMinorAmount, minorUnitFactor } from "@barezen/shared-utils";
 import { StateBlock, StatusLabel } from "@barezen/ui";
 import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const state = ref<"loading" | "ready" | "error">("loading");
+const tenants = ref<TenantView[]>([]);
+const tenantId = ref("");
 const products = ref<ProductView[]>([]);
 const productPage = ref(0);
 const productPageSize = 20;
@@ -48,7 +51,17 @@ function token(): string | undefined {
 async function load(): Promise<void> {
   state.value = "loading";
   try {
-    products.value = await getProducts(apiBase, token(), productPage.value, productPageSize);
+    if (!tenantId.value) {
+      tenants.value = await getTenants(apiBase, token());
+      tenantId.value = tenants.value[0]?.id ?? "";
+    }
+    if (!tenantId.value) {
+      products.value = [];
+      state.value = "ready";
+      return;
+    }
+    products.value = await getProducts(
+      apiBase, tenantId.value, token(), productPage.value, productPageSize);
     state.value = "ready";
     if (!planProductId.value && products.value.length > 0) {
       planProductId.value = products.value[0].id;
@@ -56,6 +69,14 @@ async function load(): Promise<void> {
   } catch {
     state.value = "error";
   }
+}
+
+async function changeTenant(): Promise<void> {
+  productPage.value = 0;
+  planProductId.value = "";
+  pricePlanId.value = "";
+  detail.value = null;
+  await load();
 }
 
 async function changeProductPage(delta: number): Promise<void> {
@@ -69,7 +90,7 @@ async function changeProductPage(delta: number): Promise<void> {
 
 async function showDetail(productId: string): Promise<void> {
   try {
-    detail.value = await getProductDetail(apiBase, productId, token());
+    detail.value = await getProductDetail(apiBase, tenantId.value, productId, token());
     if (detail.value.plans.length > 0) {
       pricePlanId.value = detail.value.plans[0].plan.id;
     }
@@ -84,6 +105,7 @@ async function submitProduct(): Promise<void> {
   try {
     await createProduct(
       apiBase,
+      tenantId.value,
       {
         code: productCode.value.trim(),
         name: productName.value.trim(),
@@ -113,6 +135,7 @@ async function submitPlan(): Promise<void> {
   try {
     await createPlan(
       apiBase,
+      tenantId.value,
       planProductId.value,
       {
         code: planCode.value.trim(),
@@ -148,6 +171,7 @@ async function submitPrice(): Promise<void> {
   try {
     await createPrice(
       apiBase,
+      tenantId.value,
       pricePlanId.value,
       {
         currency: priceCurrency.value.trim().toUpperCase(),
@@ -180,7 +204,19 @@ onMounted(load);
 <template>
   <section>
     <h1 class="page-title">产品目录</h1>
-    <p class="page-note">产品、套餐与价格保存在 catalog_db，价格单位为分。</p>
+    <p class="page-note">产品、套餐与价格保存在 catalog_db，价格单位为分；目录按租户隔离。</p>
+
+    <div class="catalog-toolbar">
+      <label class="catalog-toolbar__field">
+        <span>租户</span>
+        <select v-model="tenantId" required @change="changeTenant">
+          <option value="" disabled>选择租户</option>
+          <option v-for="tenant in tenants" :key="tenant.id" :value="tenant.id">
+            {{ tenant.name }}（{{ tenant.slug }}）
+          </option>
+        </select>
+      </label>
+    </div>
 
     <div class="catalog-grid">
       <form class="catalog-form" @submit.prevent="submitProduct">
@@ -309,6 +345,30 @@ onMounted(load);
   align-items: center;
   gap: var(--bz-space-3);
   margin-top: var(--bz-space-3);
+  font-size: var(--bz-text-sm);
+}
+
+.catalog-toolbar {
+  display: flex;
+  gap: var(--bz-space-3);
+  margin-bottom: var(--bz-space-4);
+}
+
+.catalog-toolbar__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bz-space-1);
+  font-size: var(--bz-text-sm);
+  color: var(--bz-color-text-secondary);
+}
+
+.catalog-toolbar__field select {
+  height: 34px;
+  min-width: 260px;
+  padding: 0 var(--bz-space-2);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-bg);
   font-size: var(--bz-text-sm);
 }
 

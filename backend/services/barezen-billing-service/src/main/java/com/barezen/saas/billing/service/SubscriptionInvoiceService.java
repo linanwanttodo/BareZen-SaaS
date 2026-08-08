@@ -70,7 +70,7 @@ public class SubscriptionInvoiceService {
             return Optional.of(billingService.findInvoiceById(existing.get().getId()));
         }
 
-        Optional<CatalogCheckoutDetail> detail = catalogClient.findCheckoutDetail(planId, priceId);
+        Optional<CatalogCheckoutDetail> detail = catalogClient.findCheckoutDetail(tenantId, planId, priceId);
         if (detail.isEmpty()) {
             // 目录不可用属于可恢复失败，交给消息重试或死信队列保留现场
             throw new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,

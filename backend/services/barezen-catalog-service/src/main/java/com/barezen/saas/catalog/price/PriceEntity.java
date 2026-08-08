@@ -27,6 +27,9 @@ public class PriceEntity {
     @Column(name = "plan_id", nullable = false)
     private UUID planId;
 
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
+
     @Column(name = "currency", nullable = false, length = 3)
     private String currency;
 
@@ -50,6 +53,14 @@ public class PriceEntity {
 
     public void setId(UUID id) {
         this.id = id;
+    }
+
+    public UUID getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(UUID tenantId) {
+        this.tenantId = tenantId;
     }
 
     public UUID getPlanId() {

@@ -57,7 +57,7 @@ class CheckoutReconciliationTest {
                 .thenReturn(Optional.of(intent(paymentIntentId, "SUCCEEDED")));
         when(subscriptionService.findSubscriptionByCheckoutSessionId(session.id()))
                 .thenReturn(Optional.empty());
-        when(catalogClient.findCheckoutDetail(session.planId(), session.priceId()))
+        when(catalogClient.findCheckoutDetail(any(), any(), any()))
                 .thenReturn(detail(session));
         SubscriptionView created = subscription(session);
         when(subscriptionService.completePaidCheckoutSession(eq(session.id()),
@@ -110,10 +110,10 @@ class CheckoutReconciliationTest {
                 .thenReturn(Optional.of(intent(UUID.randomUUID(), "SUCCEEDED")));
         when(subscriptionService.findSubscriptionByCheckoutSessionId(any()))
                 .thenReturn(Optional.empty());
-        when(catalogClient.findCheckoutDetail(eq(first.planId()), eq(first.priceId())))
+        when(catalogClient.findCheckoutDetail(any(), eq(first.planId()), eq(first.priceId())))
                 .thenThrow(new BareZenException(CommonErrorCode.SERVICE_UNAVAILABLE,
                         "目录服务暂时不可用", Map.of("service", "目录服务")));
-        when(catalogClient.findCheckoutDetail(eq(second.planId()), eq(second.priceId())))
+        when(catalogClient.findCheckoutDetail(any(), eq(second.planId()), eq(second.priceId())))
                 .thenReturn(detail(second));
         SubscriptionView created = subscription(second);
         when(subscriptionService.completePaidCheckoutSession(eq(second.id()),

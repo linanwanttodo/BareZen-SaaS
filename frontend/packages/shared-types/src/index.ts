@@ -107,6 +107,7 @@ export interface ApplicationAuditView {
  */
 export interface ProductView {
   id: string;
+  tenantId: string;
   code: string;
   name: string;
   description: string | null;
@@ -120,6 +121,7 @@ export interface ProductView {
  */
 export interface PlanView {
   id: string;
+  tenantId: string;
   productId: string;
   code: string;
   name: string;
@@ -135,6 +137,7 @@ export interface PlanView {
  */
 export interface PriceView {
   id: string;
+  tenantId: string;
   planId: string;
   currency: string;
   unitAmount: number;

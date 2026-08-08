@@ -65,12 +65,12 @@ public class CheckoutService {
         if (completed) {
             // 已完成会话只需要展示完成状态，目录不可用时降级为最小视图
             try {
-                detail = catalogClient.findCheckoutDetail(session.planId(), session.priceId());
+                detail = catalogClient.findCheckoutDetail(session.tenantId(), session.planId(), session.priceId());
             } catch (BareZenException exception) {
                 detail = null;
             }
         } else {
-            detail = catalogClient.findCheckoutDetail(session.planId(), session.priceId());
+            detail = catalogClient.findCheckoutDetail(session.tenantId(), session.planId(), session.priceId());
         }
         String customerEmail = subscriptionService.findCustomerById(session.customerId()).email();
         String subscriptionId = null;
@@ -133,7 +133,7 @@ public class CheckoutService {
         }
 
         CatalogCheckoutDetail detail = catalogClient.findCheckoutDetail(
-                session.planId(), session.priceId());
+                session.tenantId(), session.planId(), session.priceId());
         if (!detail.active() && !alreadySucceeded && !initiated) {
             throw new BareZenException(CommonErrorCode.CONFLICT,
                     "商品当前不可购买", Map.of("active", "产品或套餐或价格非 ACTIVE"));
@@ -240,7 +240,7 @@ public class CheckoutService {
             return false;
         }
         CatalogCheckoutDetail detail = catalogClient.findCheckoutDetail(
-                session.planId(), session.priceId());
+                session.tenantId(), session.planId(), session.priceId());
         CompleteCheckoutSessionRequest request = new CompleteCheckoutSessionRequest(
                 intent.get().id().toString(), detail.billingInterval(),
                 detail.intervalCount(), false);
@@ -290,7 +290,7 @@ public class CheckoutService {
                     Map.of("paymentReference", "支付意图与订阅客户不一致"));
         }
         CatalogCheckoutDetail detail = catalogClient.findCheckoutDetail(
-                subscription.planId(), subscription.priceId());
+                subscription.tenantId(), subscription.planId(), subscription.priceId());
         if (!detail.currency().equalsIgnoreCase(intent.currency())
                 || detail.unitAmount() != intent.amount()) {
             throw new BareZenException(CommonErrorCode.CONFLICT,

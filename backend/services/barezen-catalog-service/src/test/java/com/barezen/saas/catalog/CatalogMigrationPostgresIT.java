@@ -48,7 +48,7 @@ class CatalogMigrationPostgresIT {
     void migrationScriptsApplyAndCreateActivePriceUniqueIndex() throws Exception {
         MigrateResult first = flyway("catalog_migration",
                 "filesystem:" + dbRoot() + "/migration").migrate();
-        assertEquals(3, first.migrationsExecuted, "生产迁移路径应有 V1/V3/V4 三个脚本");
+        assertEquals(4, first.migrationsExecuted, "生产迁移路径应有 V1/V3/V4/V5 四个脚本");
 
         try (Connection connection = POSTGRES.createConnection("")) {
             try (PreparedStatement index = connection.prepareStatement(
@@ -76,12 +76,23 @@ class CatalogMigrationPostgresIT {
     }
 
     @Test
-    void migrationWithDevSeedsAppliesTogether() {
+    void migrationWithDevSeedsAppliesTogether() throws Exception {
         MigrateResult result = flyway("catalog_seed",
                 "filesystem:" + dbRoot() + "/migration",
                 "filesystem:" + dbRoot() + "/seed").migrate();
 
-        assertEquals(4, result.migrationsExecuted,
-                "迁移与种子共用版本号空间，四个脚本应全部应用");
+        assertEquals(5, result.migrationsExecuted,
+                "迁移与种子共用版本号空间，五个脚本应全部应用");
+        try (Connection connection = POSTGRES.createConnection("")) {
+            try (PreparedStatement product = connection.prepareStatement(
+                    "select tenant_id from catalog_seed.products limit 1")) {
+                try (ResultSet rows = product.executeQuery()) {
+                    assertTrue(rows.next(), "种子应创建演示产品");
+                    assertEquals(java.util.UUID.fromString(
+                                    "00000000-0000-0000-0000-0000000000f1"),
+                            rows.getObject(1), "演示产品应归属平台保留租户");
+                }
+            }
+        }
     }
 }

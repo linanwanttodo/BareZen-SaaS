@@ -988,7 +988,7 @@ class SubscriptionApiTest {
         @Bean
         @Primary
         CatalogClient catalogClient() {
-            return (planId, priceId) -> new CatalogCheckoutDetail(
+            return (tenantId, planId, priceId) -> new CatalogCheckoutDetail(
                     java.util.UUID.randomUUID(), "产品", planId, "套餐", "MONTH", 1,
                     priceId, 9900, "CNY", true);
         }
