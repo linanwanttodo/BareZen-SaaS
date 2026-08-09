@@ -57,6 +57,8 @@
 | usage_events | voided_at 为空参与聚合 | 作废事件保留但不计入用量 |
 | webhook_deliveries | (endpoint_id, event_id) 唯一 | 投递幂等 |
 | email_verification_tokens | token_hash 唯一 | 验证令牌一次性消费 |
+| features | (tenant_id, code) 唯一 | 功能项按租户隔离 |
+| customer_entitlements | (tenant_id, customer_id, feature_code, period_start) 唯一 | 权益按租户与周期唯一 |
 
 ## 4. 金额与时间
 

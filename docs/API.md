@@ -227,15 +227,17 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/admin-api/v1/entitlements/features` | 创建功能 |
-| GET | `/admin-api/v1/entitlements/features` | 功能列表 |
-| GET | `/admin-api/v1/entitlements/features/{code}` | 功能详情 |
-| POST | `/admin-api/v1/entitlements/plans/{planId}/features` | 套餐绑定功能 |
-| GET | `/admin-api/v1/entitlements/plans/{planId}/features` | 套餐功能列表 |
-| POST | `/admin-api/v1/entitlements/entitlements/grant` | 授予权益 |
-| GET | `/admin-api/v1/entitlements/entitlements?customerId=` | 客户权益 |
-| POST | `/admin-api/v1/entitlements/entitlements/check` | 检查配额 |
-| POST | `/admin-api/v1/entitlements/entitlements/consume` | 消费配额 |
+权益按租户隔离，所有接口都必须带 `tenantId` 查询参数；跨租户访问按资源不存在处理。
+
+| POST | `/admin-api/v1/entitlements/features?tenantId=` | 创建功能 |
+| GET | `/admin-api/v1/entitlements/features?tenantId=` | 功能列表 |
+| GET | `/admin-api/v1/entitlements/features/{code}?tenantId=` | 功能详情 |
+| POST | `/admin-api/v1/entitlements/plans/{planId}/features?tenantId=` | 套餐绑定功能 |
+| GET | `/admin-api/v1/entitlements/plans/{planId}/features?tenantId=` | 套餐功能列表 |
+| POST | `/admin-api/v1/entitlements/entitlements/grant?tenantId=` | 授予权益 |
+| GET | `/admin-api/v1/entitlements/entitlements?tenantId=&customerId=` | 客户权益 |
+| POST | `/admin-api/v1/entitlements/entitlements/check?tenantId=` | 检查配额 |
+| POST | `/admin-api/v1/entitlements/entitlements/consume?tenantId=` | 消费配额 |
 
 ### Webhook
 

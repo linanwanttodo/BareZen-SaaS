@@ -246,3 +246,5 @@
 | 111x | （本教程自身提交） | docs: 补充上线工程加固教程 | （本行随本教程提交，哈希见 git log） | 已提交 |
 | 112 | 112-catalog-tenant-isolation.md | feat: 目录按租户隔离 | d69187d | 已提交 |
 | 112x | （本教程自身提交） | docs: 补充目录租户隔离教程 | （本行随本教程提交，哈希见 git log） | 已提交 |
+| 113 | 113-entitlement-tenant-isolation.md | feat: 权益按租户隔离 | 64bd00b | 已提交 |
+| 113x | （本教程自身提交） | docs: 补充权益租户隔离教程 | （本行随本教程提交，哈希见 git log） | 已提交 |

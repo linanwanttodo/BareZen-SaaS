@@ -149,6 +149,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 110 | [110-developer-registration.md](110-developer-registration.md) | 开发者注册与邮箱验证 | 已提交 |
 | 111 | [111-launch-hardening.md](111-launch-hardening.md) | 限流分桶、幂等键与迁移覆盖加固 | 已提交 |
 | 112 | [112-catalog-tenant-isolation.md](112-catalog-tenant-isolation.md) | 目录按租户隔离 | 已提交 |
+| 113 | [113-entitlement-tenant-isolation.md](113-entitlement-tenant-isolation.md) | 权益按租户隔离 | 已提交 |
 
 ## 4. 教程结构
 
