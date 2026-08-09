@@ -770,45 +770,53 @@ export async function voidUsageEvent(
 
 export async function getFeatures(
   apiBase: string,
+  tenantId: string,
   accessToken?: string,
 ): Promise<FeatureView[]> {
-  return requestPlatformApi<FeatureView[]>(apiBase, "/admin-api/v1/entitlements/features", {
-    headers: authHeaders(accessToken),
-  });
+  return requestPlatformApi<FeatureView[]>(
+    apiBase,
+    `/admin-api/v1/entitlements/features?tenantId=${encodeURIComponent(tenantId)}`,
+    { headers: authHeaders(accessToken) },
+  );
 }
 
 export async function createFeature(
   apiBase: string,
+  tenantId: string,
   request: { code: string; name: string; type: string },
   accessToken?: string,
 ): Promise<FeatureView> {
-  return requestPlatformApi<FeatureView>(apiBase, "/admin-api/v1/entitlements/features", {
-    method: "POST",
-    body: JSON.stringify(request),
-    headers: authHeaders(accessToken),
-  });
+  return requestPlatformApi<FeatureView>(
+    apiBase,
+    `/admin-api/v1/entitlements/features?tenantId=${encodeURIComponent(tenantId)}`,
+    { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },
+  );
 }
 
 export async function getPlanFeatures(
   apiBase: string,
+  tenantId: string,
   planId: string,
   accessToken?: string,
 ): Promise<PlanFeatureView[]> {
   return requestPlatformApi<PlanFeatureView[]>(
     apiBase,
-    `/admin-api/v1/entitlements/plans/${encodeURIComponent(planId)}/features`,
+    `/admin-api/v1/entitlements/plans/${encodeURIComponent(planId)}/features`
+      + `?tenantId=${encodeURIComponent(tenantId)}`,
     { headers: authHeaders(accessToken) },
   );
 }
 
 export async function getEntitlements(
   apiBase: string,
+  tenantId: string,
   customerId: string,
   accessToken?: string,
   page = 0,
   size = 20,
 ): Promise<EntitlementView[]> {
-  const query = `?customerId=${encodeURIComponent(customerId)}&page=${page}&size=${size}`;
+  const query = `?tenantId=${encodeURIComponent(tenantId)}`
+    + `&customerId=${encodeURIComponent(customerId)}&page=${page}&size=${size}`;
   return requestPlatformApi<EntitlementView[]>(
     apiBase,
     `/admin-api/v1/entitlements/entitlements${query}`,
@@ -830,20 +838,21 @@ export async function grantEntitlement(
 ): Promise<EntitlementView> {
   return requestPlatformApi<EntitlementView>(
     apiBase,
-    "/admin-api/v1/entitlements/entitlements/grant",
+    `/admin-api/v1/entitlements/entitlements/grant?tenantId=${encodeURIComponent(request.tenantId)}`,
     { method: "POST", body: JSON.stringify(request), headers: authHeaders(accessToken) },
   );
 }
 
 export async function checkEntitlement(
   apiBase: string,
+  tenantId: string,
   customerId: string,
   featureCode: string,
   accessToken?: string,
 ): Promise<EntitlementCheckView> {
   return requestPlatformApi<EntitlementCheckView>(
     apiBase,
-    "/admin-api/v1/entitlements/entitlements/check",
+    `/admin-api/v1/entitlements/entitlements/check?tenantId=${encodeURIComponent(tenantId)}`,
     {
       method: "POST",
       body: JSON.stringify({ customerId, featureCode }),
@@ -854,6 +863,7 @@ export async function checkEntitlement(
 
 export async function consumeEntitlement(
   apiBase: string,
+  tenantId: string,
   customerId: string,
   featureCode: string,
   amount: number,
@@ -861,7 +871,7 @@ export async function consumeEntitlement(
 ): Promise<EntitlementCheckView> {
   return requestPlatformApi<EntitlementCheckView>(
     apiBase,
-    "/admin-api/v1/entitlements/entitlements/consume",
+    `/admin-api/v1/entitlements/entitlements/consume?tenantId=${encodeURIComponent(tenantId)}`,
     {
       method: "POST",
       body: JSON.stringify({ customerId, featureCode, amount }),

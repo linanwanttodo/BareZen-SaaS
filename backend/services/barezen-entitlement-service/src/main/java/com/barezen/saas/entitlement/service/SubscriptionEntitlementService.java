@@ -56,7 +56,7 @@ public class SubscriptionEntitlementService {
         Instant periodStart = EntitlementRules.normalizeInstant(rawPeriodStart);
         Instant periodEnd = EntitlementRules.normalizeInstant(rawPeriodEnd);
         List<PlanFeatureEntity> planFeatures = planFeatureRepository
-                .findByPlanIdOrderByFeatureCodeAsc(planId);
+                .findByTenantIdAndPlanIdOrderByFeatureCodeAsc(tenantId, planId);
         if (planFeatures.isEmpty()) {
             return 0;
         }
@@ -92,7 +92,7 @@ public class SubscriptionEntitlementService {
         Instant periodEnd = EntitlementRules.normalizeInstant(rawPeriodEnd);
         Instant pauseAnchor = EntitlementRules.normalizeInstant(prePausePeriodStart);
         List<PlanFeatureEntity> planFeatures = planFeatureRepository
-                .findByPlanIdOrderByFeatureCodeAsc(planId);
+                .findByTenantIdAndPlanIdOrderByFeatureCodeAsc(tenantId, planId);
         if (planFeatures.isEmpty()) {
             return 0;
         }

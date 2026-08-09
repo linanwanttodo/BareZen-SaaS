@@ -39,35 +39,46 @@ public class InternalEntitlementController {
     @PostMapping("/features")
     @RequiresPermission("ENTITLEMENT.WRITE")
     public ApiResponse<FeatureView> createFeature(
+            @RequestParam String tenantId,
             @RequestBody(required = false) CreateFeatureRequest request) {
-        return ApiResponse.ok(entitlementService.createFeature(request));
+        return ApiResponse.ok(entitlementService.createFeature(
+                parseUuid(tenantId, "tenantId", "租户 ID"), request));
     }
 
     @GetMapping("/features")
     @RequiresPermission("ENTITLEMENT.READ")
-    public ApiResponse<List<FeatureView>> listFeatures() {
-        return ApiResponse.ok(entitlementService.listFeatures());
+    public ApiResponse<List<FeatureView>> listFeatures(@RequestParam String tenantId) {
+        return ApiResponse.ok(entitlementService.listFeatures(
+                parseUuid(tenantId, "tenantId", "租户 ID")));
     }
 
     @GetMapping("/features/{code}")
     @RequiresPermission("ENTITLEMENT.READ")
-    public ApiResponse<FeatureView> findFeature(@PathVariable String code) {
-        return ApiResponse.ok(entitlementService.findFeature(code));
+    public ApiResponse<FeatureView> findFeature(
+            @RequestParam String tenantId,
+            @PathVariable String code) {
+        return ApiResponse.ok(entitlementService.findFeature(
+                parseUuid(tenantId, "tenantId", "租户 ID"), code));
     }
 
     @PostMapping("/plans/{planId}/features")
     @RequiresPermission("ENTITLEMENT.WRITE")
     public ApiResponse<PlanFeatureView> bindPlanFeature(
+            @RequestParam String tenantId,
             @PathVariable String planId,
             @RequestBody(required = false) CreatePlanFeatureRequest request) {
         return ApiResponse.ok(entitlementService.bindPlanFeature(
+                parseUuid(tenantId, "tenantId", "租户 ID"),
                 parseUuid(planId, "planId", "套餐 ID"), request));
     }
 
     @GetMapping("/plans/{planId}/features")
     @RequiresPermission("ENTITLEMENT.READ")
-    public ApiResponse<List<PlanFeatureView>> listPlanFeatures(@PathVariable String planId) {
+    public ApiResponse<List<PlanFeatureView>> listPlanFeatures(
+            @RequestParam String tenantId,
+            @PathVariable String planId) {
         return ApiResponse.ok(entitlementService.listPlanFeatures(
+                parseUuid(tenantId, "tenantId", "租户 ID"),
                 parseUuid(planId, "planId", "套餐 ID")));
     }
 
@@ -81,10 +92,12 @@ public class InternalEntitlementController {
     @GetMapping("/entitlements")
     @RequiresPermission("ENTITLEMENT.READ")
     public ResponseEntity<ApiResponse<List<EntitlementView>>> listEntitlements(
+            @RequestParam String tenantId,
             @RequestParam(required = false) String customerId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         Page<EntitlementView> result = entitlementService.listEntitlements(
+                parseUuid(tenantId, "tenantId", "租户 ID"),
                 parseUuid(customerId, "customerId", "客户 ID"), page, size);
         return ResponseEntity.ok()
                 .header("X-Total-Count", String.valueOf(result.getTotalElements()))
@@ -96,15 +109,19 @@ public class InternalEntitlementController {
     @PostMapping("/entitlements/check")
     @RequiresPermission("ENTITLEMENT.READ")
     public ApiResponse<EntitlementCheckView> check(
+            @RequestParam String tenantId,
             @RequestBody(required = false) CheckEntitlementRequest request) {
-        return ApiResponse.ok(entitlementService.check(request));
+        return ApiResponse.ok(entitlementService.check(
+                parseUuid(tenantId, "tenantId", "租户 ID"), request));
     }
 
     @PostMapping("/entitlements/consume")
     @RequiresPermission("ENTITLEMENT.WRITE")
     public ApiResponse<EntitlementCheckView> consume(
+            @RequestParam String tenantId,
             @RequestBody(required = false) ConsumeEntitlementRequest request) {
-        return ApiResponse.ok(entitlementService.consume(request));
+        return ApiResponse.ok(entitlementService.consume(
+                parseUuid(tenantId, "tenantId", "租户 ID"), request));
     }
 
     private static UUID parseUuid(String rawId, String field, String fieldLabel) {

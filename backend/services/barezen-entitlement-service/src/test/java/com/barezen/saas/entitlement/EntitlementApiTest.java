@@ -54,6 +54,9 @@ class EntitlementApiTest {
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
     private static final String BASE = "/internal-api/v1/entitlements";
     private static final String OPEN_BASE = "/internal-api/v1/open/entitlements";
+    private static final String TENANT = "11111111-1111-4111-8111-111111111111";
+    private static final UUID TEST_TENANT = UUID.fromString(TENANT);
+    private static final String OTHER_TENANT = "22222222-2222-4222-8222-222222222222";
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
@@ -160,8 +163,9 @@ class EntitlementApiTest {
         Instant start = Instant.now().minus(Duration.ofHours(1));
         Instant end = Instant.now().plus(Duration.ofHours(1));
 
-        HttpResponse<String> response = post(BASE + "/entitlements/grant",
-                grantBody(UUID.randomUUID(), customerId, code, 100L, start, end));
+        HttpResponse<String> response = post(BASE + "/entitlements/grant"
+                        + "?tenantId=" + TENANT,
+                grantBody(TEST_TENANT, customerId, code, 100L, start, end));
 
         assertEquals(200, response.statusCode(), response.body());
         Map<String, Object> data = dataOf(response.body());
@@ -183,10 +187,12 @@ class EntitlementApiTest {
         UUID customerId = UUID.randomUUID();
         Instant start = Instant.now().minus(Duration.ofHours(1));
         Instant end = Instant.now().plus(Duration.ofHours(1));
-        String body = grantBody(UUID.randomUUID(), customerId, code, 100L, start, end);
-        assertEquals(200, post(BASE + "/entitlements/grant", body).statusCode());
+        String body = grantBody(TEST_TENANT, customerId, code, 100L, start, end);
+        assertEquals(200, post(BASE + "/entitlements/grant?tenantId=" + TENANT,
+                body).statusCode());
 
-        HttpResponse<String> response = post(BASE + "/entitlements/grant", body);
+        HttpResponse<String> response = post(BASE + "/entitlements/grant?tenantId=" + TENANT,
+                body);
 
         assertEquals(409, response.statusCode(), response.body());
         assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
@@ -195,8 +201,9 @@ class EntitlementApiTest {
 
     @Test
     void grantUnknownFeatureReturnsNotFound() throws Exception {
-        HttpResponse<String> response = post(BASE + "/entitlements/grant",
-                grantBody(UUID.randomUUID(), UUID.randomUUID(), uniqueCode("missing"), 10L,
+        HttpResponse<String> response = post(BASE + "/entitlements/grant"
+                        + "?tenantId=" + TENANT,
+                grantBody(TEST_TENANT, UUID.randomUUID(), uniqueCode("missing"), 10L,
                         Instant.now().minus(Duration.ofHours(1)),
                         Instant.now().plus(Duration.ofHours(1))));
 
@@ -210,9 +217,9 @@ class EntitlementApiTest {
         String secondCode = createFeature("QUOTA");
         UUID customerId = UUID.randomUUID();
         Instant now = Instant.now();
-        grant(UUID.randomUUID(), customerId, firstCode, 10L,
+        grant(TEST_TENANT, customerId, firstCode, 10L,
                 now.minus(Duration.ofHours(2)), now.plus(Duration.ofHours(1)));
-        grant(UUID.randomUUID(), customerId, secondCode, 20L,
+        grant(TEST_TENANT, customerId, secondCode, 20L,
                 now.minus(Duration.ofHours(1)), now.plus(Duration.ofHours(1)));
 
         HttpResponse<String> response = get(BASE + "/entitlements?customerId=" + customerId
@@ -228,14 +235,14 @@ class EntitlementApiTest {
     void openEntitlementsReturnOnlyCurrentTenantRows() throws Exception {
         UUID tenantA = UUID.randomUUID();
         UUID tenantB = UUID.randomUUID();
-        String codeA = createFeature("QUOTA");
-        String codeB = createFeature("QUOTA");
+        String codeA = createFeature(tenantA, "QUOTA");
+        String codeB = createFeature(tenantB, "QUOTA");
         UUID customerId = UUID.randomUUID();
         Instant start = Instant.now().minus(Duration.ofHours(1));
         Instant end = Instant.now().plus(Duration.ofHours(1));
-        assertEquals(200, post(BASE + "/entitlements/grant",
+        assertEquals(200, post(BASE + "/entitlements/grant?tenantId=" + tenantA,
                 grantBody(tenantA, customerId, codeA, 100L, start, end)).statusCode());
-        assertEquals(200, post(BASE + "/entitlements/grant",
+        assertEquals(200, post(BASE + "/entitlements/grant?tenantId=" + tenantB,
                 grantBody(tenantB, customerId, codeB, 200L, start, end)).statusCode());
 
         HttpResponse<String> asTenantA = getWithTenant(
@@ -254,12 +261,14 @@ class EntitlementApiTest {
     @Test
     void openEntitlementsExcludeExpiredRows() throws Exception {
         UUID tenantId = UUID.randomUUID();
-        String code = createFeature("QUOTA");
+        String code = createFeature(tenantId, "QUOTA");
         UUID customerId = UUID.randomUUID();
         Instant now = Instant.now();
-        assertEquals(200, post(BASE + "/entitlements/grant", grantBody(tenantId, customerId,
+        assertEquals(200, post(BASE + "/entitlements/grant?tenantId=" + tenantId,
+                grantBody(tenantId, customerId,
                 code, 100L, now.minusSeconds(7200), now.minusSeconds(3600))).statusCode());
-        assertEquals(200, post(BASE + "/entitlements/grant", grantBody(tenantId, customerId,
+        assertEquals(200, post(BASE + "/entitlements/grant?tenantId=" + tenantId,
+                grantBody(tenantId, customerId,
                 code, 100L, now.minusSeconds(1800), now.plusSeconds(3600))).statusCode());
 
         HttpResponse<String> response = getWithTenant(
@@ -275,13 +284,13 @@ class EntitlementApiTest {
     void openEntitlementsPaginationIsStableForEqualPeriodStarts() throws Exception {
         UUID tenantId = UUID.randomUUID();
         UUID customerId = UUID.randomUUID();
-        String codeA = createFeature("QUOTA");
-        String codeB = createFeature("QUOTA");
+        String codeA = createFeature(tenantId, "QUOTA");
+        String codeB = createFeature(tenantId, "QUOTA");
         Instant start = Instant.now().minus(Duration.ofHours(1)).truncatedTo(ChronoUnit.SECONDS);
         Instant end = Instant.now().plus(Duration.ofHours(1));
-        assertEquals(200, post(BASE + "/entitlements/grant",
+        assertEquals(200, post(BASE + "/entitlements/grant?tenantId=" + tenantId,
                 grantBody(tenantId, customerId, codeA, 100L, start, end)).statusCode());
-        assertEquals(200, post(BASE + "/entitlements/grant",
+        assertEquals(200, post(BASE + "/entitlements/grant?tenantId=" + tenantId,
                 grantBody(tenantId, customerId, codeB, 200L, start, end)).statusCode());
 
         // 两行 periodStart 相同，按 size=1 分成两次请求读取必须覆盖不同权益行
@@ -304,10 +313,10 @@ class EntitlementApiTest {
         UUID customerId = UUID.randomUUID();
         Instant end = Instant.now().plus(Duration.ofHours(1))
                 .truncatedTo(ChronoUnit.MICROS);
-        grant(UUID.randomUUID(), customerId, code, 100L,
+        grant(TEST_TENANT, customerId, code, 100L,
                 Instant.now().minus(Duration.ofHours(1)), end);
 
-        HttpResponse<String> response = post(BASE + "/entitlements/check",
+        HttpResponse<String> response = post(BASE + "/entitlements/check?tenantId=" + TENANT,
                 checkBody(customerId, code));
 
         assertEquals(200, response.statusCode(), response.body());
@@ -323,7 +332,7 @@ class EntitlementApiTest {
     void checkWithoutEntitlementReturnsNotAllowed() throws Exception {
         String code = createFeature("QUOTA");
 
-        HttpResponse<String> response = post(BASE + "/entitlements/check",
+        HttpResponse<String> response = post(BASE + "/entitlements/check?tenantId=" + TENANT,
                 checkBody(UUID.randomUUID(), code));
 
         assertEquals(200, response.statusCode(), response.body());
@@ -337,11 +346,11 @@ class EntitlementApiTest {
     void consumeSucceedsAndReturnsUpdatedCheck() throws Exception {
         String code = createFeature("QUOTA");
         UUID customerId = UUID.randomUUID();
-        grant(UUID.randomUUID(), customerId, code, 100L,
+        grant(TEST_TENANT, customerId, code, 100L,
                 Instant.now().minus(Duration.ofHours(1)),
                 Instant.now().plus(Duration.ofHours(1)));
 
-        HttpResponse<String> response = post(BASE + "/entitlements/consume",
+        HttpResponse<String> response = post(BASE + "/entitlements/consume?tenantId=" + TENANT,
                 consumeBody(customerId, code, 30L));
 
         assertEquals(200, response.statusCode(), response.body());
@@ -351,7 +360,7 @@ class EntitlementApiTest {
         assertEquals(30L, numberValue(data.get("used")));
         assertEquals(70L, numberValue(data.get("remaining")));
 
-        HttpResponse<String> second = post(BASE + "/entitlements/consume",
+        HttpResponse<String> second = post(BASE + "/entitlements/consume?tenantId=" + TENANT,
                 consumeBody(customerId, code, 20L));
         assertEquals(200, second.statusCode(), second.body());
         assertEquals(50L, numberValue(dataOf(second.body()).get("used")));
@@ -362,11 +371,11 @@ class EntitlementApiTest {
     void consumeOverLimitReturnsConflict() throws Exception {
         String code = createFeature("QUOTA");
         UUID customerId = UUID.randomUUID();
-        grant(UUID.randomUUID(), customerId, code, 10L,
+        grant(TEST_TENANT, customerId, code, 10L,
                 Instant.now().minus(Duration.ofHours(1)),
                 Instant.now().plus(Duration.ofHours(1)));
 
-        HttpResponse<String> response = post(BASE + "/entitlements/consume",
+        HttpResponse<String> response = post(BASE + "/entitlements/consume?tenantId=" + TENANT,
                 consumeBody(customerId, code, 11L));
 
         assertEquals(409, response.statusCode(), response.body());
@@ -379,11 +388,11 @@ class EntitlementApiTest {
     void consumeBooleanFeatureReturnsInvalidArgument() throws Exception {
         String code = createFeature("BOOLEAN");
         UUID customerId = UUID.randomUUID();
-        grant(UUID.randomUUID(), customerId, code, null,
+        grant(TEST_TENANT, customerId, code, null,
                 Instant.now().minus(Duration.ofHours(1)),
                 Instant.now().plus(Duration.ofHours(1)));
 
-        HttpResponse<String> response = post(BASE + "/entitlements/consume",
+        HttpResponse<String> response = post(BASE + "/entitlements/consume?tenantId=" + TENANT,
                 consumeBody(customerId, code, 1L));
 
         assertEquals(400, response.statusCode(), response.body());
@@ -396,12 +405,12 @@ class EntitlementApiTest {
     void expiredPeriodCheckIsNotAllowed() throws Exception {
         String code = createFeature("QUOTA");
         UUID customerId = UUID.randomUUID();
-        HttpResponse<String> granted = grant(UUID.randomUUID(), customerId, code, 10L,
+        HttpResponse<String> granted = grant(TEST_TENANT, customerId, code, 10L,
                 Instant.now().minus(Duration.ofHours(2)),
                 Instant.now().minus(Duration.ofHours(1)));
         assertEquals("EXPIRED", dataOf(granted.body()).get("status"));
 
-        HttpResponse<String> response = post(BASE + "/entitlements/check",
+        HttpResponse<String> response = post(BASE + "/entitlements/check?tenantId=" + TENANT,
                 checkBody(customerId, code));
 
         assertEquals(200, response.statusCode(), response.body());
@@ -417,9 +426,9 @@ class EntitlementApiTest {
         String secondCode = createFeature("QUOTA");
         UUID customerId = UUID.randomUUID();
         Instant now = Instant.now();
-        grant(UUID.randomUUID(), customerId, firstCode, 10L,
+        grant(TEST_TENANT, customerId, firstCode, 10L,
                 now.minus(Duration.ofHours(2)), now.plus(Duration.ofHours(1)));
-        grant(UUID.randomUUID(), customerId, secondCode, 20L,
+        grant(TEST_TENANT, customerId, secondCode, 20L,
                 now.minus(Duration.ofHours(1)), now.plus(Duration.ofHours(1)));
 
         HttpResponse<String> response = get(BASE + "/entitlements?customerId=" + customerId);
@@ -432,8 +441,13 @@ class EntitlementApiTest {
     }
 
     private String createFeature(String type) throws Exception {
+        return createFeature(TEST_TENANT, type);
+    }
+
+    private String createFeature(UUID tenantId, String type) throws Exception {
         String code = uniqueCode("feature");
-        HttpResponse<String> response = post(BASE + "/features",
+        HttpResponse<String> response = post(BASE + "/features"
+                        + "?tenantId=" + tenantId,
                 featureBody(code, "功能", type));
         assertEquals(200, response.statusCode(), response.body());
         return code;
@@ -442,7 +456,8 @@ class EntitlementApiTest {
     private HttpResponse<String> grant(UUID tenantId, UUID customerId, String featureCode,
                                        Long limitValue, Instant start, Instant end)
             throws Exception {
-        HttpResponse<String> response = post(BASE + "/entitlements/grant",
+        HttpResponse<String> response = post(BASE + "/entitlements/grant"
+                        + "?tenantId=" + tenantId,
                 grantBody(tenantId, customerId, featureCode, limitValue, start, end));
         assertEquals(200, response.statusCode(), response.body());
         return response;
@@ -455,7 +470,7 @@ class EntitlementApiTest {
 
     private HttpResponse<String> post(String path, String body) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .uri(URI.create("http://127.0.0.1:" + serverPort + withTenant(path)))
                 .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
@@ -465,7 +480,7 @@ class EntitlementApiTest {
 
     private HttpResponse<String> get(String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
+                .uri(URI.create("http://127.0.0.1:" + serverPort + withTenant(path)))
                 .timeout(Duration.ofSeconds(10))
                 .GET()
                 .build();
@@ -480,6 +495,16 @@ class EntitlementApiTest {
                 .GET()
                 .build();
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    /**
+     * 权益接口按租户隔离，请求统一带上当前租户。
+     */
+    private static String withTenant(String path) {
+        if (path.contains("tenantId=")) {
+            return path;
+        }
+        return path.contains("?") ? path + "&tenantId=" + TENANT : path + "?tenantId=" + TENANT;
     }
 
     private static String featureBody(String code, String name, String type) throws Exception {

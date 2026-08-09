@@ -10,9 +10,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
  */
 public interface FeatureRepository extends JpaRepository<FeatureEntity, UUID> {
 
-    boolean existsByCode(String code);
+    boolean existsByTenantIdAndCode(UUID tenantId, String code);
 
-    Optional<FeatureEntity> findByCode(String code);
+    Optional<FeatureEntity> findByTenantIdAndCode(UUID tenantId, String code);
 
-    List<FeatureEntity> findAllByOrderByCodeAsc();
+    List<FeatureEntity> findByTenantIdOrderByCodeAsc(UUID tenantId);
 }

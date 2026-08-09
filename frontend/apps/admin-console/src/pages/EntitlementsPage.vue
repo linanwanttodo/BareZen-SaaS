@@ -9,18 +9,22 @@ import {
   createFeature,
   getEntitlements,
   getFeatures,
+  getTenants,
   grantEntitlement,
 } from "@barezen/api-client";
 import type {
   EntitlementCheckView,
   EntitlementView,
   FeatureView,
+  TenantView,
 } from "@barezen/shared-types";
 import { PlatformApiError } from "@barezen/shared-utils";
 import { StateBlock } from "@barezen/ui";
 import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
+const tenants = ref<TenantView[]>([]);
+const tenantId = ref("");
 const customerId = ref("00000000-0000-0000-0000-000000000211");
 const featureCode = ref("api_calls");
 const consumeAmount = ref(1);
@@ -34,7 +38,6 @@ const errorMessage = ref("");
 const newCode = ref("");
 const newName = ref("");
 const newType = ref("QUOTA");
-const grantTenantId = ref("00000000-0000-0000-0000-000000000201");
 const grantFeatureCode = ref("api_calls");
 const grantLimit = ref<number | string | null>(1000);
 const consumeSubmitting = ref(false);
@@ -50,10 +53,21 @@ async function load(): Promise<void> {
   errorMessage.value = "";
   state.value = "loading";
   try {
+    if (!tenantId.value) {
+      tenants.value = await getTenants(apiBase, token());
+      tenantId.value = tenants.value[0]?.id ?? "";
+    }
+    if (!tenantId.value) {
+      features.value = [];
+      entitlements.value = [];
+      state.value = "ready";
+      return;
+    }
     const [featureList, entitlementList] = await Promise.all([
-      getFeatures(apiBase, token()),
+      getFeatures(apiBase, tenantId.value, token()),
       getEntitlements(
         apiBase,
+        tenantId.value,
         customerId.value.trim(),
         token(),
         entitlementPage.value,
@@ -88,6 +102,7 @@ async function submitFeature(): Promise<void> {
   try {
     await createFeature(
       apiBase,
+      tenantId.value,
       { code: newCode.value.trim(), name: newName.value.trim(), type: newType.value },
       token(),
     );
@@ -123,7 +138,7 @@ async function submitGrant(): Promise<void> {
     await grantEntitlement(
       apiBase,
       {
-        tenantId: grantTenantId.value.trim(),
+        tenantId: tenantId.value,
         customerId: customerId.value.trim(),
         featureCode: grantFeatureCode.value.trim(),
         limitValue,
@@ -145,6 +160,7 @@ async function doCheck(): Promise<void> {
   try {
     check.value = await checkEntitlement(
       apiBase,
+      tenantId.value,
       customerId.value.trim(),
       featureCode.value.trim(),
       token(),
@@ -163,6 +179,7 @@ async function doConsume(): Promise<void> {
   try {
     check.value = await consumeEntitlement(
       apiBase,
+      tenantId.value,
       customerId.value.trim(),
       featureCode.value.trim(),
       consumeAmount.value,
@@ -194,6 +211,15 @@ function localDateTime(date: Date): string {
 
     <form class="toolbar" @submit.prevent="search">
       <label>
+        <span>租户</span>
+        <select v-model="tenantId" required @change="search">
+          <option value="" disabled>选择租户</option>
+          <option v-for="tenant in tenants" :key="tenant.id" :value="tenant.id">
+            {{ tenant.name }}（{{ tenant.slug }}）
+          </option>
+        </select>
+      </label>
+      <label>
         <span>客户 ID</span>
         <input v-model="customerId" required />
       </label>
@@ -221,10 +247,6 @@ function localDateTime(date: Date): string {
 
     <h2 class="section-title">手工授权</h2>
     <form class="toolbar" @submit.prevent="submitGrant">
-      <label>
-        <span>租户 ID</span>
-        <input v-model="grantTenantId" required />
-      </label>
       <label>
         <span>功能编码</span>
         <input v-model="grantFeatureCode" required />

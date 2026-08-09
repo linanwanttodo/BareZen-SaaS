@@ -314,6 +314,7 @@ export interface UsageAggregateView {
 
 export interface FeatureView {
   id: string;
+  tenantId: string;
   code: string;
   name: string;
   type: string;
@@ -322,6 +323,7 @@ export interface FeatureView {
 
 export interface PlanFeatureView {
   id: string;
+  tenantId: string;
   planId: string;
   featureCode: string;
   limitValue: number | null;

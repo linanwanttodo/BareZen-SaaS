@@ -8,6 +8,7 @@ import java.util.UUID;
  */
 public record PlanFeatureView(
         UUID id,
+        UUID tenantId,
         UUID planId,
         String featureCode,
         Long limitValue,

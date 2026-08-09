@@ -48,7 +48,7 @@ class SubscriptionEntitlementServiceTest {
         UUID subscriptionId = UUID.randomUUID();
         Instant start = Instant.parse("2026-11-01T00:00:00Z");
         Instant end = Instant.parse("2026-12-01T00:00:00Z");
-        when(planFeatureRepository.findByPlanIdOrderByFeatureCodeAsc(planId))
+        when(planFeatureRepository.findByTenantIdAndPlanIdOrderByFeatureCodeAsc(any(), any()))
                 .thenReturn(List.of(planFeature("api_calls", 1000L), planFeature("sso", null)));
         when(customerEntitlementRepository
                 .findForUpdateBySubscriptionAndFeatureAndPeriod(subscriptionId, "api_calls", start))
@@ -77,7 +77,7 @@ class SubscriptionEntitlementServiceTest {
         UUID customerId = UUID.randomUUID();
         UUID subscriptionId = UUID.randomUUID();
         Instant start = Instant.parse("2026-11-01T00:00:00Z");
-        when(planFeatureRepository.findByPlanIdOrderByFeatureCodeAsc(planId))
+        when(planFeatureRepository.findByTenantIdAndPlanIdOrderByFeatureCodeAsc(any(), any()))
                 .thenReturn(List.of(planFeature("api_calls", 1000L)));
         CustomerEntitlementEntity existing = entitlement(EntitlementRules.STATUS_ACTIVE);
         when(customerEntitlementRepository
@@ -99,7 +99,7 @@ class SubscriptionEntitlementServiceTest {
         UUID subscriptionId = UUID.randomUUID();
         Instant start = Instant.parse("2026-11-01T00:00:00Z");
         Instant end = Instant.parse("2026-12-01T00:00:00Z");
-        when(planFeatureRepository.findByPlanIdOrderByFeatureCodeAsc(planId))
+        when(planFeatureRepository.findByTenantIdAndPlanIdOrderByFeatureCodeAsc(any(), any()))
                 .thenReturn(List.of(planFeature("api_calls", 1000L)));
         CustomerEntitlementEntity revoked = entitlement(EntitlementRules.STATUS_REVOKED);
         when(customerEntitlementRepository
@@ -122,7 +122,7 @@ class SubscriptionEntitlementServiceTest {
         Instant oldStart = Instant.parse("2026-11-01T00:00:00Z");
         Instant newStart = Instant.parse("2026-11-11T00:00:00Z");
         Instant newEnd = Instant.parse("2026-12-11T00:00:00Z");
-        when(planFeatureRepository.findByPlanIdOrderByFeatureCodeAsc(planId))
+        when(planFeatureRepository.findByTenantIdAndPlanIdOrderByFeatureCodeAsc(any(), any()))
                 .thenReturn(List.of(planFeature("api_calls", 1000L)));
         // 暂停期间权益行因周期到期被落定为 EXPIRED，恢复时必须重新激活且保留已用量
         CustomerEntitlementEntity existing = entitlement(EntitlementRules.STATUS_EXPIRED);
@@ -151,7 +151,7 @@ class SubscriptionEntitlementServiceTest {
         Instant pauseAnchor = Instant.parse("2026-11-01T00:00:00Z");
         Instant newStart = Instant.parse("2026-11-11T00:00:00Z");
         Instant newEnd = Instant.parse("2026-12-11T00:00:00Z");
-        when(planFeatureRepository.findByPlanIdOrderByFeatureCodeAsc(planId))
+        when(planFeatureRepository.findByTenantIdAndPlanIdOrderByFeatureCodeAsc(any(), any()))
                 .thenReturn(List.of(planFeature("api_calls", 1000L)));
         CustomerEntitlementEntity refunded = entitlement(EntitlementRules.STATUS_REVOKED);
         refunded.setPeriodStart(pauseAnchor);

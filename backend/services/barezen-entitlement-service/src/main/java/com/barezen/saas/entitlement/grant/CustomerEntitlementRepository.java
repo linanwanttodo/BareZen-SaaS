@@ -18,8 +18,8 @@ import org.springframework.data.repository.query.Param;
 public interface CustomerEntitlementRepository
         extends JpaRepository<CustomerEntitlementEntity, UUID> {
 
-    boolean existsByCustomerIdAndFeatureCodeAndPeriodStart(
-            UUID customerId, String featureCode, Instant periodStart);
+    boolean existsByTenantIdAndCustomerIdAndFeatureCodeAndPeriodStart(
+            UUID tenantId, UUID customerId, String featureCode, Instant periodStart);
 
     List<CustomerEntitlementEntity> findByCustomerIdOrderByPeriodStartDesc(UUID customerId);
 
@@ -28,11 +28,14 @@ public interface CustomerEntitlementRepository
      */
     @Query("""
             select e from CustomerEntitlementEntity e
-            where e.customerId = :customerId
+            where e.tenantId = :tenantId
+              and e.customerId = :customerId
             order by e.periodStart desc, e.id asc
             """)
-    Page<CustomerEntitlementEntity> findPageByCustomer(@Param("customerId") UUID customerId,
-                                                       Pageable pageable);
+    Page<CustomerEntitlementEntity> findPageByTenantAndCustomer(
+            @Param("tenantId") UUID tenantId,
+            @Param("customerId") UUID customerId,
+            Pageable pageable);
 
     List<CustomerEntitlementEntity> findByCustomerIdAndStatus(UUID customerId, String status);
 
@@ -58,8 +61,8 @@ public interface CustomerEntitlementRepository
      * 查询当前时刻落在周期内的有效权益，避免未来或过期周期遮蔽当前权益。
      */
     Optional<CustomerEntitlementEntity>
-            findFirstByCustomerIdAndFeatureCodeAndStatusAndPeriodStartLessThanEqualAndPeriodEndGreaterThanEqualOrderByPeriodStartDesc(
-                    UUID customerId, String featureCode, String status,
+            findFirstByTenantIdAndCustomerIdAndFeatureCodeAndStatusAndPeriodStartLessThanEqualAndPeriodEndGreaterThanEqualOrderByPeriodStartDesc(
+                    UUID tenantId, UUID customerId, String featureCode, String status,
                     Instant periodStart, Instant periodEnd);
 
     /**
@@ -128,7 +131,8 @@ public interface CustomerEntitlementRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select e from CustomerEntitlementEntity e
-            where e.customerId = :customerId
+            where e.tenantId = :tenantId
+              and e.customerId = :customerId
               and e.featureCode = :featureCode
               and e.status = :status
               and e.periodStart <= :now
@@ -136,6 +140,7 @@ public interface CustomerEntitlementRepository
             order by e.periodStart desc
             """)
     List<CustomerEntitlementEntity> findActiveForUpdate(
+            @Param("tenantId") UUID tenantId,
             @Param("customerId") UUID customerId,
             @Param("featureCode") String featureCode,
             @Param("status") String status,

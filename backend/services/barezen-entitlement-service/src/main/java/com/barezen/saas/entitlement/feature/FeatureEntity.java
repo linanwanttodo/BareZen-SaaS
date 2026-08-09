@@ -15,12 +15,16 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "features",
-        uniqueConstraints = @UniqueConstraint(name = "uk_features_code", columnNames = "code"))
+        uniqueConstraints = @UniqueConstraint(name = "uk_features_tenant_code",
+                columnNames = {"tenant_id", "code"}))
 public class FeatureEntity {
 
     @Id
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
+
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
 
     @Column(name = "code", nullable = false, length = 50)
     private String code;
@@ -40,6 +44,14 @@ public class FeatureEntity {
 
     public void setId(UUID id) {
         this.id = id;
+    }
+
+    public UUID getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(UUID tenantId) {
+        this.tenantId = tenantId;
     }
 
     public String getCode() {

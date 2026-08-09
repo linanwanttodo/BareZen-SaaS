@@ -12,4 +12,7 @@ public interface PlanFeatureRepository extends JpaRepository<PlanFeatureEntity, 
     boolean existsByPlanIdAndFeatureCode(UUID planId, String featureCode);
 
     List<PlanFeatureEntity> findByPlanIdOrderByFeatureCodeAsc(UUID planId);
+
+    List<PlanFeatureEntity> findByTenantIdAndPlanIdOrderByFeatureCodeAsc(
+            UUID tenantId, UUID planId);
 }
