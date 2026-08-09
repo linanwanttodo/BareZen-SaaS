@@ -1,7 +1,7 @@
 # 数据库
 
 平台为每个服务使用独立的 PostgreSQL 数据库与独立角色，服务之间不共享表。
-本地由 `infrastructure/postgres/init/01-databases.sql` 初始化。
+本地由 `infrastructure/postgres/init/01-databases.sh` 初始化。
 
 ## 1. 数据库与所有者
 
@@ -46,8 +46,9 @@
 | users | email 唯一 | 登录唯一 |
 | refresh_tokens | token_hash 唯一 | 刷新令牌幂等 |
 | tenants | slug 唯一 | 租户地址唯一 |
-| products / plans / prices | 编码或组合唯一 | 目录不重复 |
-| payment_intents | idempotency_key 唯一 | 支付幂等 |
+| products | (tenant_id, code) 唯一 | 目录按租户隔离，同租户编码不重复 |
+| plans / prices | 组合唯一 | 套餐与价格不重复 |
+| payment_intents | (tenant_id, idempotency_key) 唯一 | 支付幂等且不被其他租户抢占 |
 | refunds | idempotency_key 唯一 | 退款幂等 |
 | invoices | number 唯一 | 账单编号唯一 |
 | invoices | (subscription_id, period_start) 唯一（部分索引） | 订阅周期只出账一次 |
@@ -55,6 +56,7 @@
 | usage_events | (meter_id, idempotency_key) 唯一 | 同一计量项幂等 |
 | usage_events | voided_at 为空参与聚合 | 作废事件保留但不计入用量 |
 | webhook_deliveries | (endpoint_id, event_id) 唯一 | 投递幂等 |
+| email_verification_tokens | token_hash 唯一 | 验证令牌一次性消费 |
 
 ## 4. 金额与时间
 

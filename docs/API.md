@@ -134,20 +134,26 @@
 
 ### 产品目录
 
+目录按租户隔离，所有目录接口都必须带 `tenantId` 查询参数；跨租户访问按资源
+不存在处理。
+
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/admin-api/v1/catalog/products` | 创建产品 |
-| GET | `/admin-api/v1/catalog/products` | 产品列表 |
-| GET | `/admin-api/v1/catalog/products?code=` | 按编码查询 |
-| GET | `/admin-api/v1/catalog/products/{id}` | 产品详情 |
-| GET | `/admin-api/v1/catalog/products/{id}/detail` | 产品、套餐与价格 |
-| POST | `/admin-api/v1/catalog/products/{id}/plans` | 创建套餐 |
-| GET | `/admin-api/v1/catalog/products/{id}/plans` | 套餐列表 |
-| POST | `/admin-api/v1/catalog/plans/{planId}/prices` | 创建价格 |
-| GET | `/admin-api/v1/catalog/plans/{planId}/prices` | 价格列表 |
-| POST | `/admin-api/v1/catalog/plans/{planId}/prices/{priceId}/archive` | 归档价格 |
-| GET | `/admin-api/v1/catalog/plans/{planId}/active-price?currency=&type=` | 查询生效价格 |
-| GET | `/admin-api/v1/catalog/checkout-detail?planId=&priceId=` | 结账详情 |
+| POST | `/admin-api/v1/catalog/products?tenantId=` | 创建产品 |
+| GET | `/admin-api/v1/catalog/products?tenantId=` | 产品列表 |
+| GET | `/admin-api/v1/catalog/products?tenantId=&code=` | 按编码查询 |
+| GET | `/admin-api/v1/catalog/products/{id}?tenantId=` | 产品详情 |
+| GET | `/admin-api/v1/catalog/products/{id}/detail?tenantId=` | 产品、套餐与价格 |
+| POST | `/admin-api/v1/catalog/products/{id}/plans?tenantId=` | 创建套餐 |
+| GET | `/admin-api/v1/catalog/products/{id}/plans?tenantId=` | 套餐列表 |
+| POST | `/admin-api/v1/catalog/plans/{planId}/prices?tenantId=` | 创建价格 |
+| GET | `/admin-api/v1/catalog/plans/{planId}/prices?tenantId=` | 价格列表 |
+| POST | `/admin-api/v1/catalog/plans/{planId}/prices/{priceId}/archive?tenantId=` | 归档价格 |
+| GET | `/admin-api/v1/catalog/plans/{planId}/active-price?tenantId=&currency=&type=` | 查询生效价格 |
+| GET | `/admin-api/v1/catalog/checkout-detail?tenantId=&planId=&priceId=` | 结账详情 |
+
+平台自身的目录挂在平台保留租户 `00000000-0000-0000-0000-0000000000f1` 下，
+与第三方租户共用同一套接口。
 
 ### 订阅与结账
 

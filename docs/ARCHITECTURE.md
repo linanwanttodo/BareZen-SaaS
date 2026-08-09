@@ -10,7 +10,7 @@ BareZen-SaaS 由 Spring Boot 微服务、Vue 前端与本地基础设施组成�
 | barezen-gateway | 无 | 显式路由、CORS、Trace 边界、令牌校验、服务状态聚合 |
 | barezen-identity-service | identity_db | 用户、角色、登录、访问令牌与刷新令牌 |
 | barezen-tenant-service | tenant_db | 租户、成员、开发者应用 |
-| barezen-catalog-service | catalog_db | 产品、套餐、价格 |
+| barezen-catalog-service | catalog_db | 产品、套餐、价格（按租户隔离） |
 | barezen-subscription-service | subscription_db | 客户、结账会话、订阅生命周期、续费与托管结账 |
 | barezen-payment-service | payment_db | 支付意图、确认、退款、Stripe、支付宝与微信支付 |
 | barezen-billing-service | billing_db | 草稿、明细、finalize、付款登记、作废与订阅自动出账 |
@@ -20,6 +20,13 @@ BareZen-SaaS 由 Spring Boot 微服务、Vue 前端与本地基础设施组成�
 | barezen-notification-service | notification_db | 通知模板、消息、日志与 SMTP 渠道发送 |
 
 服务之间不共享表、实体或 Repository；跨服务只引用 ID。
+
+## 1.1 目录归属
+
+目录数据按租户隔离：产品、套餐与价格都记录 `tenant_id`，同一租户内产品编码
+唯一，不同租户可以使用相同编码。平台自身使用的目录挂在平台保留租户
+`00000000-0000-0000-0000-0000000000f1` 下，与第三方租户共用同一套表和接口，
+但互不可见。跨租户访问按资源不存在处理。
 
 ## 2. 安全边界
 
