@@ -19,7 +19,8 @@ const selected = ref("");
 const route = useRoute();
 const router = useRouter();
 const session = ref(readSession());
-const isLoginPage = computed(() => route.name === "login");
+const isLoginPage = computed(() => route.name === "login"
+  || route.name === "register" || route.name === "verify-email");
 let refreshTimer: ReturnType<typeof setInterval> | undefined;
 
 function logout(): void {

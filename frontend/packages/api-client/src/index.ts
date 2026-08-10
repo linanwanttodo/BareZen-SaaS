@@ -111,6 +111,29 @@ export async function login(
 }
 
 /**
+ * 公开注册。成功只表示请求已受理，需要邮箱验证后才能登录。
+ */
+export async function register(
+  apiBase: string,
+  request: { email: string; password: string; displayName: string },
+): Promise<{ message: string }> {
+  return requestPlatformApi<{ message: string }>(apiBase, "/platform-api/v1/auth/register", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+/**
+ * 消费邮箱验证令牌并激活账号。
+ */
+export async function verifyEmail(apiBase: string, token: string): Promise<void> {
+  await requestPlatformApi<null>(apiBase, "/platform-api/v1/auth/verify-email", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  }, { allowNullData: true });
+}
+
+/**
  * 用刷新令牌换取新的访问令牌，旧刷新令牌立即失效。
  */
 export async function refreshLogin(

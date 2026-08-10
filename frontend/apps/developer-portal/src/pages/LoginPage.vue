@@ -5,7 +5,7 @@
  * 使用平台账号登录，成功后返回工作区；失败显示统一错误文案。
  */
 import { ref } from "vue";
-import { useRouter } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import { login } from "@barezen/api-client";
 import { PlatformApiError, isUpstreamFailure } from "@barezen/shared-utils";
 import { saveSession } from "@/auth";
@@ -68,6 +68,7 @@ async function submit(): Promise<void> {
         <button class="login__submit" type="submit" :disabled="submitting">
           {{ submitting ? "登录中" : "登录" }}
         </button>
+        <RouterLink to="/register" class="login__link">没有账号？注册</RouterLink>
       </form>
     </div>
   </section>
@@ -155,5 +156,12 @@ async function submit(): Promise<void> {
   margin: 0;
   color: var(--bz-color-down);
   font-size: var(--bz-text-sm);
+}
+
+.login__link {
+  color: var(--bz-color-accent);
+  font-size: var(--bz-text-sm);
+  text-align: center;
+  text-decoration: none;
 }
 </style>

@@ -4,6 +4,8 @@ import { setUnauthorizedHandler } from "@barezen/shared-utils";
 import App from "./App.vue";
 import { clearSession, ensureRefreshed, readSession } from "./auth";
 import LoginPage from "./pages/LoginPage.vue";
+import RegisterPage from "./pages/RegisterPage.vue";
+import VerifyEmailPage from "./pages/VerifyEmailPage.vue";
 import WorkspacePage from "./pages/WorkspacePage.vue";
 import DocsPage from "./pages/DocsPage.vue";
 import "@barezen/ui/src/styles/tokens.css";
@@ -19,6 +21,8 @@ const router = createRouter({
   routes: [
     { path: "/", redirect: "/workspace" },
     { path: "/login", name: "login", component: LoginPage },
+    { path: "/register", name: "register", component: RegisterPage },
+    { path: "/verify-email", name: "verify-email", component: VerifyEmailPage },
     { path: "/workspace", name: "workspace", component: WorkspacePage },
     { path: "/docs", name: "docs", component: DocsPage },
     { path: "/:pathMatch(.*)*", redirect: "/workspace" },
@@ -28,7 +32,7 @@ const router = createRouter({
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 
 router.beforeEach(async (to) => {
-  if (to.name === "login") {
+  if (to.name === "login" || to.name === "register" || to.name === "verify-email") {
     return true;
   }
   if (!readSession()) {
