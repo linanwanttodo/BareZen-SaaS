@@ -5,7 +5,12 @@
  * 展示真实环境配置；登录后加载租户列表与所选租户的开发者应用。
  */
 import { onMounted, ref } from "vue";
-import { getMyTenantApplications, getMyTenants, getPlatformEnvironment } from "@barezen/api-client";
+import {
+  getMyTenantApplications,
+  getMyTenants,
+  getPlatformEnvironment,
+  rotateApplicationKey,
+} from "@barezen/api-client";
 import type {
   ApplicationView,
   PlatformEnvironmentResponse,
@@ -26,6 +31,9 @@ const applicationState = ref<"idle" | "loading" | "ready" | "error">("idle");
 const applications = ref<ApplicationView[]>([]);
 const errorMessage = ref("");
 const appErrorMessage = ref("");
+const rotating = ref(false);
+const rotatedKey = ref("");
+const rotatedSecret = ref("");
 
 async function loadEnvironment(): Promise<void> {
   envState.value = "loading";
@@ -74,7 +82,31 @@ async function loadApplications(tenantId: string): Promise<void> {
 }
 
 async function onTenantChange(): Promise<void> {
+  rotatedKey.value = "";
+  rotatedSecret.value = "";
   await loadApplications(selectedTenantId.value);
+}
+
+async function rotate(application: ApplicationView): Promise<void> {
+  const accessToken = readSession()?.accessToken;
+  if (!accessToken || !selectedTenantId.value) {
+    return;
+  }
+  rotating.value = true;
+  appErrorMessage.value = "";
+  rotatedKey.value = "";
+  rotatedSecret.value = "";
+  try {
+    const updated = await rotateApplicationKey(
+      apiBase, selectedTenantId.value, application.id, accessToken);
+    rotatedKey.value = updated.apiKey ?? "";
+    rotatedSecret.value = updated.apiSecret ?? "";
+    await loadApplications(selectedTenantId.value);
+  } catch (error) {
+    appErrorMessage.value = error instanceof PlatformApiError ? error.message : "轮换失败";
+  } finally {
+    rotating.value = false;
+  }
 }
 
 function formatTime(value: string): string {
@@ -156,19 +188,38 @@ onMounted(async () => {
               <tr>
                 <th scope="col">应用</th>
                 <th scope="col">客户端 ID</th>
+                <th scope="col">API Key 前缀</th>
                 <th scope="col">状态</th>
                 <th scope="col">创建时间</th>
+                <th scope="col">操作</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="application in applications" :key="application.id">
                 <td data-label="应用">{{ application.name }}</td>
                 <td data-label="客户端 ID" class="mono">{{ application.clientId }}</td>
+                <td data-label="API Key 前缀" class="mono">{{ application.apiKeyPrefix ?? "—" }}</td>
                 <td data-label="状态"><StatusLabel :status="application.status" :labels="{ ACTIVE: '已启用', DISABLED: '已停用' }" /></td>
                 <td data-label="创建时间">{{ formatTime(application.createdAt) }}</td>
+                <td data-label="操作">
+                  <button
+                    v-if="application.status === 'ACTIVE'"
+                    class="link-button"
+                    type="button"
+                    :disabled="rotating"
+                    @click="rotate(application)"
+                  >
+                    轮换密钥
+                  </button>
+                </td>
               </tr>
             </tbody>
           </table>
+          <p v-if="rotatedSecret" class="secret-once" role="status">
+            新密钥（只显示一次）：
+            <span class="mono">Key {{ rotatedKey }}</span>
+            <span class="mono">Secret {{ rotatedSecret }}</span>
+          </p>
         </template>
       </template>
     </template>
@@ -255,6 +306,33 @@ onMounted(async () => {
   border-radius: var(--bz-radius-sm);
   background: var(--bz-color-bg);
   font-size: var(--bz-text-base);
+}
+
+.link-button {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--bz-color-accent);
+  font-size: var(--bz-text-sm);
+  cursor: pointer;
+}
+
+.link-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.secret-once {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bz-space-3);
+  margin: var(--bz-space-3) 0 0;
+  padding: var(--bz-space-3);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-bg);
+  font-size: var(--bz-text-sm);
+  word-break: break-all;
 }
 
 .data-table {

@@ -89,6 +89,7 @@ export interface ApplicationView {
   clientId: string;
   apiKeyPrefix: string | null;
   apiKey: string | null;
+  apiSecret: string | null;
   status: string;
   createdAt: string;
 }
