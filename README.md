@@ -32,9 +32,9 @@ Webhook 服务已实现端点、签名投递、重试与事件消费；通知服
 | 数据 | PostgreSQL 16、Flyway |
 | 消息 | RabbitMQ 4.x |
 | 可观测性 | Micrometer、Prometheus、Grafana、结构化日志 |
-| 前端 | Vue 3、Vite、TypeScript、Element Plus、Tailwind CSS、VitePress、Scalar |
+| 前端 | Vue 3、Vue Router、Vite、TypeScript、VitePress、Scalar |
 
-具体版本与兼容性依据见 [docs/TECH_STACK.md](docs/TECH_STACK.md)。
+具体版本与兼容性依据见 [docs/TECH_STACK.md](docs/TECH_STACK.md)。界面样式由共享设计 Token 统一管理，不依赖额外组件库。
 
 ## 架构概览
 
@@ -85,4 +85,6 @@ scripts/          本地启动、停止、构建脚本
 - [安全说明](docs/SECURITY.md)
 - [部署](docs/DEPLOYMENT.md)
 - [技术栈与兼容性基线](docs/TECH_STACK.md)
+- [贡献指南](CONTRIBUTING.md)
+- [变更记录](CHANGELOG.md)
 - [构建记录](tutorial-docs/README.md)
