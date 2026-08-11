@@ -8,6 +8,7 @@ import RegisterPage from "./pages/RegisterPage.vue";
 import VerifyEmailPage from "./pages/VerifyEmailPage.vue";
 import WorkspacePage from "./pages/WorkspacePage.vue";
 import DocsPage from "./pages/DocsPage.vue";
+import ResourcesPage from "./pages/ResourcesPage.vue";
 import "@barezen/ui/src/styles/tokens.css";
 import "./styles/app.css";
 
@@ -24,6 +25,7 @@ const router = createRouter({
     { path: "/register", name: "register", component: RegisterPage },
     { path: "/verify-email", name: "verify-email", component: VerifyEmailPage },
     { path: "/workspace", name: "workspace", component: WorkspacePage },
+    { path: "/resources", name: "resources", component: ResourcesPage },
     { path: "/docs", name: "docs", component: DocsPage },
     { path: "/:pathMatch(.*)*", redirect: "/workspace" },
   ],

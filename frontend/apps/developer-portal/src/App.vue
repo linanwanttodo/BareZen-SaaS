@@ -81,6 +81,7 @@ onUnmounted(() => {
       <div class="workspace__brand">BareZen 开发者</div>
       <nav class="workspace__nav" aria-label="开发者导航">
         <RouterLink to="/workspace" class="workspace__nav-item">工作区</RouterLink>
+        <RouterLink to="/resources" class="workspace__nav-item">客户与订阅</RouterLink>
         <RouterLink to="/docs" class="workspace__nav-item">文档</RouterLink>
       </nav>
       <div class="workspace__env">
