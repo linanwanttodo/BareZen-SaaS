@@ -19,6 +19,15 @@ public interface InvoiceRepository extends JpaRepository<InvoiceEntity, UUID> {
 
     Optional<InvoiceEntity> findByNumber(String number);
 
+    long countByTenantId(UUID tenantId);
+
+    long countByTenantIdAndStatus(UUID tenantId, InvoiceStatus status);
+
+    @Query("select coalesce(sum(i.total), 0) from InvoiceEntity i "
+            + "where i.tenantId = :tenantId and i.status = :status")
+    long sumTotalByTenantIdAndStatus(@Param("tenantId") UUID tenantId,
+                                     @Param("status") InvoiceStatus status);
+
     List<InvoiceEntity> findByCustomerIdOrderByCreatedAtDesc(UUID customerId);
 
     Page<InvoiceEntity> findByCustomerIdOrderByCreatedAtDesc(

@@ -108,6 +108,21 @@ public class SubscriptionService {
     }
 
     /**
+     * 租户统计：客户数、活跃客户数、订阅数与活跃订阅数。
+     */
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Long> tenantStats(UUID tenantId) {
+        UUID requiredTenantId = requireId(tenantId, "tenantId");
+        return java.util.Map.of(
+                "customers", customerRepository.countByTenantId(requiredTenantId),
+                "activeCustomers", customerRepository.countByTenantIdAndStatus(
+                        requiredTenantId, CustomerStatus.ACTIVE),
+                "subscriptions", subscriptionRepository.countByTenantId(requiredTenantId),
+                "activeSubscriptions", subscriptionRepository.countByTenantIdAndStatus(
+                        requiredTenantId, SubscriptionStatus.ACTIVE));
+    }
+
+    /**
      * 按 ID 查询客户。
      */
     @Transactional(readOnly = true)

@@ -40,6 +40,12 @@ public class InternalSubscriptionController {
         this.checkoutService = checkoutService;
     }
 
+    @GetMapping("/tenants/{tenantId}/stats")
+    @RequiresPermission("SUBSCRIPTION.READ")
+    public ApiResponse<java.util.Map<String, Long>> tenantStats(@PathVariable String tenantId) {
+        return ApiResponse.ok(subscriptionService.tenantStats(parseUuid(tenantId, "租户 ID")));
+    }
+
     @PostMapping("/customers")
     @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<CustomerView> createCustomer(

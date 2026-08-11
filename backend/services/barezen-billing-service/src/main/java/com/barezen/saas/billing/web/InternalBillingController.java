@@ -35,6 +35,12 @@ public class InternalBillingController {
         this.billingService = billingService;
     }
 
+    @GetMapping("/tenants/{tenantId}/stats")
+    @RequiresPermission("BILLING.READ")
+    public ApiResponse<java.util.Map<String, Long>> tenantStats(@PathVariable String tenantId) {
+        return ApiResponse.ok(billingService.tenantStats(parseUuid(tenantId, "租户 ID")));
+    }
+
     @PostMapping("/invoices")
     @RequiresPermission("BILLING.WRITE")
     public ApiResponse<InvoiceView> createInvoice(

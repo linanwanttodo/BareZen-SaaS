@@ -80,6 +80,23 @@ public class BillingService {
     }
 
     /**
+     * 租户统计：账单总数、已支付账单数与已支付金额合计。
+     */
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Long> tenantStats(UUID tenantId) {
+        if (tenantId == null) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    INVALID_ARGUMENT_MESSAGE, Map.of("tenantId", "租户 ID 不能为空"));
+        }
+        return java.util.Map.of(
+                "invoices", invoiceRepository.countByTenantId(tenantId),
+                "paidInvoices", invoiceRepository.countByTenantIdAndStatus(
+                        tenantId, InvoiceStatus.PAID),
+                "paidTotal", invoiceRepository.sumTotalByTenantIdAndStatus(
+                        tenantId, InvoiceStatus.PAID));
+    }
+
+    /**
      * 按 ID 查询账单，包含明细。
      */
     @Transactional(readOnly = true)

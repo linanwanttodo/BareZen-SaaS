@@ -21,6 +21,10 @@ public interface CustomerRepository extends JpaRepository<CustomerEntity, UUID> 
 
     Page<CustomerEntity> findByTenantIdOrderByCreatedAtDesc(UUID tenantId, Pageable pageable);
 
+    long countByTenantId(UUID tenantId);
+
+    long countByTenantIdAndStatus(UUID tenantId, CustomerStatus status);
+
     /**
      * 悲观写锁读取客户，更新与状态变更串行化。
      */

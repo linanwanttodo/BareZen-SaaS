@@ -515,6 +515,19 @@ class TenantApiTest {
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
+    @Test
+    void statsReportTenantCounts() throws Exception {
+        String tenantId = createTenant("Stats Tenant");
+
+        HttpResponse<String> response = get("/internal-api/v1/tenants/stats");
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertTrue(((Number) data.get("total")).longValue() >= 1);
+        assertTrue(((Number) data.get("active")).longValue() >= 1);
+        assertNotNull(tenantId);
+    }
+
     private String createTenant(String name) throws Exception {
         HttpResponse<String> response = post("/internal-api/v1/tenants",
                 tenantBody(name, uniqueSlug()));

@@ -54,6 +54,12 @@ public class InternalPaymentController {
         this.stripeProvider = stripeProvider;
     }
 
+    @GetMapping("/tenants/{tenantId}/stats")
+    @RequiresPermission("PAYMENT.READ")
+    public ApiResponse<java.util.Map<String, Long>> tenantStats(@PathVariable String tenantId) {
+        return ApiResponse.ok(paymentService.tenantStats(parseUuid(tenantId, "租户 ID")));
+    }
+
     @PostMapping("/intents")
     @RequiresPermission("PAYMENT.WRITE")
     public ApiResponse<PaymentIntentView> createIntent(

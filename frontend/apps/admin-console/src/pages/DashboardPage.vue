@@ -7,9 +7,20 @@
  * 403 时环境卡片仍然可用，并在下方说明缺权限；其余错误保留后端信息。
  */
 import { computed, onMounted, ref } from "vue";
-import { getPlatformEnvironment, getServiceStatus } from "@barezen/api-client";
-import type { PlatformEnvironmentResponse, ServiceStatusResponse } from "@barezen/shared-types";
+import {
+  getPlatformEnvironment,
+  getPlatformStats,
+  getServiceStatus,
+  getTenants,
+  type PlatformStats,
+} from "@barezen/api-client";
+import type {
+  PlatformEnvironmentResponse,
+  ServiceStatusResponse,
+  TenantView,
+} from "@barezen/shared-types";
 import { StateBlock } from "@barezen/ui";
+import { formatMinorAmount } from "@barezen/shared-utils";
 import { readSession } from "@/auth";
 import { toApiFailureState, type ApiFailureState } from "./apiFailureState";
 
@@ -18,6 +29,10 @@ const state = ref<"loading" | "ready" | "error">("loading");
 const environment = ref<PlatformEnvironmentResponse | null>(null);
 const statuses = ref<ServiceStatusResponse | null>(null);
 const failure = ref<ApiFailureState | null>(null);
+const tenants = ref<TenantView[]>([]);
+const statsTenantId = ref("");
+const stats = ref<PlatformStats | null>(null);
+const statsState = ref<"idle" | "loading" | "ready">("idle");
 
 async function load() {
   state.value = "loading";
@@ -35,6 +50,34 @@ async function load() {
     failure.value = toApiFailureState(error);
   }
   state.value = "ready";
+  await loadStats();
+}
+
+async function loadStats(): Promise<void> {
+  statsState.value = "loading";
+  try {
+    if (tenants.value.length === 0) {
+      tenants.value = await getTenants(apiBase, readSession()?.accessToken);
+      statsTenantId.value = tenants.value[0]?.id ?? "";
+    }
+    if (!statsTenantId.value) {
+      stats.value = null;
+      statsState.value = "ready";
+      return;
+    }
+    stats.value = await getPlatformStats(
+      apiBase, statsTenantId.value, readSession()?.accessToken);
+  } finally {
+    statsState.value = "ready";
+  }
+}
+
+function money(value: number | null): string {
+  return value === null ? "—" : formatMinorAmount(value, "CNY");
+}
+
+function count(value: number | null): string {
+  return value === null ? "—" : String(value);
 }
 
 const runningCount = computed(() => statuses.value
@@ -82,6 +125,44 @@ onMounted(load);
         </div>
       </div>
       <p class="page-note">{{ servicesNote }}</p>
+
+      <h2 class="section-title">业务指标</h2>
+      <div v-if="statsState === 'loading'" class="page-note">指标加载中…</div>
+      <template v-else>
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span class="summary-card__label">租户总数</span>
+            <span class="summary-card__value">{{ count(stats?.tenants ?? null) }}</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-card__label">启用租户</span>
+            <span class="summary-card__value">{{ count(stats?.activeTenants ?? null) }}</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-card__label">客户数</span>
+            <span class="summary-card__value">{{ count(stats?.customers ?? null) }}</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-card__label">活跃订阅</span>
+            <span class="summary-card__value">{{ count(stats?.activeSubscriptions ?? null) }}</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-card__label">账单数</span>
+            <span class="summary-card__value">{{ count(stats?.invoices ?? null) }}</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-card__label">已收金额</span>
+            <span class="summary-card__value">{{ money(stats?.paidTotal ?? null) }}</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-card__label">支付成功数</span>
+            <span class="summary-card__value">
+              {{ count(stats?.succeededPayments ?? null) }} / {{ count(stats?.payments ?? null) }}
+            </span>
+          </div>
+        </div>
+        <p class="page-note">客户、订阅、账单与支付指标来自当前选中租户。</p>
+      </template>
     </template>
   </section>
 </template>
@@ -90,6 +171,12 @@ onMounted(load);
 .page-title {
   margin: 0 0 var(--bz-space-1);
   font-size: var(--bz-text-xl);
+  font-weight: 600;
+}
+
+.section-title {
+  margin: var(--bz-space-5) 0 var(--bz-space-3);
+  font-size: var(--bz-text-lg);
   font-weight: 600;
 }
 

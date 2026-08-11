@@ -110,6 +110,16 @@ public class TenantService {
     }
 
     /**
+     * 平台统计：租户总数与启用数。
+     */
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Long> stats() {
+        return java.util.Map.of(
+                "total", tenantRepository.count(),
+                "active", tenantRepository.countByStatus(TenantStatus.ACTIVE));
+    }
+
+    /**
      * 按 slug 查询租户。
      */
     @Transactional(readOnly = true)

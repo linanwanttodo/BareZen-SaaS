@@ -146,6 +146,18 @@ public class PaymentService {
     }
 
     /**
+     * 租户统计：支付意图数、成功支付数与成功支付总额。
+     */
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Long> tenantStats(UUID tenantId) {
+        UUID requiredTenantId = requireId(tenantId, "tenantId");
+        long succeeded = paymentIntentRepository.countByTenantIdAndStatus(
+                requiredTenantId, PaymentIntentStatus.SUCCEEDED);
+        long total = paymentIntentRepository.countByTenantId(requiredTenantId);
+        return java.util.Map.of("intents", total, "succeeded", succeeded);
+    }
+
+    /**
      * 按 ID 查询支付意图。
      */
     @Transactional(readOnly = true)

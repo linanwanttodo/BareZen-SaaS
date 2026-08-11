@@ -16,4 +16,6 @@ public interface TenantRepository extends JpaRepository<TenantEntity, UUID> {
     boolean existsBySlug(String slug);
 
     Page<TenantEntity> findAllByOrderByCreatedAtDesc(Pageable pageable);
+
+    long countByStatus(TenantStatus status);
 }

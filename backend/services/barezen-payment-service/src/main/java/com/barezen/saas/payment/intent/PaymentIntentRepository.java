@@ -29,6 +29,10 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntentEnti
     Page<PaymentIntentEntity> findByCustomerIdOrderByCreatedAtDesc(
             UUID customerId, Pageable pageable);
 
+    long countByTenantId(UUID tenantId);
+
+    long countByTenantIdAndStatus(UUID tenantId, PaymentIntentStatus status);
+
     /**
      * 扫描已过确认窗口的待确认支付意图 ID，按过期时间升序。
      */

@@ -46,6 +46,12 @@ public class InternalTenantController {
         return ApiResponse.ok(tenantService.createTenant(request));
     }
 
+    @GetMapping("/stats")
+    @RequiresPermission("TENANT.READ")
+    public ApiResponse<Map<String, Long>> stats() {
+        return ApiResponse.ok(tenantService.stats());
+    }
+
     @GetMapping("/my")
     @PermittedInternal
     public ApiResponse<List<TenantView>> myTenants(

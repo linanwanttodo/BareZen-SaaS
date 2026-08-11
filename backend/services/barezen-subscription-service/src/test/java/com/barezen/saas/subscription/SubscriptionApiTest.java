@@ -798,6 +798,21 @@ class SubscriptionApiTest {
         assertEquals(404, otherTenant.statusCode(), otherTenant.body());
     }
 
+    @Test
+    void tenantStatsReportCustomersAndSubscriptions() throws Exception {
+        Fixture fixture = newSubscription();
+
+        HttpResponse<String> response = get(
+                "/internal-api/v1/subscriptions/tenants/" + fixture.tenantId() + "/stats");
+
+        assertEquals(200, response.statusCode(), response.body());
+        Map<String, Object> data = dataOf(response.body());
+        assertEquals(1L, ((Number) data.get("customers")).longValue());
+        assertEquals(1L, ((Number) data.get("activeCustomers")).longValue());
+        assertEquals(1L, ((Number) data.get("subscriptions")).longValue());
+        assertEquals(1L, ((Number) data.get("activeSubscriptions")).longValue());
+    }
+
     private HttpResponse<String> postWithTenant(String path, UUID tenantId, String body)
             throws Exception {
         HttpRequest request = HttpRequest.newBuilder()

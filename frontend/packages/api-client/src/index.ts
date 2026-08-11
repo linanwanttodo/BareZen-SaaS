@@ -52,6 +52,62 @@ export async function getPlatformEnvironment(
   );
 }
 
+/**
+ * 平台统计：租户数、客户数、订阅数、账单与支付汇总。
+ * 各域统计来自各自服务，任一服务不可用时对应字段为 null。
+ */
+export interface PlatformStats {
+  tenants: number | null;
+  activeTenants: number | null;
+  customers: number | null;
+  activeSubscriptions: number | null;
+  invoices: number | null;
+  paidTotal: number | null;
+  payments: number | null;
+  succeededPayments: number | null;
+}
+
+export async function getPlatformStats(
+  apiBase: string,
+  tenantId: string,
+  accessToken?: string,
+): Promise<PlatformStats> {
+  const headers = authHeaders(accessToken);
+  const safe = async <T>(promise: Promise<T>): Promise<T | null> => {
+    try {
+      return await promise;
+    } catch {
+      return null;
+    }
+  };
+  const [tenantStats, subscriptionStats, billingStats, paymentStats] = await Promise.all([
+    safe(requestPlatformApi<Record<string, number>>(
+      apiBase, "/admin-api/v1/tenants/stats", { headers })),
+    safe(requestPlatformApi<Record<string, number>>(
+      apiBase,
+      `/admin-api/v1/subscriptions/tenants/${encodeURIComponent(tenantId)}/stats`,
+      { headers })),
+    safe(requestPlatformApi<Record<string, number>>(
+      apiBase,
+      `/admin-api/v1/billing/tenants/${encodeURIComponent(tenantId)}/stats`,
+      { headers })),
+    safe(requestPlatformApi<Record<string, number>>(
+      apiBase,
+      `/admin-api/v1/payments/tenants/${encodeURIComponent(tenantId)}/stats`,
+      { headers })),
+  ]);
+  return {
+    tenants: tenantStats?.total ?? null,
+    activeTenants: tenantStats?.active ?? null,
+    customers: subscriptionStats?.customers ?? null,
+    activeSubscriptions: subscriptionStats?.activeSubscriptions ?? null,
+    invoices: billingStats?.invoices ?? null,
+    paidTotal: billingStats?.paidTotal ?? null,
+    payments: paymentStats?.intents ?? null,
+    succeededPayments: paymentStats?.succeeded ?? null,
+  };
+}
+
 export async function getServiceStatus(
   apiBase: string,
   accessToken?: string,
