@@ -150,6 +150,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 111 | [111-launch-hardening.md](111-launch-hardening.md) | 限流分桶、幂等键与迁移覆盖加固 | 已提交 |
 | 112 | [112-catalog-tenant-isolation.md](112-catalog-tenant-isolation.md) | 目录按租户隔离 | 已提交 |
 | 113 | [113-entitlement-tenant-isolation.md](113-entitlement-tenant-isolation.md) | 权益按租户隔离 | 已提交 |
+| 114 | [114-portal-and-dashboard.md](114-portal-and-dashboard.md) | 门户注册、业务页面与仪表盘指标 | 已提交 |
 
 ## 4. 教程结构
 
