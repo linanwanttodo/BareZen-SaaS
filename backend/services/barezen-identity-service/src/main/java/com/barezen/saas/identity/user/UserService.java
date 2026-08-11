@@ -100,6 +100,29 @@ public class UserService {
     }
 
     /**
+     * 分页列出用户，按创建时间倒序。
+     */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<UserView> listUsers(int page, int size) {
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        return userRepository
+                .findAllByOrderByCreatedAtDesc(
+                        org.springframework.data.domain.PageRequest.of(
+                                Math.max(page, 0), safeSize))
+                .map(UserService::toView);
+    }
+
+    /**
+     * 列出全部角色，按编码升序。
+     */
+    @Transactional(readOnly = true)
+    public List<RoleView> listRoles() {
+        return roleRepository.findAllByOrderByCodeAsc().stream()
+                .map(role -> new RoleView(role.getId(), role.getCode(), role.getName()))
+                .toList();
+    }
+
+    /**
      * 按邮箱查询用户。
      */
     @Transactional(readOnly = true)

@@ -14,4 +14,6 @@ public interface RoleRepository extends JpaRepository<RoleEntity, UUID> {
     Optional<RoleEntity> findByCode(String code);
 
     List<RoleEntity> findByCodeIn(Collection<String> codes);
+
+    List<RoleEntity> findAllByOrderByCodeAsc();
 }

@@ -14,6 +14,7 @@ import PaymentsPage from "./pages/PaymentsPage.vue";
 import ServicesPage from "./pages/ServicesPage.vue";
 import SubscriptionsPage from "./pages/SubscriptionsPage.vue";
 import TenantsPage from "./pages/TenantsPage.vue";
+import UsersPage from "./pages/UsersPage.vue";
 import UsagePage from "./pages/UsagePage.vue";
 import WebhooksPage from "./pages/WebhooksPage.vue";
 import "@barezen/ui/src/styles/tokens.css";
@@ -32,6 +33,7 @@ const router = createRouter({
     { path: "/login", name: "login", component: LoginPage },
     { path: "/dashboard", name: "dashboard", component: DashboardPage },
     { path: "/tenants", name: "tenants", component: TenantsPage },
+    { path: "/users", name: "users", component: UsersPage },
     { path: "/customers", name: "customers", component: CustomersPage },
     { path: "/catalog", name: "catalog", component: CatalogPage },
     { path: "/subscriptions", name: "subscriptions", component: SubscriptionsPage },

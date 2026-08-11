@@ -61,6 +61,37 @@ export interface RefreshTokenRequest {
 /**
  * 租户视图。
  */
+export interface UserView {
+  id: string;
+  email: string;
+  displayName: string;
+  status: string;
+  roles: string[];
+  createdAt: string;
+}
+
+export interface RoleView {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface PermissionView {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface LoginRecordView {
+  id: string;
+  email: string;
+  success: boolean;
+  failureReason: string | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: string;
+}
+
 export interface TenantView {
   id: string;
   name: string;

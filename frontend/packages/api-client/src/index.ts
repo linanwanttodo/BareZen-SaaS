@@ -34,6 +34,10 @@ import type {
   ServiceStatusResponse,
   MemberView,
   TenantView,
+  UserView,
+  RoleView,
+  PermissionView,
+  LoginRecordView,
   ApplicationView,
   ApplicationAuditView,
 } from "@barezen/shared-types";
@@ -215,6 +219,95 @@ export async function logoutSession(
     method: "POST",
     body: JSON.stringify(body),
   }, { allowNullData: true });
+}
+
+export async function getUsers(
+  apiBase: string,
+  accessToken?: string,
+  page = 0,
+  size = 20,
+): Promise<PagedResult<UserView>> {
+  return requestPlatformApiPage<UserView>(
+    apiBase,
+    `/admin-api/v1/identity/users/all?page=${page}&size=${size}`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function createUser(
+  apiBase: string,
+  request: { email: string; password: string; displayName: string },
+  accessToken?: string,
+): Promise<UserView> {
+  return requestPlatformApi<UserView>(apiBase, "/admin-api/v1/identity/users", {
+    method: "POST",
+    body: JSON.stringify(request),
+    headers: authHeaders(accessToken),
+  });
+}
+
+export async function assignUserRoles(
+  apiBase: string,
+  userId: string,
+  roles: string[],
+  accessToken?: string,
+): Promise<UserView> {
+  return requestPlatformApi<UserView>(
+    apiBase,
+    `/admin-api/v1/identity/users/${encodeURIComponent(userId)}/roles`,
+    { method: "POST", body: JSON.stringify({ roles }), headers: authHeaders(accessToken) },
+  );
+}
+
+export async function getUserLoginRecords(
+  apiBase: string,
+  userId: string,
+  accessToken?: string,
+): Promise<LoginRecordView[]> {
+  return requestPlatformApi<LoginRecordView[]>(
+    apiBase,
+    `/admin-api/v1/identity/users/${encodeURIComponent(userId)}/login-records`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function getRoles(
+  apiBase: string,
+  accessToken?: string,
+): Promise<RoleView[]> {
+  return requestPlatformApi<RoleView[]>(
+    apiBase, "/admin-api/v1/identity/roles", { headers: authHeaders(accessToken) });
+}
+
+export async function getPermissions(
+  apiBase: string,
+  accessToken?: string,
+): Promise<PermissionView[]> {
+  return requestPlatformApi<PermissionView[]>(
+    apiBase, "/admin-api/v1/identity/permissions", { headers: authHeaders(accessToken) });
+}
+
+export async function getRolePermissions(
+  apiBase: string,
+  roleCode: string,
+  accessToken?: string,
+): Promise<{ role: string; permissions: string[] }> {
+  return requestPlatformApi<{ role: string; permissions: string[] }>(
+    apiBase,
+    `/admin-api/v1/identity/roles/${encodeURIComponent(roleCode)}/permissions`,
+    { headers: authHeaders(accessToken) });
+}
+
+export async function assignRolePermissions(
+  apiBase: string,
+  roleCode: string,
+  permissions: string[],
+  accessToken?: string,
+): Promise<{ role: string; permissions: string[] }> {
+  return requestPlatformApi<{ role: string; permissions: string[] }>(
+    apiBase,
+    `/admin-api/v1/identity/roles/${encodeURIComponent(roleCode)}/permissions`,
+    { method: "POST", body: JSON.stringify({ permissions }), headers: authHeaders(accessToken) });
 }
 
 export async function getTenantMembers(

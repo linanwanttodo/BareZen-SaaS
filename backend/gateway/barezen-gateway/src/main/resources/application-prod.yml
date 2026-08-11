@@ -59,6 +59,12 @@ spring:
                 - Path=/admin-api/v1/catalog/**
               filters:
                 - RewritePath=/admin-api/v1/catalog(?<segment>.*), /internal-api/v1/catalog${segment}
+            - id: identity-admin
+              uri: ${BAREZEN_IDENTITY_URI:http://identity-service:8080}
+              predicates:
+                - Path=/admin-api/v1/identity/**
+              filters:
+                - RewritePath=/admin-api/v1/identity(?<segment>.*), /internal-api/v1/identity${segment}
             - id: open-subscription-customers
               uri: ${BAREZEN_SUBSCRIPTION_URI:http://subscription-service:8080}
               predicates:

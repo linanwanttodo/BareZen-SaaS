@@ -62,6 +62,25 @@ public class InternalIdentityController {
         return ApiResponse.ok(userService.findByEmail(email));
     }
 
+    @GetMapping("/users/all")
+    @RequiresPermission("IDENTITY.USER.WRITE")
+    public org.springframework.http.ResponseEntity<ApiResponse<List<UserView>>> listUsers(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        org.springframework.data.domain.Page<UserView> result = userService.listUsers(page, size);
+        return org.springframework.http.ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Page", String.valueOf(result.getNumber()))
+                .header("X-Page-Size", String.valueOf(result.getSize()))
+                .body(ApiResponse.ok(result.getContent()));
+    }
+
+    @GetMapping("/roles")
+    @RequiresPermission("IDENTITY.RBAC.WRITE")
+    public ApiResponse<List<RoleView>> listRoles() {
+        return ApiResponse.ok(userService.listRoles());
+    }
+
     @PostMapping("/roles")
     @RequiresPermission("IDENTITY.RBAC.WRITE")
     public ApiResponse<RoleView> createRole(@Valid @RequestBody CreateRoleRequest request) {
