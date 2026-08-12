@@ -18,6 +18,25 @@ jobs:
       - name: 后端构建与测试
         run: ./mvnw verify -B
 
+      - name: 依赖漏洞扫描
+        uses: dependency-check/Dependency-Check_Action@main
+        continue-on-error: true
+        with:
+          project: BareZen-SaaS
+          path: backend
+          format: HTML
+          args: >-
+            --failOnCVSS 11
+            --enableRetired
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+
+      - name: 提交敏感信息扫描
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -43,3 +62,14 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: 端到端冒烟
         run: pnpm test:e2e
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 提交历史敏感信息扫描
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
