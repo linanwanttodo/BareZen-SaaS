@@ -5,7 +5,7 @@ barezen:
   gateway:
     auth:
       # 与身份服务共享的本地开发签名密钥，生产必须通过环境变量注入
-      jwt-secret: ${BAREZEN_GATEWAY_JWT_SECRET:barezen-identity-dev-only-signing-key-0123456789}
+      jwt-secret: ${BAREZEN_GATEWAY_JWT_SECRET:}
 
 logging:
   level:
