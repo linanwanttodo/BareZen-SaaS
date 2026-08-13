@@ -1,5 +1,6 @@
 package com.barezen.saas.subscription.subscription;
 
+import com.barezen.saas.common.web.scheduling.DatabaseTaskLock;
 import com.barezen.saas.subscription.service.SubscriptionService;
 import java.util.List;
 import java.util.UUID;
@@ -19,14 +20,19 @@ public class SubscriptionRenewalScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(SubscriptionRenewalScheduler.class);
 
+    private static final String TASK_NAME = "subscription-renewal";
+
     private final SubscriptionService subscriptionService;
     private final java.time.Duration gracePeriod;
+    private final DatabaseTaskLock taskLock;
 
     public SubscriptionRenewalScheduler(
             SubscriptionService subscriptionService,
             @org.springframework.beans.factory.annotation.Value(
                     "${barezen.subscription.expire-grace-days:14}")
-            long graceDays) {
+            long graceDays,
+            DatabaseTaskLock taskLock) {
+        this.taskLock = taskLock;
         this.subscriptionService = subscriptionService;
         this.gracePeriod = java.time.Duration.ofDays(
                 graceDays <= 0 ? 14 : graceDays);
@@ -35,6 +41,9 @@ public class SubscriptionRenewalScheduler {
     @Scheduled(fixedDelayString = "${barezen.subscription.due-check-interval-ms:60000}",
             initialDelayString = "${barezen.subscription.due-check-initial-delay-ms:30000}")
     public void processDueSubscriptions() {
+        if (!taskLock.tryAcquire(TASK_NAME)) {
+            return;
+        }
         try {
             List<UUID> due = subscriptionService.findDueSubscriptionIds();
             for (UUID subscriptionId : due) {
@@ -54,6 +63,8 @@ public class SubscriptionRenewalScheduler {
             }
         } catch (RuntimeException exception) {
             log.error("订阅到期扫描失败，等待下一轮", exception);
+        } finally {
+            taskLock.release(TASK_NAME);
         }
     }
 }

@@ -1,1 +1,2 @@
 com.barezen.saas.common.web.autoconfigure.BareZenWebAutoConfiguration
+com.barezen.saas.common.web.scheduling.TaskLockConfiguration

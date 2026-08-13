@@ -1,6 +1,7 @@
 package com.barezen.saas.webhook.delivery;
 
 import com.barezen.saas.webhook.service.WebhookService;
+import com.barezen.saas.common.web.scheduling.DatabaseTaskLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -15,17 +16,26 @@ import org.springframework.stereotype.Component;
 @Component
 public class WebhookRetryScheduler {
 
+    private static final String TASK_NAME = "webhook-retry";
+
+    private final DatabaseTaskLock taskLock;
+
     private static final Logger log = LoggerFactory.getLogger(WebhookRetryScheduler.class);
 
     private final WebhookService webhookService;
 
-    public WebhookRetryScheduler(WebhookService webhookService) {
+    public WebhookRetryScheduler(WebhookService webhookService,
+                                DatabaseTaskLock taskLock) {
+        this.taskLock = taskLock;
         this.webhookService = webhookService;
     }
 
     @Scheduled(fixedDelayString = "${barezen.webhook.retry-interval-ms:5000}",
             initialDelayString = "${barezen.webhook.retry-initial-delay-ms:10000}")
     public void retryDueDeliveries() {
+        if (!taskLock.tryAcquire(TASK_NAME)) {
+            return;
+        }
         try {
             int recovered = webhookService.recoverStaleDeliveries();
             if (recovered > 0) {
@@ -37,6 +47,8 @@ public class WebhookRetryScheduler {
             }
         } catch (RuntimeException exception) {
             log.error("重试扫描失败，等待下一轮", exception);
+        } finally {
+            taskLock.release(TASK_NAME);
         }
     }
 }
