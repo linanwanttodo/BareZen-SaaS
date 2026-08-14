@@ -115,8 +115,9 @@ async function submit(): Promise<void> {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bz-color-accent);
-  color: #ffffff;
+  background: var(--bz-color-bg-nav);
+  color: var(--bz-color-text-inverse);
+  border-right: var(--bz-border-width) solid var(--bz-color-border);
 }
 
 .login-brand__inner {
@@ -125,10 +126,10 @@ async function submit(): Promise<void> {
 }
 
 .login-brand__logo {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: #ffffff;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--bz-radius-md);
+  background: var(--bz-color-bg);
 }
 
 .login-brand__title {
@@ -141,7 +142,7 @@ async function submit(): Promise<void> {
   margin: 0;
   font-size: var(--bz-text-base);
   line-height: 1.6;
-  opacity: 0.92;
+  color: var(--bz-color-text-inverse-muted);
 }
 
 .login-panel {

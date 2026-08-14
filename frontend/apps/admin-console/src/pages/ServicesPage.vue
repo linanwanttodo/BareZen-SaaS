@@ -83,20 +83,7 @@ onMounted(load);
   </section>
 </template>
 
-<style scoped>
-.page-title {
-  margin: 0 0 var(--bz-space-1);
-  font-size: var(--bz-text-xl);
-  font-weight: 600;
-}
-
-.page-note {
-  margin: 0 0 var(--bz-space-3);
-  font-size: var(--bz-text-sm);
-  color: var(--bz-color-text-secondary);
-}
-
-.services-table {
+<style scoped>.services-table {
   width: 100%;
   border-collapse: collapse;
   background: var(--bz-color-bg);

@@ -292,28 +292,7 @@ function formatTime(value: string): string {
   </section>
 </template>
 
-<style scoped>
-.page-title {
-  margin: 0 0 var(--bz-space-1);
-  font-size: var(--bz-text-xl);
-  font-weight: 600;
-}
-
-.page-note {
-  margin: 0 0 var(--bz-space-4);
-  color: var(--bz-color-text-secondary);
-  font-size: var(--bz-text-sm);
-}
-
-.pager {
-  display: flex;
-  align-items: center;
-  gap: var(--bz-space-3);
-  margin-top: var(--bz-space-3);
-  font-size: var(--bz-text-sm);
-}
-
-.toolbar {
+<style scoped>.toolbar {
   display: flex;
   flex-wrap: wrap;
   gap: var(--bz-space-2);
@@ -349,12 +328,6 @@ function formatTime(value: string): string {
   cursor: pointer;
 }
 
-.form-error {
-  margin: 0 0 var(--bz-space-3);
-  color: var(--bz-color-down);
-  font-size: var(--bz-text-sm);
-}
-
 .summary {
   display: flex;
   gap: var(--bz-space-4);
@@ -382,21 +355,6 @@ function formatTime(value: string): string {
 
 .actions button.danger {
   background: var(--bz-color-down);
-}
-
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--bz-color-bg);
-  border: var(--bz-border-width) solid var(--bz-color-border);
-}
-
-.data-table th,
-.data-table td {
-  padding: var(--bz-space-2) var(--bz-space-3);
-  border-bottom: var(--bz-border-width) solid var(--bz-color-border);
-  text-align: left;
-  font-size: var(--bz-text-sm);
 }
 
 @media (max-width: 720px) {

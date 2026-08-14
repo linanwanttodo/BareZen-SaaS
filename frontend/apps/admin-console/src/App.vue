@@ -119,42 +119,60 @@ onUnmounted(() => {
 }
 
 .app-shell__sidebar {
-  width: 220px;
+  width: var(--bz-layout-sidebar);
   flex-shrink: 0;
-  border-right: var(--bz-border-width) solid var(--bz-color-border);
-  background: var(--bz-color-bg);
+  display: flex;
+  flex-direction: column;
+  background: var(--bz-color-bg-nav);
+  color: var(--bz-color-text-inverse);
 }
 
 .app-shell__brand {
-  padding: var(--bz-space-5);
-  font-size: var(--bz-text-lg);
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-2);
+  height: var(--bz-layout-topbar);
+  padding: 0 var(--bz-space-4);
+  font-size: var(--bz-text-base);
   font-weight: 600;
-  border-bottom: var(--bz-border-width) solid var(--bz-color-border);
+  color: var(--bz-color-text-inverse);
+  border-bottom: var(--bz-border-width) solid rgba(255, 255, 255, 0.08);
+}
+
+.app-shell__brand::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--bz-color-accent);
 }
 
 .app-shell__nav {
   display: flex;
   flex-direction: column;
-  padding: var(--bz-space-3);
-  gap: var(--bz-space-1);
+  padding: var(--bz-space-2);
+  gap: 2px;
+  overflow-y: auto;
 }
 
 .app-shell__nav-item {
-  padding: var(--bz-space-2) var(--bz-space-3);
+  padding: 7px var(--bz-space-3);
   border-radius: var(--bz-radius-sm);
-  color: var(--bz-color-text-secondary);
+  color: var(--bz-color-text-inverse-muted);
   text-decoration: none;
-  font-size: var(--bz-text-base);
+  font-size: var(--bz-text-sm);
+  border-left: 2px solid transparent;
 }
 
 .app-shell__nav-item:hover {
-  background: var(--bz-color-bg-subtle);
-  color: var(--bz-color-text);
+  background: var(--bz-color-bg-nav-hover);
+  color: var(--bz-color-text-inverse);
 }
 
 .app-shell__nav-item.router-link-active {
-  background: var(--bz-color-bg-subtle);
-  color: var(--bz-color-accent);
+  background: var(--bz-color-bg-nav-active);
+  color: var(--bz-color-text-inverse);
+  border-left-color: var(--bz-color-accent);
   font-weight: 500;
 }
 
@@ -168,8 +186,9 @@ onUnmounted(() => {
 .app-shell__topbar {
   display: flex;
   align-items: center;
-  gap: var(--bz-space-4);
-  padding: var(--bz-space-3) var(--bz-space-5);
+  gap: var(--bz-space-3);
+  height: var(--bz-layout-topbar);
+  padding: 0 var(--bz-space-5);
   border-bottom: var(--bz-border-width) solid var(--bz-color-border);
   background: var(--bz-color-bg);
   font-size: var(--bz-text-sm);
@@ -177,15 +196,18 @@ onUnmounted(() => {
 }
 
 .app-shell__dev-hint {
-  padding: 2px var(--bz-space-2);
-  border: var(--bz-border-width) solid var(--bz-color-border);
+  padding: 1px var(--bz-space-2);
+  border: var(--bz-border-width) solid var(--bz-color-warn);
   border-radius: var(--bz-radius-sm);
-  color: var(--bz-color-unknown);
+  background: var(--bz-color-warn-soft);
+  color: var(--bz-color-warn);
+  font-size: var(--bz-text-xs);
 }
 
 .app-shell__user {
   margin-left: auto;
   color: var(--bz-color-text);
+  font-weight: 500;
 }
 
 .app-shell__auth-link,
@@ -201,27 +223,50 @@ onUnmounted(() => {
 }
 
 .app-shell__user + .app-shell__logout {
-  margin-left: var(--bz-space-2);
+  margin-left: var(--bz-space-3);
+  padding-left: var(--bz-space-3);
+  border-left: var(--bz-border-width) solid var(--bz-color-border);
 }
 
 .app-shell__content {
-  padding: var(--bz-space-5);
+  flex: 1;
+  padding: var(--bz-space-5) var(--bz-space-6);
+  max-width: 1440px;
+  width: 100%;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .app-shell {
     flex-direction: column;
   }
 
   .app-shell__sidebar {
     width: 100%;
-    border-right: none;
-    border-bottom: var(--bz-border-width) solid var(--bz-color-border);
+  }
+
+  .app-shell__brand {
+    border-bottom: none;
   }
 
   .app-shell__nav {
     flex-direction: row;
     overflow-x: auto;
+    padding: 0 var(--bz-space-2) var(--bz-space-2);
+  }
+
+  .app-shell__nav-item {
+    white-space: nowrap;
+    border-left: none;
+    border-bottom: 2px solid transparent;
+  }
+
+  .app-shell__nav-item.router-link-active {
+    border-left: none;
+    border-bottom-color: var(--bz-color-accent);
+  }
+
+  .app-shell__content {
+    padding: var(--bz-space-4);
   }
 }
 </style>

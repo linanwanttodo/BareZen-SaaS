@@ -1,1 +1,2 @@
-target/
+# 构建上下文需要 target 下的 jar，其余产物排除
+*.log

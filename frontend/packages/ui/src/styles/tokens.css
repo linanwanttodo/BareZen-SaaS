@@ -1,19 +1,37 @@
 /**
  * 设计 Token：四个前端应用共享基础变量，各自负责布局。
- * 中性色为主，蓝色作为唯一交互强调色；不使用渐变、玻璃拟态或装饰动画。
+ * 中性色为主，蓝色作为唯一交互强调色；使用分层背景与细边框建立层次，
+ * 不使用渐变、玻璃拟态或装饰动画。
  */
 :root {
+  /* 表面层次：页面底色、卡片、悬浮层与反色侧栏 */
   --bz-color-bg: #ffffff;
-  --bz-color-bg-subtle: #f7f8fa;
-  --bz-color-border: #e3e6eb;
-  --bz-color-text: #1a1d21;
-  --bz-color-text-secondary: #5c636e;
-  --bz-color-text-muted: #8a919c;
+  --bz-color-bg-subtle: #f4f6f9;
+  --bz-color-bg-elevated: #ffffff;
+  --bz-color-bg-inset: #eef1f5;
+  --bz-color-bg-nav: #0f1a2b;
+  --bz-color-bg-nav-hover: #1b2a42;
+  --bz-color-bg-nav-active: #1e3252;
+
+  --bz-color-border: #e2e6ec;
+  --bz-color-border-strong: #cfd6e0;
+
+  --bz-color-text: #101828;
+  --bz-color-text-secondary: #566070;
+  --bz-color-text-muted: #8a93a3;
+  --bz-color-text-inverse: #e8edf6;
+  --bz-color-text-inverse-muted: #93a2b8;
+
   --bz-color-accent: #2563eb;
   --bz-color-accent-strong: #1d4ed8;
+  --bz-color-accent-soft: #eef3ff;
+
   --bz-color-up: #15803d;
+  --bz-color-up-soft: #eaf6ee;
   --bz-color-down: #b91c1c;
-  --bz-color-unknown: #a16207;
+  --bz-color-down-soft: #fdeeee;
+  --bz-color-warn: #a16207;
+  --bz-color-warn-soft: #fdf5e4;
   --bz-color-error-bg: #fef2f2;
   --bz-color-error-border: #fecaca;
 
@@ -37,8 +55,15 @@
   --bz-space-7: 48px;
 
   --bz-radius-sm: 4px;
-  --bz-radius-md: 6px;
+  --bz-radius-md: 8px;
+  --bz-radius-lg: 12px;
   --bz-border-width: 1px;
 
+  /* 只有浮层与卡片使用极轻阴影，强调层次而不是装饰 */
+  --bz-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --bz-shadow-overlay: 0 8px 24px rgba(16, 24, 40, 0.12);
   --bz-shadow-none: none;
+
+  --bz-layout-sidebar: 224px;
+  --bz-layout-topbar: 56px;
 }

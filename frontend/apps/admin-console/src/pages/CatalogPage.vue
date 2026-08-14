@@ -327,28 +327,7 @@ onMounted(load);
   </section>
 </template>
 
-<style scoped>
-.page-title {
-  margin: 0 0 var(--bz-space-1);
-  font-size: var(--bz-text-xl);
-  font-weight: 600;
-}
-
-.page-note {
-  margin: 0 0 var(--bz-space-4);
-  color: var(--bz-color-text-secondary);
-  font-size: var(--bz-text-sm);
-}
-
-.pager {
-  display: flex;
-  align-items: center;
-  gap: var(--bz-space-3);
-  margin-top: var(--bz-space-3);
-  font-size: var(--bz-text-sm);
-}
-
-.catalog-toolbar {
+<style scoped>.catalog-toolbar {
   display: flex;
   gap: var(--bz-space-3);
   margin-bottom: var(--bz-space-4);
@@ -422,35 +401,6 @@ onMounted(load);
   background: var(--bz-color-accent);
   color: #ffffff;
   cursor: pointer;
-}
-
-.link-button {
-  height: auto;
-  padding: var(--bz-space-1) var(--bz-space-2);
-  background: none;
-  color: var(--bz-color-accent);
-  font-size: var(--bz-text-sm);
-}
-
-.form-error {
-  margin: 0 0 var(--bz-space-3);
-  color: var(--bz-color-down);
-  font-size: var(--bz-text-sm);
-}
-
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--bz-color-bg);
-  border: var(--bz-border-width) solid var(--bz-color-border);
-}
-
-.data-table th,
-.data-table td {
-  padding: var(--bz-space-2) var(--bz-space-3);
-  border-bottom: var(--bz-border-width) solid var(--bz-color-border);
-  text-align: left;
-  font-size: var(--bz-text-sm);
 }
 
 .detail {

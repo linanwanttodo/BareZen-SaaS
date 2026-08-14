@@ -167,20 +167,7 @@ onMounted(load);
   </section>
 </template>
 
-<style scoped>
-.page-title {
-  margin: 0 0 var(--bz-space-1);
-  font-size: var(--bz-text-xl);
-  font-weight: 600;
-}
-
-.section-title {
-  margin: var(--bz-space-5) 0 var(--bz-space-3);
-  font-size: var(--bz-text-lg);
-  font-weight: 600;
-}
-
-.summary-grid {
+<style scoped>.summary-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--bz-space-4);
@@ -212,9 +199,4 @@ onMounted(load);
   word-break: break-all;
 }
 
-.page-note {
-  margin-top: var(--bz-space-4);
-  font-size: var(--bz-text-sm);
-  color: var(--bz-color-text-secondary);
-}
 </style>
