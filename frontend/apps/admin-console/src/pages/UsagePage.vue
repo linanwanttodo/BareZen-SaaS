@@ -323,7 +323,7 @@ function formatTime(value: string): string {
   padding: 0 var(--bz-space-3);
   border: none;
   border-radius: var(--bz-radius-sm);
-  background: var(--bz-color-accent);
+  background: var(--bz-color-ink);
   color: #ffffff;
   cursor: pointer;
 }
@@ -347,7 +347,7 @@ function formatTime(value: string): string {
   padding: var(--bz-space-1) var(--bz-space-2);
   border: none;
   border-radius: var(--bz-radius-sm);
-  background: var(--bz-color-accent);
+  background: var(--bz-color-ink);
   color: #ffffff;
   cursor: pointer;
   font-size: var(--bz-text-sm);

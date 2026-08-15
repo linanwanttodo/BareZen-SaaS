@@ -1,39 +1,50 @@
 /**
  * 设计 Token：四个前端应用共享基础变量，各自负责布局。
- * 中性色为主，蓝色作为唯一交互强调色；使用分层背景与细边框建立层次，
- * 不使用渐变、玻璃拟态或装饰动画。
+ * 参考开发者工具类控制台的层次：浅灰页面底、白色内容卡片、软底色状态胶囊、
+ * 近黑色主按钮。不使用渐变、玻璃拟态或装饰动画。
  */
 :root {
-  /* 表面层次：页面底色、卡片、悬浮层与反色侧栏 */
+  /* 表面层次 */
   --bz-color-bg: #ffffff;
-  --bz-color-bg-subtle: #f4f6f9;
+  --bz-color-bg-subtle: #f5f6f8;
   --bz-color-bg-elevated: #ffffff;
-  --bz-color-bg-inset: #eef1f5;
-  --bz-color-bg-nav: #0f1a2b;
-  --bz-color-bg-nav-hover: #1b2a42;
-  --bz-color-bg-nav-active: #1e3252;
+  --bz-color-bg-inset: #f7f8fa;
+  --bz-color-bg-chip: #f1f3f6;
 
-  --bz-color-border: #e2e6ec;
-  --bz-color-border-strong: #cfd6e0;
+  /* 侧栏：白底 + 细边框，分组标题为小号灰字 */
+  --bz-color-nav-bg: #ffffff;
+  --bz-color-nav-item: #3f4653;
+  --bz-color-nav-item-hover: #f4f5f7;
+  --bz-color-nav-item-active: #f1f3f6;
+  --bz-color-nav-group: #9aa1ae;
 
-  --bz-color-text: #101828;
-  --bz-color-text-secondary: #566070;
-  --bz-color-text-muted: #8a93a3;
-  --bz-color-text-inverse: #e8edf6;
-  --bz-color-text-inverse-muted: #93a2b8;
+  /* 边框 */
+  --bz-color-border: #e7e9ee;
+  --bz-color-border-strong: #d6dae2;
 
-  --bz-color-accent: #2563eb;
-  --bz-color-accent-strong: #1d4ed8;
-  --bz-color-accent-soft: #eef3ff;
+  /* 文本 */
+  --bz-color-text: #16181d;
+  --bz-color-text-secondary: #5c6470;
+  --bz-color-text-muted: #9aa1ae;
 
-  --bz-color-up: #15803d;
-  --bz-color-up-soft: #eaf6ee;
-  --bz-color-down: #b91c1c;
-  --bz-color-down-soft: #fdeeee;
+  /* 强调色：近黑主按钮 + 蓝色链接 */
+  --bz-color-ink: #1a1d23;
+  --bz-color-ink-hover: #2c3038;
+  --bz-color-accent: #2b6ef6;
+  --bz-color-accent-strong: #1f5ad4;
+  --bz-color-accent-soft: #eef3fe;
+
+  /* 状态色与软底 */
+  --bz-color-up: #14804a;
+  --bz-color-up-soft: #e7f6ec;
+  --bz-color-down: #c02424;
+  --bz-color-down-soft: #fdecec;
   --bz-color-warn: #a16207;
-  --bz-color-warn-soft: #fdf5e4;
-  --bz-color-error-bg: #fef2f2;
-  --bz-color-error-border: #fecaca;
+  --bz-color-warn-soft: #fdf6e3;
+  --bz-color-info: #1d5fd0;
+  --bz-color-info-soft: #eaf1fe;
+  --bz-color-error-bg: #fdf0f0;
+  --bz-color-error-border: #f5cccc;
 
   --bz-font-sans: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont,
     "Segoe UI", sans-serif;
@@ -57,13 +68,13 @@
   --bz-radius-sm: 4px;
   --bz-radius-md: 8px;
   --bz-radius-lg: 12px;
+  --bz-radius-pill: 999px;
   --bz-border-width: 1px;
 
-  /* 只有浮层与卡片使用极轻阴影，强调层次而不是装饰 */
-  --bz-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04);
-  --bz-shadow-overlay: 0 8px 24px rgba(16, 24, 40, 0.12);
+  --bz-shadow-card: none;
+  --bz-shadow-overlay: 0 8px 24px rgba(16, 24, 40, 0.10);
   --bz-shadow-none: none;
 
-  --bz-layout-sidebar: 224px;
+  --bz-layout-sidebar: 220px;
   --bz-layout-topbar: 56px;
 }

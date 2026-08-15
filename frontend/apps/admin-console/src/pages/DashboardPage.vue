@@ -98,7 +98,12 @@ onMounted(load);
 
 <template>
   <section>
-    <h1 class="page-title">仪表盘</h1>
+    <header class="page-header">
+      <div>
+        <h1 class="page-title">总览</h1>
+        <p class="page-note">平台全局状态与业务指标，数据来自真实接口。</p>
+      </div>
+    </header>
     <StateBlock v-if="state === 'loading'" kind="loading" />
     <StateBlock
       v-else-if="state === 'error'"

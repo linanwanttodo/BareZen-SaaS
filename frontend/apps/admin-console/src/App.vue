@@ -75,8 +75,12 @@ onUnmounted(() => {
   <RouterView v-if="isLoginPage" />
   <div v-else class="app-shell">
     <aside class="app-shell__sidebar">
-      <div class="app-shell__brand">BareZen 管理后台</div>
+      <div class="app-shell__brand">
+        <span class="app-shell__brand-mark" aria-hidden="true"></span>
+        <span>BareZen</span>
+      </div>
       <nav class="app-shell__nav" aria-label="主导航">
+        <p class="app-shell__nav-group">业务</p>
         <RouterLink to="/dashboard" class="app-shell__nav-item">仪表盘</RouterLink>
         <RouterLink to="/tenants" class="app-shell__nav-item">租户</RouterLink>
         <RouterLink to="/users" class="app-shell__nav-item">用户</RouterLink>
@@ -89,12 +93,24 @@ onUnmounted(() => {
         <RouterLink to="/entitlements" class="app-shell__nav-item">权益</RouterLink>
         <RouterLink to="/webhooks" class="app-shell__nav-item">Webhook</RouterLink>
         <RouterLink to="/notifications" class="app-shell__nav-item">通知</RouterLink>
+        <p class="app-shell__nav-group">系统</p>
         <RouterLink to="/system/services" class="app-shell__nav-item">系统服务</RouterLink>
       </nav>
+      <div class="app-shell__foot">
+        <span class="app-shell__avatar" aria-hidden="true">
+          {{ session ? session.displayName.slice(0, 1) : "B" }}
+        </span>
+        <span class="app-shell__foot-name">
+          {{ session ? session.displayName : "未登录" }}
+        </span>
+      </div>
     </aside>
     <div class="app-shell__main">
       <header class="app-shell__topbar">
-        <span>环境：{{ environment ? environment.environment : "未知" }}</span>
+        <span class="app-shell__env">
+          环境
+          <strong>{{ environment ? environment.environment : "未知" }}</strong>
+        </span>
         <span v-if="environment && environment.environment === 'dev'" class="app-shell__dev-hint">
           认证已关闭，仅限本地开发
         </span>
@@ -123,8 +139,8 @@ onUnmounted(() => {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: var(--bz-color-bg-nav);
-  color: var(--bz-color-text-inverse);
+  background: var(--bz-color-nav-bg);
+  border-right: var(--bz-border-width) solid var(--bz-color-border);
 }
 
 .app-shell__brand {
@@ -135,45 +151,82 @@ onUnmounted(() => {
   padding: 0 var(--bz-space-4);
   font-size: var(--bz-text-base);
   font-weight: 600;
-  color: var(--bz-color-text-inverse);
-  border-bottom: var(--bz-border-width) solid rgba(255, 255, 255, 0.08);
+  color: var(--bz-color-text);
+  border-bottom: var(--bz-border-width) solid var(--bz-color-border);
 }
 
-.app-shell__brand::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: var(--bz-color-accent);
+.app-shell__brand-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--bz-color-ink);
 }
 
 .app-shell__nav {
   display: flex;
   flex-direction: column;
-  padding: var(--bz-space-2);
-  gap: 2px;
+  gap: 1px;
+  padding: var(--bz-space-3) var(--bz-space-2);
   overflow-y: auto;
+  flex: 1;
+}
+
+.app-shell__nav-group {
+  margin: var(--bz-space-3) var(--bz-space-2) var(--bz-space-1);
+  font-size: var(--bz-text-xs);
+  color: var(--bz-color-nav-group);
+}
+
+.app-shell__nav-group:first-child {
+  margin-top: 0;
 }
 
 .app-shell__nav-item {
-  padding: 7px var(--bz-space-3);
+  padding: 6px var(--bz-space-3);
   border-radius: var(--bz-radius-sm);
-  color: var(--bz-color-text-inverse-muted);
+  color: var(--bz-color-nav-item);
   text-decoration: none;
   font-size: var(--bz-text-sm);
-  border-left: 2px solid transparent;
 }
 
 .app-shell__nav-item:hover {
-  background: var(--bz-color-bg-nav-hover);
-  color: var(--bz-color-text-inverse);
+  background: var(--bz-color-nav-item-hover);
+  color: var(--bz-color-text);
 }
 
 .app-shell__nav-item.router-link-active {
-  background: var(--bz-color-bg-nav-active);
-  color: var(--bz-color-text-inverse);
-  border-left-color: var(--bz-color-accent);
+  background: var(--bz-color-nav-item-active);
+  color: var(--bz-color-text);
   font-weight: 500;
+}
+
+.app-shell__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-2);
+  padding: var(--bz-space-3) var(--bz-space-4);
+  border-top: var(--bz-border-width) solid var(--bz-color-border);
+  font-size: var(--bz-text-sm);
+  color: var(--bz-color-text-secondary);
+}
+
+.app-shell__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bz-color-bg-chip);
+  color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-xs);
+  font-weight: 600;
+}
+
+.app-shell__foot-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .app-shell__main {
@@ -195,13 +248,19 @@ onUnmounted(() => {
   color: var(--bz-color-text-secondary);
 }
 
+.app-shell__env strong {
+  color: var(--bz-color-text);
+  font-weight: 500;
+  margin-left: 6px;
+}
+
 .app-shell__dev-hint {
   padding: 1px var(--bz-space-2);
-  border: var(--bz-border-width) solid var(--bz-color-warn);
-  border-radius: var(--bz-radius-sm);
+  border-radius: var(--bz-radius-pill);
   background: var(--bz-color-warn-soft);
   color: var(--bz-color-warn);
   font-size: var(--bz-text-xs);
+  line-height: 20px;
 }
 
 .app-shell__user {
@@ -230,7 +289,7 @@ onUnmounted(() => {
 
 .app-shell__content {
   flex: 1;
-  padding: var(--bz-space-5) var(--bz-space-6);
+  padding: var(--bz-space-5) var(--bz-space-6) var(--bz-space-7);
   max-width: 1440px;
   width: 100%;
 }
@@ -242,27 +301,22 @@ onUnmounted(() => {
 
   .app-shell__sidebar {
     width: 100%;
-  }
-
-  .app-shell__brand {
-    border-bottom: none;
+    border-right: none;
+    border-bottom: var(--bz-border-width) solid var(--bz-color-border);
   }
 
   .app-shell__nav {
     flex-direction: row;
-    overflow-x: auto;
     padding: 0 var(--bz-space-2) var(--bz-space-2);
+  }
+
+  .app-shell__nav-group,
+  .app-shell__foot {
+    display: none;
   }
 
   .app-shell__nav-item {
     white-space: nowrap;
-    border-left: none;
-    border-bottom: 2px solid transparent;
-  }
-
-  .app-shell__nav-item.router-link-active {
-    border-left: none;
-    border-bottom-color: var(--bz-color-accent);
   }
 
   .app-shell__content {

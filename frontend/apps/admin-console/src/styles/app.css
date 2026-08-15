@@ -159,3 +159,142 @@ textarea:focus-visible {
   font-family: var(--bz-font-mono);
   word-break: break-all;
 }
+
+/* 页面标题区：标题与说明分行，右侧可放操作按钮 */
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--bz-space-4);
+  margin-bottom: var(--bz-space-5);
+}
+
+/* 统计卡片组 */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--bz-space-3);
+  margin-bottom: var(--bz-space-5);
+}
+
+.summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--bz-space-4);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-md);
+  background: var(--bz-color-bg);
+}
+
+.summary-card__label {
+  font-size: var(--bz-text-xs);
+  color: var(--bz-color-text-muted);
+}
+
+.summary-card__value {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--bz-color-text);
+  line-height: 1.3;
+}
+
+.summary-card__value--mono {
+  font-family: var(--bz-font-mono);
+  font-size: var(--bz-text-base);
+  font-weight: 500;
+  word-break: break-all;
+}
+
+/* 工具条：内联表单与筛选，白底卡片 */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--bz-space-3);
+  padding: var(--bz-space-3) var(--bz-space-4);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-md);
+  background: var(--bz-color-bg);
+  margin-bottom: var(--bz-space-3);
+}
+
+.toolbar label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bz-space-1);
+  font-size: var(--bz-text-xs);
+  color: var(--bz-color-text-muted);
+}
+
+.toolbar input,
+.toolbar select {
+  height: 32px;
+  min-width: 180px;
+  padding: 0 var(--bz-space-2);
+  border: var(--bz-border-width) solid var(--bz-color-border-strong);
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-bg);
+  font-size: var(--bz-text-sm);
+}
+
+/* 主按钮：近黑色，与状态胶囊的软底形成对比 */
+button[type="submit"],
+.toolbar button,
+.tenant-form__submit,
+.catalog-form button,
+.login__submit {
+  height: 32px;
+  padding: 0 var(--bz-space-4);
+  border: none;
+  border-radius: var(--bz-radius-sm);
+  background: var(--bz-color-ink);
+  color: #ffffff;
+  font-size: var(--bz-text-sm);
+  cursor: pointer;
+}
+
+button[type="submit"]:hover:not(:disabled),
+.toolbar button:hover:not(:disabled),
+.tenant-form__submit:hover:not(:disabled),
+.catalog-form button:hover:not(:disabled),
+.login__submit:hover:not(:disabled) {
+  background: var(--bz-color-ink-hover);
+}
+
+button[type="submit"]:disabled,
+.toolbar button:disabled,
+.tenant-form__submit:disabled,
+.catalog-form button:disabled,
+.login__submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 次级按钮 */
+button.secondary,
+.toolbar button.secondary {
+  background: var(--bz-color-bg);
+  border: var(--bz-border-width) solid var(--bz-color-border-strong);
+  color: var(--bz-color-text);
+}
+
+button.secondary:hover:not(:disabled) {
+  background: var(--bz-color-bg-inset);
+}
+
+/* 危险操作 */
+button.danger {
+  background: var(--bz-color-down);
+}
+
+button.danger:hover:not(:disabled) {
+  background: #9d1d1d;
+}
+
+/* ID 芯片：等宽小字，浅底 */
+.mono {
+  font-family: var(--bz-font-mono);
+  font-size: var(--bz-text-xs);
+  word-break: break-all;
+}

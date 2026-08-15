@@ -398,7 +398,7 @@ onMounted(load);
   height: 34px;
   border: none;
   border-radius: var(--bz-radius-sm);
-  background: var(--bz-color-accent);
+  background: var(--bz-color-ink);
   color: #ffffff;
   cursor: pointer;
 }

@@ -115,8 +115,8 @@ async function submit(): Promise<void> {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bz-color-bg-nav);
-  color: var(--bz-color-text-inverse);
+  background: var(--bz-color-bg-inset);
+  color: var(--bz-color-text);
   border-right: var(--bz-border-width) solid var(--bz-color-border);
 }
 
@@ -142,7 +142,7 @@ async function submit(): Promise<void> {
   margin: 0;
   font-size: var(--bz-text-base);
   line-height: 1.6;
-  color: var(--bz-color-text-inverse-muted);
+  color: var(--bz-color-text-secondary);
 }
 
 .login-panel {
@@ -214,7 +214,7 @@ async function submit(): Promise<void> {
   height: 40px;
   border: none;
   border-radius: var(--bz-radius-sm);
-  background: var(--bz-color-accent);
+  background: var(--bz-color-ink);
   color: #ffffff;
   font-size: var(--bz-text-base);
   cursor: pointer;
