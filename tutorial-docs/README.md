@@ -152,6 +152,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 113 | [113-entitlement-tenant-isolation.md](113-entitlement-tenant-isolation.md) | 权益按租户隔离 | 已提交 |
 | 114 | [114-portal-and-dashboard.md](114-portal-and-dashboard.md) | 门户注册、业务页面与仪表盘指标 | 已提交 |
 | 115 | [115-admin-users-and-ops-hardening.md](115-admin-users-and-ops-hardening.md) | 管理台用户页与运维加固 | 已提交 |
+| 116 | [116-console-ui-rework.md](116-console-ui-rework.md) | 管理台界面按控制台分层重做 | 已提交 |
 
 ## 4. 教程结构
 
