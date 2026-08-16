@@ -131,18 +131,18 @@ onMounted(async () => {
       @retry="loadEnvironment"
     />
     <template v-else>
-      <div class="config-list">
-        <div class="config-item">
-          <span class="config-item__label">当前环境</span>
-          <span class="config-item__value">{{ environment?.environment }}</span>
+      <div class="summary-grid">
+        <div class="summary-card">
+          <span class="summary-card__label">当前环境</span>
+          <span class="summary-card__value">{{ environment?.environment }}</span>
         </div>
-        <div class="config-item">
-          <span class="config-item__label">API Base</span>
-          <span class="config-item__value config-item__value--mono">{{ environment?.apiBase }}</span>
+        <div class="summary-card">
+          <span class="summary-card__label">API Base</span>
+          <span class="summary-card__value summary-card__value--mono">{{ environment?.apiBase }}</span>
         </div>
-        <div class="config-item">
-          <span class="config-item__label">文档地址</span>
-          <span class="config-item__value config-item__value--mono">{{ environment?.docsUrl }}</span>
+        <div class="summary-card">
+          <span class="summary-card__label">文档地址</span>
+          <span class="summary-card__value summary-card__value--mono">{{ environment?.docsUrl }}</span>
         </div>
       </div>
 
@@ -239,36 +239,38 @@ onMounted(async () => {
   color: var(--bz-color-text-secondary);
 }
 
-.config-list {
-  display: flex;
-  flex-direction: column;
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: var(--bz-space-3);
   margin-bottom: var(--bz-space-5);
 }
 
-.config-item {
+.summary-card {
   display: flex;
   flex-direction: column;
-  gap: var(--bz-space-1);
-  padding: var(--bz-space-4) var(--bz-space-5);
+  gap: 2px;
+  padding: var(--bz-space-4);
   border: var(--bz-border-width) solid var(--bz-color-border);
   border-radius: var(--bz-radius-md);
   background: var(--bz-color-bg);
 }
 
-.config-item__label {
-  font-size: var(--bz-text-sm);
+.summary-card__label {
+  font-size: var(--bz-text-xs);
   color: var(--bz-color-text-muted);
 }
 
-.config-item__value {
+.summary-card__value {
   font-size: var(--bz-text-lg);
-  font-weight: 500;
+  font-weight: 600;
+  color: var(--bz-color-text);
 }
 
-.config-item__value--mono {
+.summary-card__value--mono {
   font-family: var(--bz-font-mono);
-  font-size: var(--bz-text-base);
+  font-size: var(--bz-text-sm);
+  font-weight: 500;
   word-break: break-all;
 }
 

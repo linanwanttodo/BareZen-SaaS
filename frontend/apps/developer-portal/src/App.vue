@@ -78,10 +78,16 @@ onUnmounted(() => {
   <RouterView v-if="isLoginPage" />
   <div v-else class="workspace">
     <aside class="workspace__sidebar">
-      <div class="workspace__brand">BareZen 开发者</div>
+      <div class="workspace__brand">
+        <span class="workspace__brand-mark" aria-hidden="true"></span>
+        <span>BareZen</span>
+        <span class="workspace__brand-tag">开发者</span>
+      </div>
       <nav class="workspace__nav" aria-label="开发者导航">
+        <p class="workspace__nav-group">工作台</p>
         <RouterLink to="/workspace" class="workspace__nav-item">工作区</RouterLink>
         <RouterLink to="/resources" class="workspace__nav-item">客户与订阅</RouterLink>
+        <p class="workspace__nav-group">资料</p>
         <RouterLink to="/docs" class="workspace__nav-item">文档</RouterLink>
       </nav>
       <div class="workspace__env">
@@ -129,60 +135,102 @@ onUnmounted(() => {
 }
 
 .workspace__sidebar {
-  width: 240px;
+  width: 232px;
   flex-shrink: 0;
   border-right: var(--bz-border-width) solid var(--bz-color-border);
-  background: var(--bz-color-bg);
-  padding: var(--bz-space-5);
+  background: var(--bz-color-nav-bg);
+  padding: var(--bz-space-3) var(--bz-space-2);
   display: flex;
   flex-direction: column;
-  gap: var(--bz-space-5);
+  gap: var(--bz-space-4);
 }
 
 .workspace__brand {
-  font-size: var(--bz-text-lg);
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-2);
+  height: calc(var(--bz-layout-topbar) - 24px);
+  padding: 0 var(--bz-space-2);
+  font-size: var(--bz-text-base);
   font-weight: 600;
+  color: var(--bz-color-text);
+}
+
+.workspace__brand-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--bz-color-ink);
+}
+
+.workspace__brand-tag {
+  padding: 0 6px;
+  border-radius: var(--bz-radius-pill);
+  background: var(--bz-color-bg-chip);
+  color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-xs);
+  font-weight: 400;
+  line-height: 18px;
 }
 
 .workspace__nav {
   display: flex;
   flex-direction: column;
-  gap: var(--bz-space-1);
+  gap: 1px;
+  flex: 1;
+}
+
+.workspace__nav-group {
+  margin: var(--bz-space-3) var(--bz-space-2) var(--bz-space-1);
+  font-size: var(--bz-text-xs);
+  color: var(--bz-color-nav-group);
+}
+
+.workspace__nav-group:first-child {
+  margin-top: 0;
 }
 
 .workspace__nav-item {
-  padding: var(--bz-space-2) var(--bz-space-3);
+  padding: 6px var(--bz-space-3);
   border-radius: var(--bz-radius-sm);
-  color: var(--bz-color-text-secondary);
+  color: var(--bz-color-nav-item);
   text-decoration: none;
-  font-size: var(--bz-text-base);
+  font-size: var(--bz-text-sm);
 }
 
 .workspace__nav-item:hover {
-  background: var(--bz-color-bg-subtle);
+  background: var(--bz-color-nav-item-hover);
   color: var(--bz-color-text);
 }
 
 .workspace__nav-item.router-link-active {
-  background: var(--bz-color-bg-subtle);
-  color: var(--bz-color-accent);
+  background: var(--bz-color-nav-item-active);
+  color: var(--bz-color-text);
   font-weight: 500;
+}
+
+.workspace__env {
+  padding: var(--bz-space-3);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-md);
+  background: var(--bz-color-bg);
 }
 
 .workspace__env-label {
   display: block;
   margin-bottom: var(--bz-space-2);
-  font-size: var(--bz-text-sm);
+  font-size: var(--bz-text-xs);
   color: var(--bz-color-text-muted);
 }
 
 .workspace__env-select {
   width: 100%;
-  padding: var(--bz-space-2);
-  border: var(--bz-border-width) solid var(--bz-color-border);
+  height: 30px;
+  padding: 0 var(--bz-space-2);
+  border: var(--bz-border-width) solid var(--bz-color-border-strong);
   border-radius: var(--bz-radius-sm);
   background: var(--bz-color-bg);
-  font-size: var(--bz-text-base);
+  font-size: var(--bz-text-sm);
   color: var(--bz-color-text);
 }
 
@@ -198,7 +246,8 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--bz-space-4);
-  padding: var(--bz-space-3) var(--bz-space-5);
+  height: var(--bz-layout-topbar);
+  padding: 0 var(--bz-space-5);
   border-bottom: var(--bz-border-width) solid var(--bz-color-border);
   background: var(--bz-color-bg);
   font-size: var(--bz-text-sm);
@@ -218,6 +267,7 @@ onUnmounted(() => {
 
 .workspace__user {
   color: var(--bz-color-text);
+  font-weight: 500;
 }
 
 .workspace__docs-link {
@@ -230,10 +280,13 @@ onUnmounted(() => {
 }
 
 .workspace__content {
-  padding: var(--bz-space-5);
+  flex: 1;
+  padding: var(--bz-space-5) var(--bz-space-6) var(--bz-space-7);
+  max-width: 1280px;
+  width: 100%;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .workspace {
     flex-direction: column;
   }
@@ -247,6 +300,18 @@ onUnmounted(() => {
   .workspace__nav {
     flex-direction: row;
     overflow-x: auto;
+  }
+
+  .workspace__nav-group {
+    display: none;
+  }
+
+  .workspace__env {
+    display: none;
+  }
+
+  .workspace__content {
+    padding: var(--bz-space-4);
   }
 }
 </style>
