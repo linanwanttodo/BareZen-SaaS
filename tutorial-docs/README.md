@@ -155,6 +155,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 116 | [116-console-ui-rework.md](116-console-ui-rework.md) | 管理台界面按控制台分层重做 | 已提交 |
 | 117 | [117-portal-checkout-style.md](117-portal-checkout-style.md) | 门户与结账页统一控制台风格 | 已提交 |
 | 118 | [118-docs-quickstart.md](118-docs-quickstart.md) | 文档站补充快速开始与开放 API | 已提交 |
+| 119 | [119-dead-code-cleanup.md](119-dead-code-cleanup.md) | 清理遗留死代码与过期注释 | 已提交 |
 
 ## 4. 教程结构
 
