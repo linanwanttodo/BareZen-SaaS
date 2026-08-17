@@ -13,6 +13,17 @@ OpenAPI 描述文件位于 `frontend/apps/docs/openapi/platform-api.yaml`，
 
 使用邮箱与密码登录，成功返回访问令牌与刷新令牌；邮箱不存在与密码错误统一返回 401。
 
+### POST /platform-api/v1/auth/register
+
+公开注册。请求体为邮箱、显示名称与密码（8 到 72 位，同时包含字母和数字）。
+成功只表示请求已受理，响应文案固定为「如果邮箱可用，验证邮件已发送」，
+不透露邮箱是否已存在。验证通过前登录返回 401。
+
+### POST /platform-api/v1/auth/verify-email
+
+消费验证令牌。令牌 24 小时有效、一次性消费；过期、已使用或格式错误返回 400。
+验证成功后用户状态变为 ACTIVE，可以正常登录。
+
 ### POST /platform-api/v1/auth/refresh
 
 用刷新令牌换取新的访问令牌与刷新令牌，旧刷新令牌立即失效。无效或过期的刷新令牌返回 401。
@@ -56,11 +67,46 @@ OpenAPI 描述文件位于 `frontend/apps/docs/openapi/platform-api.yaml`，
 完成支付并创建订阅。金额与币种由服务端从目录读取，客户端只可提交可选的渠道引用。
 重复调用返回首次创建的订阅；依赖服务不可用时返回 503。
 
+## 开放 API
+
+第三方服务端使用应用 API Key 与请求签名访问 `/open-api/v1`。创建应用时返回
+一次 API Key 与签名密钥，之后只显示前缀。每个请求必须携带：
+
+| 请求头 | 说明 |
+|---|---|
+| `X-Api-Key` | 应用 API Key |
+| `X-BareZen-Timestamp` | Unix 秒，只接受前后 300 秒 |
+| `X-BareZen-Nonce` | 8 到 64 位字母、数字、下划线或连字符，同一应用 600 秒内只能用一次 |
+| `X-BareZen-Signature` | 64 位小写十六进制 HMAC-SHA-256 签名 |
+
+签名串为五行：`METHOD`、`PATH`（含原始查询串）、`TIMESTAMP`、`NONCE`、
+`SHA256(BODY)` 的十六进制，使用签名密钥做 HMAC-SHA-256。
+
+可用端点：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/open-api/v1/me` | 当前租户与应用 ID |
+| POST | `/open-api/v1/customers` | 创建客户 |
+| POST | `/open-api/v1/checkout/sessions` | 创建结账会话 |
+| POST | `/open-api/v1/usage/records` | 上报用量 |
+| GET | `/open-api/v1/customers/{id}` | 查询客户 |
+| GET | `/open-api/v1/subscriptions?customerId=` | 查询客户订阅 |
+| GET | `/open-api/v1/usage/aggregate` | 查询用量聚合 |
+| GET | `/open-api/v1/invoices?customerId=` | 查询账单 |
+| GET | `/open-api/v1/entitlements?customerId=` | 查询权益 |
+
+租户一律来自 API Key 上下文，请求体不接受租户标识；客户与计量项必须属于
+当前租户，否则返回 404。用量上报按 `(meterId, idempotencyKey)` 去重。
+
 ## 管理端
 
 产品、套餐、价格、租户、订阅、支付、账单、用量、权益、Webhook 与通知接口
 统一使用 `/admin-api/v1/<domain>` 前缀，需要 `Authorization: Bearer <token>`。
 网关会把路径重写到对应服务的内部接口，服务端口不对外发布。
+
+目录与权益接口按租户隔离，必须带 `tenantId` 查询参数。平台自身使用的目录
+挂在平台保留租户 `00000000-0000-0000-0000-0000000000f1` 下。
 
 ## 统一响应结构
 

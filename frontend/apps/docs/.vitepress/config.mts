@@ -22,6 +22,7 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: "概览", link: "/" },
+      { text: "快速开始", link: "/quickstart" },
       { text: "架构", link: "/architecture" },
       { text: "API 参考", link: "/api-reference" },
     ],
@@ -30,12 +31,15 @@ export default defineConfig({
         text: "开始",
         items: [
           { text: "概览", link: "/" },
+          { text: "快速开始", link: "/quickstart" },
           { text: "架构", link: "/architecture" },
         ],
       },
       {
         text: "API",
-        items: [{ text: "平台 API 参考", link: "/api-reference" }],
+        items: [
+          { text: "平台 API 参考", link: "/api-reference" },
+        ],
       },
     ],
   },
