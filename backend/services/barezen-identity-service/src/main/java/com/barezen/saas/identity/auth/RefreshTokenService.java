@@ -93,17 +93,6 @@ public class RefreshTokenService {
                 });
     }
 
-    private RefreshTokenEntity requireUsable(String rawToken) {
-        if (rawToken == null || rawToken.isBlank()) {
-            throw unauthorized();
-        }
-        RefreshTokenEntity entity = refreshTokenRepository.findByTokenHash(hash(rawToken))
-                .orElseThrow(RefreshTokenService::unauthorized);
-        if (!entity.isActive(Instant.now())) {
-            throw unauthorized();
-        }
-        return entity;
-    }
 
     private static String hash(String token) {
         try {

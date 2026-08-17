@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 启动本地基础设施（PostgreSQL、Redis、RabbitMQ、Nacos、Prometheus、Grafana、OTel Collector）
+# 启动本地基础设施（PostgreSQL、RabbitMQ、Nacos、Prometheus、Grafana、Alertmanager）
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 

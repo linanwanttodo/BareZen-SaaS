@@ -29,26 +29,6 @@ public class BareZenSecurityProperties {
     private List<String> corsAllowedOrigins = new ArrayList<>();
 
     /**
-     * JWT 公钥，非 dev 且启用认证时必填。
-     */
-    private String jwtPublicKey;
-
-    /**
-     * JWT issuer，非 dev 且启用认证时必填。
-     */
-    private String jwtIssuer;
-
-    /**
-     * JWT audience，非 dev 且启用认证时必填。
-     */
-    private String jwtAudience;
-
-    /**
-     * API Key 配置，非 dev 且启用认证时必填。
-     */
-    private String apiKeyConfig;
-
-    /**
      * 服务间内部令牌，非 dev 且启用认证时必填；所有后端服务共用同一值。
      */
     private String internalToken;
@@ -75,38 +55,6 @@ public class BareZenSecurityProperties {
 
     public void setCorsAllowedOrigins(List<String> corsAllowedOrigins) {
         this.corsAllowedOrigins = corsAllowedOrigins;
-    }
-
-    public String getJwtPublicKey() {
-        return jwtPublicKey;
-    }
-
-    public void setJwtPublicKey(String jwtPublicKey) {
-        this.jwtPublicKey = jwtPublicKey;
-    }
-
-    public String getJwtIssuer() {
-        return jwtIssuer;
-    }
-
-    public void setJwtIssuer(String jwtIssuer) {
-        this.jwtIssuer = jwtIssuer;
-    }
-
-    public String getJwtAudience() {
-        return jwtAudience;
-    }
-
-    public void setJwtAudience(String jwtAudience) {
-        this.jwtAudience = jwtAudience;
-    }
-
-    public String getApiKeyConfig() {
-        return apiKeyConfig;
-    }
-
-    public void setApiKeyConfig(String apiKeyConfig) {
-        this.apiKeyConfig = apiKeyConfig;
     }
 
     public String getInternalToken() {
