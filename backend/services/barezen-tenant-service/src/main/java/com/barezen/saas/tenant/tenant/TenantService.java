@@ -248,6 +248,17 @@ public class TenantService {
     }
 
     /**
+     * 判断用户是否属于该租户，供租户级授权校验。
+     */
+    @Transactional(readOnly = true)
+    public boolean isMember(UUID tenantId, UUID userId) {
+        if (tenantId == null || userId == null) {
+            return false;
+        }
+        return memberRepository.existsByTenantIdAndUserId(tenantId, userId);
+    }
+
+    /**
      * 查询租户成员列表。
      */
     @Transactional(readOnly = true)

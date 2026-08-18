@@ -59,6 +59,12 @@ info:
     version: 1.0.0-SNAPSHOT
 
 barezen:
+  tenant-scope:
+    # 开启后按调用者租户成员关系校验目录、订阅、账单等接口的目标租户
+    enforcement-enabled: ${BAREZEN_TENANT_SCOPE_ENFORCEMENT:false}
+  clients:
+    tenant:
+      base-url: ${BAREZEN_TENANT_URI:http://127.0.0.1:8082}
   security:
     authentication-enabled: ${BAREZEN_SECURITY_AUTH_ENABLED:false}
     internal-token: ${BAREZEN_INTERNAL_TOKEN:}

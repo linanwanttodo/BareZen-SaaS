@@ -86,6 +86,9 @@ info:
     version: 1.0.0-SNAPSHOT
 
 barezen:
+  tenant-scope:
+    # 开启后按调用者租户成员关系校验目录、订阅、账单等接口的目标租户
+    enforcement-enabled: ${BAREZEN_TENANT_SCOPE_ENFORCEMENT:false}
   security:
     authentication-enabled: ${BAREZEN_SECURITY_AUTH_ENABLED:false}
     internal-token: ${BAREZEN_INTERNAL_TOKEN:}
@@ -93,6 +96,8 @@ barezen:
   clients:
     subscription:
       base-url: ${BAREZEN_SUBSCRIPTION_URI:http://127.0.0.1:8084}
+    tenant:
+      base-url: ${BAREZEN_TENANT_URI:http://127.0.0.1:8082}
   notification:
     # 关闭后不声明事件队列、不注册消费者，用于离线测试
     events-enabled: ${BAREZEN_NOTIFICATION_EVENTS_ENABLED:true}

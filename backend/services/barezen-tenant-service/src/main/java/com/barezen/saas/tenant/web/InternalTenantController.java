@@ -107,6 +107,15 @@ public class InternalTenantController {
         return ApiResponse.ok(tenantService.addMember(parseTenantId(id), request));
     }
 
+    @GetMapping("/{id}/members/{memberId}/membership")
+    @PermittedInternal
+    public ResponseEntity<Void> membership(@PathVariable String id,
+                                           @PathVariable String memberId) {
+        boolean member = tenantService.isMember(parseTenantId(id), parseTenantId(memberId));
+        return member ? ResponseEntity.noContent().build()
+                : ResponseEntity.notFound().build();
+    }
+
     @GetMapping("/{id}/members")
     @RequiresPermission("TENANT.READ")
     public ApiResponse<List<MemberView>> listMembers(@PathVariable String id) {

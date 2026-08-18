@@ -1,5 +1,6 @@
 package com.barezen.saas.common.web.security;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -15,13 +16,22 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class PermissionInterceptorConfiguration implements WebMvcConfigurer {
 
     private final PermissionInterceptor permissionInterceptor;
+    private final ObjectProvider<TenantAuthorizationInterceptor> tenantInterceptor;
 
-    public PermissionInterceptorConfiguration(PermissionInterceptor permissionInterceptor) {
+    public PermissionInterceptorConfiguration(
+            PermissionInterceptor permissionInterceptor,
+            ObjectProvider<TenantAuthorizationInterceptor> tenantInterceptor) {
         this.permissionInterceptor = permissionInterceptor;
+        this.tenantInterceptor = tenantInterceptor;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(permissionInterceptor);
+        // 租户级授权只在显式开启的服务注册，顺序放在权限点之后
+        TenantAuthorizationInterceptor tenant = tenantInterceptor.getIfAvailable();
+        if (tenant != null) {
+            registry.addInterceptor(tenant);
+        }
     }
 }
