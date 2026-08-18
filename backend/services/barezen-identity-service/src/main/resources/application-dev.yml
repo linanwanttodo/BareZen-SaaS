@@ -1,7 +1,7 @@
 # 本地开发：认证关闭，仅限本机使用
 barezen:
   security:
-    authentication-enabled: false
+    authentication-enabled: ${BAREZEN_SECURITY_AUTH_ENABLED:false}
   identity:
     # 仅用于本地开发的默认签名密钥，生产环境必须通过 BAREZEN_IDENTITY_JWT_SECRET 注入
     jwt-secret: ${BAREZEN_IDENTITY_JWT_SECRET:}
