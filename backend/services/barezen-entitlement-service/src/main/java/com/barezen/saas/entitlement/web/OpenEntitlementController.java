@@ -35,21 +35,14 @@ public class OpenEntitlementController {
             @RequestParam String customerId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return paged(entitlementService.listEntitlementsForTenant(
-                parseUuid(customerId), parseUuid(tenantId)), page, size);
-    }
-
-    private static <T> ResponseEntity<ApiResponse<List<T>>> paged(List<T> all, int page,
-                                                                  int size) {
-        int safeSize = size < 1 ? 20 : Math.min(size, 100);
-        int safePage = Math.max(page, 0);
-        int from = Math.min(safePage * safeSize, all.size());
-        int to = Math.min(from + safeSize, all.size());
+        org.springframework.data.domain.Page<EntitlementView> result =
+                entitlementService.pageEntitlementsForTenant(
+                        parseUuid(customerId), parseUuid(tenantId), page, size);
         return ResponseEntity.ok()
-                .header("X-Total-Count", String.valueOf(all.size()))
-                .header("X-Page", String.valueOf(safePage))
-                .header("X-Page-Size", String.valueOf(safeSize))
-                .body(ApiResponse.ok(all.subList(from, to)));
+                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Page", String.valueOf(result.getNumber()))
+                .header("X-Page-Size", String.valueOf(result.getSize()))
+                .body(ApiResponse.ok(result.getContent()));
     }
 
     private static UUID parseUuid(String value) {

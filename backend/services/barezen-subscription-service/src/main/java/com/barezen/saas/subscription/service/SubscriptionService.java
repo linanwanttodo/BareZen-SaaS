@@ -373,18 +373,6 @@ public class SubscriptionService {
     }
 
     /**
-     * 按客户列出订阅，按创建时间倒序。
-     */
-    @Transactional(readOnly = true)
-    public List<SubscriptionView> listSubscriptionsByCustomer(UUID customerId) {
-        UUID requiredCustomerId = requireId(customerId, "customerId");
-        return subscriptionRepository.findByCustomerIdOrderByCreatedAtDesc(requiredCustomerId)
-                .stream()
-                .map(SubscriptionService::toView)
-                .toList();
-    }
-
-    /**
      * 按客户分页列出订阅，按创建时间倒序。
      */
     @Transactional(readOnly = true)

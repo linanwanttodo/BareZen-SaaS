@@ -7,6 +7,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+
 import com.barezen.saas.entitlement.feature.FeatureRepository;
 import com.barezen.saas.entitlement.grant.CustomerEntitlementEntity;
 import com.barezen.saas.entitlement.grant.CustomerEntitlementRepository;
@@ -36,47 +40,44 @@ class EntitlementServiceEffectiveSetTest {
     }
 
     @Test
-    void expiredRowIsNotPartOfEffectiveEntitlementSet() {
+    void pagedQueryFiltersByTenantAndStatus() {
         UUID tenantId = UUID.randomUUID();
         UUID customerId = UUID.randomUUID();
         Instant now = Instant.now();
         CustomerEntitlementEntity active = entitlement(tenantId, "api_calls",
                 now.minusSeconds(3600), now.plusSeconds(3600), now);
-        CustomerEntitlementEntity staleExpired = entitlement(tenantId, "sso",
-                now.minusSeconds(7200), now.minusSeconds(3600), now);
 
-        when(customerEntitlementRepository
-                .findEffectiveByCustomer(
-                        any(UUID.class), eq(EntitlementRules.STATUS_ACTIVE), any(Instant.class)))
-                .thenReturn(List.of(active, staleExpired));
+        when(customerEntitlementRepository.pageEffectiveByTenantAndCustomer(
+                eq(tenantId), eq(customerId), eq(EntitlementRules.STATUS_ACTIVE),
+                any(Instant.class), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(List.of(active)));
 
-        List<EntitlementView> views = service.listEntitlementsForTenant(
-                customerId, tenantId);
+        Page<EntitlementView> views = service.pageEntitlementsForTenant(
+                customerId, tenantId, 0, 20);
 
-        assertEquals(1, views.size());
-        assertEquals("api_calls", views.get(0).featureCode());
-        assertTrue(EntitlementRules.STATUS_ACTIVE.equals(views.get(0).status()));
+        assertEquals(1, views.getTotalElements());
+        assertEquals("api_calls", views.getContent().get(0).featureCode());
+        assertEquals(tenantId, views.getContent().get(0).tenantId());
     }
 
     @Test
-    void otherTenantRowsAreNotVisible() {
+    void pagedQueryReturnsEmptyForOtherTenant() {
         UUID tenantId = UUID.randomUUID();
         UUID customerId = UUID.randomUUID();
-        Instant now = Instant.now();
-        CustomerEntitlementEntity otherTenant = entitlement(
-                UUID.randomUUID(), "api_calls", now.minusSeconds(3600),
-                now.plusSeconds(3600), now);
 
-        when(customerEntitlementRepository
-                .findEffectiveByCustomer(
-                        any(UUID.class), eq(EntitlementRules.STATUS_ACTIVE), any(Instant.class)))
-                .thenReturn(List.of(otherTenant));
+        when(customerEntitlementRepository.pageEffectiveByTenantAndCustomer(
+                eq(tenantId), eq(customerId), eq(EntitlementRules.STATUS_ACTIVE),
+                any(Instant.class), any(PageRequest.class)))
+                .thenReturn(Page.empty());
 
-        assertTrue(service.listEntitlementsForTenant(customerId, tenantId).isEmpty());
+        Page<EntitlementView> views = service.pageEntitlementsForTenant(
+                customerId, tenantId, 0, 20);
+
+        assertTrue(views.isEmpty());
     }
 
     @Test
-    void keepsPeriodStartDescendingOrderFromRepository() {
+    void pagedQueryKeepsRepositoryOrder() {
         UUID tenantId = UUID.randomUUID();
         UUID customerId = UUID.randomUUID();
         Instant now = Instant.now();
@@ -85,16 +86,17 @@ class EntitlementServiceEffectiveSetTest {
         CustomerEntitlementEntity earlier = entitlement(tenantId, "sso",
                 now.minusSeconds(7200), now.plusSeconds(3600), now);
 
-        when(customerEntitlementRepository
-                .findEffectiveByCustomer(
-                        any(UUID.class), eq(EntitlementRules.STATUS_ACTIVE), any(Instant.class)))
-                .thenReturn(List.of(later, earlier));
+        when(customerEntitlementRepository.pageEffectiveByTenantAndCustomer(
+                eq(tenantId), eq(customerId), eq(EntitlementRules.STATUS_ACTIVE),
+                any(Instant.class), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(List.of(later, earlier)));
 
-        List<EntitlementView> views = service.listEntitlementsForTenant(customerId, tenantId);
+        Page<EntitlementView> views = service.pageEntitlementsForTenant(
+                customerId, tenantId, 0, 20);
 
-        assertEquals(2, views.size());
-        assertEquals("api_calls", views.get(0).featureCode());
-        assertEquals("sso", views.get(1).featureCode());
+        assertEquals(2, views.getTotalElements());
+        assertEquals("api_calls", views.getContent().get(0).featureCode());
+        assertEquals("sso", views.getContent().get(1).featureCode());
     }
 
     private static CustomerEntitlementEntity entitlement(UUID tenantId, String featureCode,

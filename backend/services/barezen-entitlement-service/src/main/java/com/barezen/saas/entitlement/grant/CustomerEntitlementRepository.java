@@ -66,21 +66,24 @@ public interface CustomerEntitlementRepository
                     Instant periodStart, Instant periodEnd);
 
     /**
-     * 按存储状态查询当前时刻尚未到期的权益，过期行不会混入有效集合。
-     * 排序必须稳定：同一订阅周期的权益行 periodStart 完全相同，
-     * 只按周期起点排序时开放接口的内存分页会重复或漏行，因此追加主键升序。
+     * 开放 API 使用：按租户、客户、状态与未到期条件分页。
+     * 排序与内存版本一致，周期起点倒序后按主键升序保证跨页稳定。
      */
     @Query("""
             select e from CustomerEntitlementEntity e
-            where e.customerId = :customerId
+            where e.tenantId = :tenantId
+              and e.customerId = :customerId
               and e.status = :status
+              and e.periodStart <= :now
               and e.periodEnd >= :now
             order by e.periodStart desc, e.id asc
             """)
-    List<CustomerEntitlementEntity> findEffectiveByCustomer(
+    Page<CustomerEntitlementEntity> pageEffectiveByTenantAndCustomer(
+            @Param("tenantId") UUID tenantId,
             @Param("customerId") UUID customerId,
             @Param("status") String status,
-            @Param("now") Instant now);
+            @Param("now") Instant now,
+            Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""

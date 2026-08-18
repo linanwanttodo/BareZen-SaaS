@@ -34,6 +34,12 @@ public interface InvoiceRepository extends JpaRepository<InvoiceEntity, UUID> {
             UUID customerId, Pageable pageable);
 
     /**
+     * 开放 API 使用：按租户与客户分页，避免全量加载后在内存切片。
+     */
+    Page<InvoiceEntity> findByTenantIdAndCustomerIdOrderByCreatedAtDesc(
+            UUID tenantId, UUID customerId, Pageable pageable);
+
+    /**
      * 按订阅与周期查找账单，保证同一周期只生成一张。
      */
     Optional<InvoiceEntity> findFirstBySubscriptionIdAndPeriodStart(

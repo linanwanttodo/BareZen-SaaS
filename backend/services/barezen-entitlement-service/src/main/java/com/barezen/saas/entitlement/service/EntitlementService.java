@@ -203,23 +203,21 @@ public class EntitlementService {
     }
 
     /**
-     * 开放 API：按客户与租户查询权益，周期已过且尚未落定为 EXPIRED 的行不计入。
+     * 开放 API 分页：按租户与客户查询当前有效权益，使用数据库分页。
      */
     @Transactional(readOnly = true)
-    public List<EntitlementView> listEntitlementsForTenant(UUID customerId, UUID tenantId) {
+    public Page<EntitlementView> pageEntitlementsForTenant(UUID customerId, UUID tenantId,
+                                                           int page, int size) {
         UUID requiredCustomerId = EntitlementRules.requireId(
                 customerId, "customerId", "客户 ID");
         UUID requiredTenantId = EntitlementRules.requireId(tenantId, "tenantId", "租户 ID");
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
         Instant now = Instant.now();
-        return customerEntitlementRepository
-                .findEffectiveByCustomer(
-                        requiredCustomerId, EntitlementRules.STATUS_ACTIVE, now).stream()
-                .filter(entitlement -> entitlement.getTenantId().equals(requiredTenantId))
-                .filter(entitlement -> EntitlementRules.isUsable(
-                        entitlement.getStatus(), entitlement.getPeriodStart(),
-                        entitlement.getPeriodEnd(), now))
-                .map(EntitlementService::toView)
-                .toList();
+        return customerEntitlementRepository.pageEffectiveByTenantAndCustomer(
+                        requiredTenantId, requiredCustomerId,
+                        EntitlementRules.STATUS_ACTIVE, now,
+                        PageRequest.of(Math.max(page, 0), safeSize))
+                .map(EntitlementService::toView);
     }
 
     /**

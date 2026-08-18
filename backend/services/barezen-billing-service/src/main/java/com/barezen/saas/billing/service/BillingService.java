@@ -117,16 +117,20 @@ public class BillingService {
     }
 
     /**
-     * 开放 API：按客户与租户查询账单。
+     * 按租户与客户分页查询账单，开放 API 使用数据库分页。
      */
     @Transactional(readOnly = true)
-    public List<InvoiceView> listInvoicesByCustomerAndTenant(UUID customerId, UUID tenantId) {
+    public org.springframework.data.domain.Page<InvoiceView> pageInvoicesByCustomerAndTenant(
+            UUID customerId, UUID tenantId, int page, int size) {
         UUID requiredCustomerId = requireId(customerId, "customerId", "客户 ID");
         UUID requiredTenantId = requireId(tenantId, "tenantId", "租户 ID");
-        return invoiceRepository.findByCustomerIdOrderByCreatedAtDesc(requiredCustomerId).stream()
-                .filter(invoice -> invoice.getTenantId().equals(requiredTenantId))
-                .map(this::toView)
-                .toList();
+        int safeSize = size < 1 ? 20 : Math.min(size, 100);
+        return invoiceRepository
+                .findByTenantIdAndCustomerIdOrderByCreatedAtDesc(
+                        requiredTenantId, requiredCustomerId,
+                        org.springframework.data.domain.PageRequest.of(
+                                Math.max(page, 0), safeSize))
+                .map(this::toView);
     }
 
     /**
