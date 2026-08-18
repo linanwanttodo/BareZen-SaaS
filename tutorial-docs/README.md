@@ -157,6 +157,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 118 | [118-docs-quickstart.md](118-docs-quickstart.md) | 文档站补充快速开始与开放 API | 已提交 |
 | 119 | [119-dead-code-cleanup.md](119-dead-code-cleanup.md) | 清理遗留死代码与过期注释 | 已提交 |
 | 120 | [120-open-api-paging.md](120-open-api-paging.md) | 开放 API 列表改用数据库分页 | 已提交 |
+| 121 | [121-tenant-scoped-authorization.md](121-tenant-scoped-authorization.md) | 租户级授权校验 | 已提交 |
 
 ## 4. 教程结构
 
