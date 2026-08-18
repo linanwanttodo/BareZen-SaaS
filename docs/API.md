@@ -21,6 +21,7 @@
 | `/platform-api/v1/auth/logout` | 公开 | 撤销刷新令牌 |
 | `/platform-api/v1/system/environment` | 公开 | 环境信息 |
 | `/platform-api/v1/system/services` | 管理员令牌 | 服务状态聚合，不返回实例地址 |
+| `/platform-api/v1/system/queues` | 管理员令牌 | 业务队列与死信深度，不返回管理接口凭据 |
 | `/platform-api/v1/checkout/**` | 公开 | 托管结账，凭不可猜测的会话 ID 访问 |
 | `/admin-api/**` | Bearer 令牌 | 管理后台接口 |
 | `/console-api/**` | Bearer 令牌 | 控制台接口前缀，预留给租户侧 |
@@ -113,6 +114,7 @@
 | POST | `/platform-api/v1/auth/verify-email` | 消费验证令牌并激活用户 |
 | GET | `/platform-api/v1/system/environment` | 环境名称、API 基址、文档地址 |
 | GET | `/platform-api/v1/system/services` | 各服务健康状态 |
+| GET | `/platform-api/v1/system/queues` | 队列名、消息数、消费者数与死信标记 |
 
 ### 租户
 

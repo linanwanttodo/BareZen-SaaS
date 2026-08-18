@@ -21,6 +21,25 @@ export interface ServiceStatusResponse {
 }
 
 /**
+ * 单个队列的深度信息。
+ */
+export interface QueueDepthItem {
+  queue: string;
+  messages: number;
+  consumers: number;
+  deadLetter: boolean;
+}
+
+/**
+ * 队列深度聚合响应；管理接口不可用时 available 为 false 且列表为空。
+ */
+export interface QueueDepthResponse {
+  queues: QueueDepthItem[];
+  checkedAt: string;
+  available: boolean;
+}
+
+/**
  * 平台环境信息。
  */
 export interface PlatformEnvironmentResponse {

@@ -203,3 +203,8 @@ barezen:
   platform:
     api-base: ${BAREZEN_PLATFORM_API_BASE:http://127.0.0.1:8080}
     docs-url: ${BAREZEN_PLATFORM_DOCS_URL:http://127.0.0.1:5176}
+    # RabbitMQ 管理接口：留空则队列深度页面标记为不可用
+    rabbitmq-management-url: ${BAREZEN_RABBITMQ_MANAGEMENT_URL:http://127.0.0.1:15672}
+    rabbitmq-vhost: ${BAREZEN_RABBITMQ_VHOST:%2F}
+    rabbitmq-username: ${BAREZEN_RABBITMQ_USERNAME:barezen}
+    rabbitmq-password: ${BAREZEN_RABBITMQ_PASSWORD:}

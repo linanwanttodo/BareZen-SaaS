@@ -32,6 +32,7 @@ import type {
   WebhookDeliveryView,
   WebhookEndpointView,
   ServiceStatusResponse,
+  QueueDepthResponse,
   MemberView,
   TenantView,
   UserView,
@@ -119,6 +120,17 @@ export async function getServiceStatus(
   return requestPlatformApi<ServiceStatusResponse>(
     apiBase,
     "/platform-api/v1/system/services",
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+export async function getQueueDepth(
+  apiBase: string,
+  accessToken?: string,
+): Promise<QueueDepthResponse> {
+  return requestPlatformApi<QueueDepthResponse>(
+    apiBase,
+    "/platform-api/v1/system/queues",
     { headers: authHeaders(accessToken) },
   );
 }

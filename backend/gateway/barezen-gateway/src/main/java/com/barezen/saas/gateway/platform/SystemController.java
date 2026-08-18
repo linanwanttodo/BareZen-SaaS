@@ -3,8 +3,11 @@ package com.barezen.saas.gateway.platform;
 import com.barezen.saas.common.web.api.ApiResponse;
 import com.barezen.saas.contracts.api.platform.PlatformEnvironmentResponse;
 import com.barezen.saas.contracts.api.platform.PlatformServiceStatus;
+import com.barezen.saas.contracts.api.platform.QueueDepthItem;
+import com.barezen.saas.contracts.api.platform.QueueDepthResponse;
 import com.barezen.saas.contracts.api.platform.ServiceStatusItem;
 import com.barezen.saas.contracts.api.platform.ServiceStatusResponse;
+import com.barezen.saas.gateway.platform.QueueDepthProbe;
 import com.barezen.saas.gateway.status.ServiceStatusProbe;
 import java.time.Instant;
 import java.util.List;
@@ -32,17 +35,20 @@ public class SystemController {
     private static final String VIEW_SERVICES_PERMISSION = "PLATFORM.SYSTEM.READ";
 
     private final ServiceStatusProbe statusProbe;
+    private final QueueDepthProbe queueDepthProbe;
     private final Environment environment;
     private final String apiBase;
     private final String docsUrl;
     private final boolean authenticationEnabled;
 
     public SystemController(ServiceStatusProbe statusProbe,
+                            QueueDepthProbe queueDepthProbe,
                             Environment environment,
                             @Value("${barezen.platform.api-base:http://127.0.0.1:8080}") String apiBase,
                             @Value("${barezen.platform.docs-url:http://127.0.0.1:5176}") String docsUrl,
                             @Value("${barezen.security.authentication-enabled:false}") boolean authenticationEnabled) {
         this.statusProbe = statusProbe;
+        this.queueDepthProbe = queueDepthProbe;
         this.environment = environment;
         this.apiBase = apiBase;
         this.docsUrl = docsUrl;
@@ -68,10 +74,31 @@ public class SystemController {
                 });
     }
 
-    private static ApiResponse<ServiceStatusResponse> failure(String code, String message) {
+    private static <T> ApiResponse<T> failure(String code, String message) {
         com.barezen.saas.common.web.api.ApiError error =
                 new com.barezen.saas.common.web.api.ApiError(code, message, null, Instant.now(), java.util.Map.of());
         return new ApiResponse<>(null, error);
+    }
+
+    /**
+     * 队列深度聚合：只返回队列名、消息数、消费者数与死信标记。
+     */
+    @GetMapping("/queues")
+    public Mono<ResponseEntity<ApiResponse<QueueDepthResponse>>> queues(
+            @RequestHeader(value = "X-BareZen-Roles", required = false) String roles,
+            @RequestHeader(value = "X-BareZen-Permissions", required = false) String permissions) {
+        return allowedToViewServices(roles, permissions)
+                .flatMap(allowed -> {
+                    if (!allowed) {
+                        return Mono.just(ResponseEntity.status(403)
+                                .<ApiResponse<QueueDepthResponse>>body(failure("COMMON_FORBIDDEN",
+                                        "需要平台管理员权限")));
+                    }
+                    return queueDepthProbe.probe()
+                            .map(snapshot -> ResponseEntity.ok(ApiResponse.ok(
+                                    new QueueDepthResponse(snapshot.queues(),
+                                            snapshot.checkedAt(), snapshot.available()))));
+                });
     }
 
     /**

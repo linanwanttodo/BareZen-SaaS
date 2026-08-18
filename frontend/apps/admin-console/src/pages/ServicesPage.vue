@@ -1,14 +1,14 @@
 <script setup lang="ts">
 /**
- * 系统服务状态页。
+ * 系统服务与队列状态页。
  *
- * 展示真实服务名、三态状态与检查时间；窄屏转为卡片列表。
+ * 展示真实服务名、三态状态与检查时间；下方展示业务队列的消息数与死信标记。
  * 不展示 Nacos IP、端口、实例 ID 或数据库信息。
  * 平台管理员权限不足时显示 403 专属文案，其余错误保留后端返回的信息。
  */
-import { onMounted, ref } from "vue";
-import { getServiceStatus } from "@barezen/api-client";
-import type { ServiceStatusResponse } from "@barezen/shared-types";
+import { computed, onMounted, ref } from "vue";
+import { getQueueDepth, getServiceStatus } from "@barezen/api-client";
+import type { QueueDepthResponse, ServiceStatusResponse } from "@barezen/shared-types";
 import { StateBlock, StatusBadge } from "@barezen/ui";
 import { readSession } from "@/auth";
 import { toApiFailureState } from "./apiFailureState";
@@ -16,13 +16,27 @@ import { toApiFailureState } from "./apiFailureState";
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const state = ref<"loading" | "ready" | "forbidden" | "error">("loading");
 const statuses = ref<ServiceStatusResponse | null>(null);
+const queues = ref<QueueDepthResponse | null>(null);
 const errorMessage = ref("");
+
+const backlogTotal = computed(() =>
+  (queues.value?.queues ?? []).reduce((sum, item) => sum + item.messages, 0),
+);
+const deadLetterTotal = computed(() =>
+  (queues.value?.queues ?? []).filter((item) => item.deadLetter).length,
+);
 
 async function load() {
   state.value = "loading";
   errorMessage.value = "";
   try {
-    statuses.value = await getServiceStatus(apiBase, readSession()?.accessToken);
+    const token = readSession()?.accessToken;
+    const [serviceResult, queueResult] = await Promise.all([
+      getServiceStatus(apiBase, token),
+      getQueueDepth(apiBase, token).catch(() => null),
+    ]);
+    statuses.value = serviceResult;
+    queues.value = queueResult;
     state.value = "ready";
   } catch (error) {
     const failure = toApiFailureState(error);
@@ -79,6 +93,46 @@ onMounted(load);
           </tr>
         </tbody>
       </table>
+
+      <h2 class="section-title">消息队列</h2>
+      <StateBlock
+        v-if="queues && !queues.available"
+        kind="empty"
+        title="队列监控未配置"
+        message="未连接 RabbitMQ 管理接口，部署时设置管理地址与凭据后可用。"
+      />
+      <StateBlock
+        v-else-if="queues && queues.queues.length === 0"
+        kind="empty"
+        title="暂无队列"
+      />
+      <template v-else-if="queues">
+        <p class="page-note">
+          共 {{ queues.queues.length }} 个队列，积压消息 {{ backlogTotal }} 条，
+          死信队列 {{ deadLetterTotal }} 个。检查时间：{{ formatTime(queues.checkedAt) }}
+        </p>
+        <table class="services-table">
+          <thead>
+            <tr>
+              <th scope="col">队列名</th>
+              <th scope="col">消息数</th>
+              <th scope="col">消费者</th>
+              <th scope="col">类型</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in queues.queues" :key="item.queue">
+              <td data-label="队列名"><code>{{ item.queue }}</code></td>
+              <td data-label="消息数">{{ item.messages }}</td>
+              <td data-label="消费者">{{ item.consumers }}</td>
+              <td data-label="类型">
+                <span v-if="item.deadLetter" class="queue-pill queue-pill--dlq">死信</span>
+                <span v-else class="queue-pill">业务</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </template>
     </template>
   </section>
 </template>
@@ -109,6 +163,26 @@ onMounted(load);
 
 .services-table tbody tr:last-child td {
   border-bottom: none;
+}
+
+.services-table code {
+  font-size: var(--bz-text-sm);
+  color: var(--bz-color-text-secondary);
+}
+
+.queue-pill {
+  display: inline-block;
+  padding: 1px var(--bz-space-2);
+  border-radius: var(--bz-radius-pill);
+  background: var(--bz-color-bg-chip);
+  color: var(--bz-color-text-secondary);
+  font-size: var(--bz-text-xs);
+  line-height: 20px;
+}
+
+.queue-pill--dlq {
+  background: var(--bz-color-warn-soft);
+  color: var(--bz-color-warn);
 }
 
 @media (max-width: 720px) {
