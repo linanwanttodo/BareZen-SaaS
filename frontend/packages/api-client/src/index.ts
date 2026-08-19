@@ -16,6 +16,8 @@ import type {
   EntitlementView,
   FeatureView,
   InvoiceView,
+  InvoiceTrendPoint,
+  PaymentTrendPoint,
   MeterView,
   NotificationMessageView,
   NotificationTemplateView,
@@ -789,6 +791,40 @@ export async function getInvoices(
   return requestPlatformApi<InvoiceView[]>(apiBase, `/admin-api/v1/billing/invoices${query}`, {
     headers: authHeaders(accessToken),
   });
+}
+
+/**
+ * 近 N 天账单趋势，日期缺失补零。
+ */
+export async function getInvoiceTrend(
+  apiBase: string,
+  tenantId: string,
+  accessToken?: string,
+  days = 14,
+): Promise<InvoiceTrendPoint[]> {
+  const query = `?days=${days}`;
+  return requestPlatformApi<InvoiceTrendPoint[]>(
+    apiBase,
+    `/admin-api/v1/billing/tenants/${encodeURIComponent(tenantId)}/trends${query}`,
+    { headers: authHeaders(accessToken) },
+  );
+}
+
+/**
+ * 近 N 天支付趋势，日期缺失补零。
+ */
+export async function getPaymentTrend(
+  apiBase: string,
+  tenantId: string,
+  accessToken?: string,
+  days = 14,
+): Promise<PaymentTrendPoint[]> {
+  const query = `?days=${days}`;
+  return requestPlatformApi<PaymentTrendPoint[]>(
+    apiBase,
+    `/admin-api/v1/payments/tenants/${encodeURIComponent(tenantId)}/trends${query}`,
+    { headers: authHeaders(accessToken) },
+  );
 }
 
 export async function getInvoice(

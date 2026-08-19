@@ -335,6 +335,26 @@ export interface InvoiceView {
   lines: InvoiceLineView[];
 }
 
+/**
+ * 账单日趋势点，day 为 YYYY-MM-DD，金额单位为最小货币单位。
+ */
+export interface InvoiceTrendPoint {
+  day: string;
+  invoiceCount: number;
+  invoicedTotal: number;
+  paidTotal: number;
+}
+
+/**
+ * 支付日趋势点，成功金额只统计 SUCCEEDED 状态。
+ */
+export interface PaymentTrendPoint {
+  day: string;
+  intentCount: number;
+  succeededCount: number;
+  succeededTotal: number;
+}
+
 export interface MeterView {
   id: string;
   tenantId: string;

@@ -60,6 +60,14 @@ public class InternalPaymentController {
         return ApiResponse.ok(paymentService.tenantStats(parseUuid(tenantId, "租户 ID")));
     }
 
+    @GetMapping("/tenants/{tenantId}/trends")
+    @RequiresPermission("PAYMENT.READ")
+    public ApiResponse<List<PaymentTrendPoint>> tenantTrends(
+            @PathVariable String tenantId,
+            @RequestParam(defaultValue = "14") int days) {
+        return ApiResponse.ok(paymentService.trends(parseUuid(tenantId, "租户 ID"), days));
+    }
+
     @PostMapping("/intents")
     @RequiresPermission("PAYMENT.WRITE")
     public ApiResponse<PaymentIntentView> createIntent(

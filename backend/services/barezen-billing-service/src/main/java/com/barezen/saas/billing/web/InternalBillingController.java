@@ -41,6 +41,14 @@ public class InternalBillingController {
         return ApiResponse.ok(billingService.tenantStats(parseUuid(tenantId, "租户 ID")));
     }
 
+    @GetMapping("/tenants/{tenantId}/trends")
+    @RequiresPermission("BILLING.READ")
+    public ApiResponse<List<InvoiceTrendPoint>> tenantTrends(
+            @PathVariable String tenantId,
+            @RequestParam(defaultValue = "14") int days) {
+        return ApiResponse.ok(billingService.trends(parseUuid(tenantId, "租户 ID"), days));
+    }
+
     @PostMapping("/invoices")
     @RequiresPermission("BILLING.WRITE")
     public ApiResponse<InvoiceView> createInvoice(

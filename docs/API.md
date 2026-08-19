@@ -194,6 +194,7 @@
 | POST | `/admin-api/v1/payments/intents/{id}/refunds` | 创建退款，按渠道调用退款接口 |
 | GET | `/admin-api/v1/payments/refunds/{id}` | 退款详情 |
 | POST | `/admin-api/v1/payments/refunds/{id}/retry` | 重试失败退款 |
+| GET | `/admin-api/v1/payments/tenants/{tenantId}/trends?days=` | 近 N 天支付日趋势，缺失日期补零 |
 
 支付意图创建时写入 `expiresAt`（确认窗口 30 分钟）。超过窗口后 `confirm` 与 `initiate`
 返回 409，定时任务把过期的待确认意图置为 CANCELED；`cancel` 对已取消的请求幂等返回。
@@ -212,6 +213,7 @@
 | POST | `/admin-api/v1/billing/invoices/{id}/finalize` | 定稿并生成编号 |
 | POST | `/admin-api/v1/billing/invoices/{id}/mark-paid` | 登记付款 |
 | POST | `/admin-api/v1/billing/invoices/{id}/void` | 作废 |
+| GET | `/admin-api/v1/billing/tenants/{tenantId}/trends?days=` | 近 N 天账单日趋势，缺失日期补零 |
 
 ### 用量
 

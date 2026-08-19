@@ -23,10 +23,28 @@ public interface InvoiceRepository extends JpaRepository<InvoiceEntity, UUID> {
 
     long countByTenantIdAndStatus(UUID tenantId, InvoiceStatus status);
 
-    @Query("select coalesce(sum(i.total), 0) from InvoiceEntity i "
-            + "where i.tenantId = :tenantId and i.status = :status")
-    long sumTotalByTenantIdAndStatus(@Param("tenantId") UUID tenantId,
-                                     @Param("status") InvoiceStatus status);
+    /**
+     * 累计实收金额：按已付金额求和，作废账单不计入。
+     * 与趋势页的口径一致，部分付款的账单也计入。
+     */
+    @Query("select coalesce(sum(i.amountPaid), 0) from InvoiceEntity i "
+            + "where i.tenantId = :tenantId and i.status <> :excluded")
+    long sumAmountPaidByTenantIdExcludingStatus(@Param("tenantId") UUID tenantId,
+                                                @Param("excluded") InvoiceStatus excluded);
+
+    /**
+     * 按天聚合账单数、开票金额与已收金额，作废账单不计入开票金额。
+     * 返回行依次为：日期、账单数、开票金额、已收金额。
+     */
+    @Query(value = "select cast(created_at as date) as summary_day, count(*) as invoice_count, "
+            + "coalesce(sum(case when status <> 'VOID' then total else 0 end), 0) as invoiced_total, "
+            + "coalesce(sum(amount_paid), 0) as paid_total "
+            + "from invoices "
+            + "where tenant_id = :tenantId and created_at >= :from and created_at < :to "
+            + "group by cast(created_at as date) order by summary_day", nativeQuery = true)
+    List<Object[]> dailyTotals(@Param("tenantId") UUID tenantId,
+                               @Param("from") Instant from,
+                               @Param("to") Instant to);
 
     List<InvoiceEntity> findByCustomerIdOrderByCreatedAtDesc(UUID customerId);
 

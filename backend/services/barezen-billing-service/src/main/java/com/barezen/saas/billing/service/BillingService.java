@@ -92,8 +92,57 @@ public class BillingService {
                 "invoices", invoiceRepository.countByTenantId(tenantId),
                 "paidInvoices", invoiceRepository.countByTenantIdAndStatus(
                         tenantId, InvoiceStatus.PAID),
-                "paidTotal", invoiceRepository.sumTotalByTenantIdAndStatus(
-                        tenantId, InvoiceStatus.PAID));
+                "paidTotal", invoiceRepository.sumAmountPaidByTenantIdExcludingStatus(
+                        tenantId, InvoiceStatus.VOID));
+    }
+
+    /**
+     * 近 N 天账单趋势，缺失日期补零。
+     */
+    @Transactional(readOnly = true)
+    public List<com.barezen.saas.billing.web.InvoiceTrendPoint> trends(UUID tenantId, int days) {
+        if (tenantId == null) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    INVALID_ARGUMENT_MESSAGE, Map.of("tenantId", "租户 ID 不能为空"));
+        }
+        int safeDays = Math.min(Math.max(days, 1), 90);
+        java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        java.time.LocalDate today = java.time.LocalDate.now(zone);
+        java.time.LocalDate firstDay = today.minusDays(safeDays - 1L);
+        Instant from = firstDay.atStartOfDay(zone).toInstant();
+        Instant to = today.plusDays(1).atStartOfDay(zone).toInstant();
+        Map<java.time.LocalDate, com.barezen.saas.billing.web.InvoiceTrendPoint> byDay =
+                new java.util.HashMap<>();
+        for (Object[] row : invoiceRepository.dailyTotals(tenantId, from, to)) {
+            java.time.LocalDate day = toLocalDate(row[0]);
+            byDay.put(day, new com.barezen.saas.billing.web.InvoiceTrendPoint(day,
+                    ((Number) row[1]).longValue(),
+                    ((Number) row[2]).longValue(),
+                    ((Number) row[3]).longValue()));
+        }
+        List<com.barezen.saas.billing.web.InvoiceTrendPoint> series =
+                new java.util.ArrayList<>(safeDays);
+        for (java.time.LocalDate day = firstDay; !day.isAfter(today); day = day.plusDays(1)) {
+            series.add(byDay.getOrDefault(day,
+                    new com.barezen.saas.billing.web.InvoiceTrendPoint(day, 0, 0, 0)));
+        }
+        return series;
+    }
+
+    private static java.time.LocalDate toLocalDate(Object value) {
+        if (value instanceof java.time.LocalDate date) {
+            return date;
+        }
+        if (value instanceof java.sql.Date date) {
+            return date.toLocalDate();
+        }
+        if (value instanceof java.time.OffsetDateTime dateTime) {
+            return dateTime.toLocalDate();
+        }
+        if (value instanceof java.sql.Timestamp timestamp) {
+            return timestamp.toLocalDateTime().toLocalDate();
+        }
+        throw new IllegalStateException("无法识别的日期类型: " + value);
     }
 
     /**

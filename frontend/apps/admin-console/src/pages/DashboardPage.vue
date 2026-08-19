@@ -8,6 +8,8 @@
  */
 import { computed, onMounted, ref } from "vue";
 import {
+  getInvoiceTrend,
+  getPaymentTrend,
   getPlatformEnvironment,
   getPlatformStats,
   getServiceStatus,
@@ -15,12 +17,16 @@ import {
   type PlatformStats,
 } from "@barezen/api-client";
 import type {
+  InvoiceTrendPoint,
+  PaymentTrendPoint,
   PlatformEnvironmentResponse,
   ServiceStatusResponse,
   TenantView,
 } from "@barezen/shared-types";
 import { StateBlock } from "@barezen/ui";
 import { formatMinorAmount } from "@barezen/shared-utils";
+import TrendBars from "@/components/TrendBars.vue";
+import TrendLine from "@/components/TrendLine.vue";
 import { readSession } from "@/auth";
 import { toApiFailureState, type ApiFailureState } from "./apiFailureState";
 
@@ -33,6 +39,9 @@ const tenants = ref<TenantView[]>([]);
 const statsTenantId = ref("");
 const stats = ref<PlatformStats | null>(null);
 const statsState = ref<"idle" | "loading" | "ready">("idle");
+const invoiceTrend = ref<InvoiceTrendPoint[]>([]);
+const paymentTrend = ref<PaymentTrendPoint[]>([]);
+const trendState = ref<"idle" | "loading" | "ready">("idle");
 
 async function load() {
   state.value = "loading";
@@ -51,6 +60,7 @@ async function load() {
   }
   state.value = "ready";
   await loadStats();
+  await loadTrends();
 }
 
 async function loadStats(): Promise<void> {
@@ -70,6 +80,22 @@ async function loadStats(): Promise<void> {
   } finally {
     statsState.value = "ready";
   }
+}
+
+async function loadTrends(): Promise<void> {
+  if (!statsTenantId.value) {
+    trendState.value = "ready";
+    return;
+  }
+  trendState.value = "loading";
+  const token = readSession()?.accessToken;
+  const [invoices, payments] = await Promise.all([
+    getInvoiceTrend(apiBase, statsTenantId.value, token).catch(() => []),
+    getPaymentTrend(apiBase, statsTenantId.value, token).catch(() => []),
+  ]);
+  invoiceTrend.value = invoices;
+  paymentTrend.value = payments;
+  trendState.value = "ready";
 }
 
 function money(value: number | null): string {
@@ -92,6 +118,41 @@ const servicesNote = computed(() => {
   }
   return "服务清单与状态见「系统服务」页面。";
 });
+
+const trendDays = computed(() => invoiceTrend.value.map((point) => point.day));
+const invoiceSeries = computed(() => [
+  {
+    label: "开票金额",
+    values: invoiceTrend.value.map((point) => point.invoicedTotal),
+    tone: "muted" as const,
+  },
+  {
+    label: "已收金额",
+    values: invoiceTrend.value.map((point) => point.paidTotal),
+    tone: "ink" as const,
+  },
+]);
+const paymentDays = computed(() => paymentTrend.value.map((point) => point.day));
+const paymentValues = computed(() => paymentTrend.value.map((point) => point.succeededTotal));
+const paymentSummary = computed(() => {
+  const intents = paymentTrend.value.reduce((sum, point) => sum + point.intentCount, 0);
+  const succeeded = paymentTrend.value.reduce((sum, point) => sum + point.succeededCount, 0);
+  return { intents, succeeded };
+});
+const hasTrend = computed(
+  () => trendState.value === "ready"
+    && (invoiceTrend.value.length > 0 || paymentTrend.value.length > 0),
+);
+const invoicePeak = computed(() => Math.max(0, ...invoiceSeries.value
+  .flatMap((item) => item.values)));
+const paymentPeak = computed(() => Math.max(0, ...paymentValues.value));
+const invoiceEmpty = computed(() => invoicePeak.value === 0);
+const paymentEmpty = computed(() => paymentPeak.value === 0);
+
+async function switchTenant(): Promise<void> {
+  await loadStats();
+  await loadTrends();
+}
 
 onMounted(load);
 </script>
@@ -132,6 +193,16 @@ onMounted(load);
       <p class="page-note">{{ servicesNote }}</p>
 
       <h2 class="section-title">业务指标</h2>
+      <div v-if="tenants.length > 1" class="toolbar dashboard-toolbar">
+        <label>
+          指标租户
+          <select v-model="statsTenantId" @change="switchTenant">
+            <option v-for="tenant in tenants" :key="tenant.id" :value="tenant.id">
+              {{ tenant.name }}
+            </option>
+          </select>
+        </label>
+      </div>
       <div v-if="statsState === 'loading'" class="page-note">指标加载中…</div>
       <template v-else>
         <div class="summary-grid">
@@ -168,6 +239,38 @@ onMounted(load);
         </div>
         <p class="page-note">客户、订阅、账单与支付指标来自当前选中租户。</p>
       </template>
+
+      <h2 class="section-title">近 14 天趋势</h2>
+      <div v-if="trendState === 'loading'" class="page-note">趋势加载中…</div>
+      <div v-else-if="hasTrend" class="trend-grid">
+        <article v-if="invoiceTrend.length > 0" class="trend-card">
+          <header class="trend-card__head">
+            <span class="trend-card__title">开票与收款</span>
+            <span class="trend-card__legend">
+              <span class="trend-card__swatch trend-card__swatch--muted"></span>开票
+              <span class="trend-card__swatch trend-card__swatch--ink"></span>已收
+            </span>
+          </header>
+          <TrendBars :days="trendDays" :series="invoiceSeries" :format="money" />
+          <p v-if="invoiceEmpty" class="trend-card__empty">近 14 天没有开票或收款记录。</p>
+        </article>
+        <article v-if="paymentTrend.length > 0" class="trend-card">
+          <header class="trend-card__head">
+            <span class="trend-card__title">支付成功金额</span>
+            <span class="trend-card__meta">
+              成功 {{ paymentSummary.succeeded }} / {{ paymentSummary.intents }} 笔
+            </span>
+          </header>
+          <TrendLine
+            :days="paymentDays"
+            label="支付成功金额"
+            :values="paymentValues"
+            :format="money"
+          />
+          <p v-if="paymentEmpty" class="trend-card__empty">近 14 天没有成功支付。</p>
+        </article>
+      </div>
+      <p v-else class="page-note">趋势数据暂不可用。</p>
     </template>
   </section>
 </template>
@@ -202,6 +305,75 @@ onMounted(load);
   font-family: var(--bz-font-mono);
   font-size: var(--bz-text-base);
   word-break: break-all;
+}
+
+.trend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--bz-space-4);
+}
+
+.trend-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bz-space-3);
+  padding: var(--bz-space-4) var(--bz-space-5) var(--bz-space-3);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+  border-radius: var(--bz-radius-md);
+  background: var(--bz-color-bg);
+}
+
+.trend-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--bz-space-3);
+}
+
+.trend-card__title {
+  font-size: var(--bz-text-sm);
+  font-weight: 500;
+  color: var(--bz-color-text);
+}
+
+.trend-card__meta {
+  font-size: var(--bz-text-xs);
+  color: var(--bz-color-text-muted);
+}
+
+.trend-card__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bz-space-1);
+  font-size: var(--bz-text-xs);
+  color: var(--bz-color-text-muted);
+}
+
+.trend-card__swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: var(--bz-space-2);
+  border-radius: 2px;
+}
+
+.trend-card__swatch--muted {
+  background: var(--bz-color-bg-chip);
+  border: var(--bz-border-width) solid var(--bz-color-border);
+}
+
+.trend-card__swatch--ink {
+  background: var(--bz-color-ink);
+}
+
+.trend-card__empty {
+  margin: 0;
+  font-size: var(--bz-text-xs);
+  color: var(--bz-color-text-muted);
+}
+
+.dashboard-toolbar {
+  margin-bottom: var(--bz-space-4);
 }
 
 </style>
