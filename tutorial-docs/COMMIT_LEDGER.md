@@ -273,3 +273,5 @@
 | 121 | 121-tenant-scoped-authorization.md | feat: 增加租户级授权校验 | aeff3dc | 已提交 |
 | 121b | （同 121 教程） | build: 租户授权开关接入部署配置 | e7ba317 | 已提交 |
 | 121x | （本教程自身提交） | docs: 补充租户级授权教程 | （本行随本教程提交，哈希见 git log） | 已提交 |
+| 122 | 122-queue-depth-visibility.md | feat: 管理台增加队列深度查询 | f27db32 | 已提交 |
+| 122x | （本教程自身提交） | docs: 补充队列深度教程 | （本行随本教程提交，哈希见 git log） | 已提交 |
