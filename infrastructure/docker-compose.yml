@@ -49,6 +49,22 @@ services:
     networks:
       - barezen
 
+  redis:
+    image: redis:7-alpine
+    container_name: barezen-redis
+    profiles: ["infra"]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - barezen-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks:
+      - barezen
+
   nacos:
     image: nacos/nacos-server:v3.1.1
     container_name: barezen-nacos
@@ -170,12 +186,15 @@ services:
       BAREZEN_RABBITMQ_MANAGEMENT_URL: "http://rabbitmq:15672"
       BAREZEN_RABBITMQ_USERNAME: barezen
       BAREZEN_RABBITMQ_PASSWORD: ${BAREZEN_RABBITMQ_PASSWORD:?set in .env}
+      BAREZEN_REDIS_URL: "redis://redis:6379"
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
       nacos:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:19090/actuator/health/liveness | grep -q UP"]
@@ -613,6 +632,7 @@ services:
 volumes:
   barezen-postgres-data:
   barezen-rabbitmq-data:
+  barezen-redis-data:
   barezen-nacos-data:
   barezen-prometheus-data:
   barezen-grafana-data:

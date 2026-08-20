@@ -150,13 +150,14 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
             return unauthorized(exchange);
         }
         // 限流在验签之前：无效 Key 的爆破同时受地址配额约束，轮换 Key 无法绕过
-        if (!rateLimiter.allow(clientAddress, apiKey)) {
-            return tooManyRequests(exchange);
-        }
-        return apiKeyVerifier.verify(apiKey)
-                .flatMap(optional -> optional
-                        .map(identity -> verifySignatureAndForward(exchange, identity, chain))
-                        .orElseGet(() -> unauthorized(exchange)))
+        return rateLimiter.allow(clientAddress, apiKey)
+                .flatMap(allowed -> allowed
+                        ? apiKeyVerifier.verify(apiKey)
+                                .flatMap(optional -> optional
+                                        .map(identity -> verifySignatureAndForward(
+                                                exchange, identity, chain))
+                                        .orElseGet(() -> unauthorized(exchange)))
+                        : tooManyRequests(exchange))
                 .onErrorResume(TenantVerifierUnavailableException.class,
                         error -> serviceUnavailable(exchange));
     }

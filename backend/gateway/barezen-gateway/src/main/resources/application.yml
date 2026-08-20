@@ -208,3 +208,6 @@ barezen:
     rabbitmq-vhost: ${BAREZEN_RABBITMQ_VHOST:%2F}
     rabbitmq-username: ${BAREZEN_RABBITMQ_USERNAME:barezen}
     rabbitmq-password: ${BAREZEN_RABBITMQ_PASSWORD:}
+  redis:
+    # 共享存储地址：留空时 nonce 去重与限流退回单实例内存实现
+    url: ${BAREZEN_REDIS_URL:}

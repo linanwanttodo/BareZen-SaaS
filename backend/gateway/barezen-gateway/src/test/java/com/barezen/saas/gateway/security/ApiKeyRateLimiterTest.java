@@ -14,34 +14,34 @@ class ApiKeyRateLimiterTest {
     void limitsPerApplicationAcrossAddresses() {
         ApiKeyRateLimiter limiter = new ApiKeyRateLimiter(1, 100);
 
-        assertTrue(limiter.allow("203.0.113.1", "app-1"));
-        assertFalse(limiter.allow("203.0.113.2", "app-1"));
-        assertTrue(limiter.allow("203.0.113.2", "app-2"));
+        assertTrue(limiter.allow("203.0.113.1", "app-1").block());
+        assertFalse(limiter.allow("203.0.113.2", "app-1").block());
+        assertTrue(limiter.allow("203.0.113.2", "app-2").block());
     }
 
     @Test
     void limitsPerAddressAcrossRotatedKeys() {
         ApiKeyRateLimiter limiter = new ApiKeyRateLimiter(100, 2);
 
-        assertTrue(limiter.allow("203.0.113.9", "rotated-1"));
-        assertTrue(limiter.allow("203.0.113.9", "rotated-2"));
-        assertFalse(limiter.allow("203.0.113.9", "rotated-3"));
-        assertTrue(limiter.allow("203.0.113.10", "rotated-3"));
+        assertTrue(limiter.allow("203.0.113.9", "rotated-1").block());
+        assertTrue(limiter.allow("203.0.113.9", "rotated-2").block());
+        assertFalse(limiter.allow("203.0.113.9", "rotated-3").block());
+        assertTrue(limiter.allow("203.0.113.10", "rotated-3").block());
     }
 
     @Test
     void addressQuotaAppliesEvenWhenKeyQuotaIsDisabled() {
         ApiKeyRateLimiter limiter = new ApiKeyRateLimiter(0, 1);
 
-        assertTrue(limiter.allow("203.0.113.9", "app-1"));
-        assertFalse(limiter.allow("203.0.113.9", "app-2"));
+        assertTrue(limiter.allow("203.0.113.9", "app-1").block());
+        assertFalse(limiter.allow("203.0.113.9", "app-2").block());
     }
 
     @Test
     void disabledWhenBothQuotasAreZero() {
         ApiKeyRateLimiter limiter = new ApiKeyRateLimiter(0, 0);
 
-        assertTrue(limiter.allow("203.0.113.9", "app-1"));
-        assertTrue(limiter.allow("203.0.113.9", "app-1"));
+        assertTrue(limiter.allow("203.0.113.9", "app-1").block());
+        assertTrue(limiter.allow("203.0.113.9", "app-1").block());
     }
 }

@@ -2,20 +2,21 @@ package com.barezen.saas.gateway.security;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.HexFormat;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
 
 /**
- * 开放 API Key 滑动窗口限流。
+ * 开放 API Key 限流。
  *
- * <p>单实例内存实现。两级同时限流：来源地址与 Key 各有一个每分钟配额。
- * Key 在验签前不可信，只按 Key 分会话会被轮换 Key 绕过；只按地址会让同一
- * 出口地址后的多个应用互相挤占，因此两级都要通过。多实例部署需要改为
- * Redis 或网关共享限流。</p>
+ * <p>两级同时限流：来源地址与 Key 各有一个每分钟配额。
+ * Key 在验签前不可信，只按 Key 分桶会被轮换 Key 绕过；只按地址会让同一
+ * 出口地址后的多个应用互相挤占，因此两级都要通过。</p>
+ *
+ * <p>计数由 {@link RateLimitStore} 提供：未配置 Redis 时为单实例内存滑动窗口，
+ * 配置后多网关实例共享固定窗口配额。分桶用 Key 的 SHA-256，
+ * 不同 Key 哈希碰撞会互相挤占配额，存储里也不保留明文 Key。</p>
  */
 @Component
 public class ApiKeyRateLimiter {
@@ -24,13 +25,20 @@ public class ApiKeyRateLimiter {
     private static final String IP_PREFIX = "ip:";
     private static final String KEY_PREFIX = "key:";
 
+    private final RateLimitStore store;
     private final int perKeyPerMinute;
     private final int perIpPerMinute;
-    private final ConcurrentHashMap<String, Deque<Long>> windows = new ConcurrentHashMap<>();
 
-    public ApiKeyRateLimiter(
-            @Value("${barezen.gateway.rate-limit.per-minute:120}") int perKeyPerMinute,
-            @Value("${barezen.gateway.rate-limit.per-ip-per-minute:600}") int perIpPerMinute) {
+    /** 测试与单实例部署使用的内存实现。 */
+    public ApiKeyRateLimiter(int perKeyPerMinute, int perIpPerMinute) {
+        this(new InMemoryRateLimitStore(), perKeyPerMinute, perIpPerMinute);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ApiKeyRateLimiter(RateLimitStore store,
+                             @Value("${barezen.gateway.rate-limit.per-minute:120}") int perKeyPerMinute,
+                             @Value("${barezen.gateway.rate-limit.per-ip-per-minute:600}") int perIpPerMinute) {
+        this.store = store;
         this.perKeyPerMinute = perKeyPerMinute;
         this.perIpPerMinute = perIpPerMinute;
     }
@@ -38,33 +46,25 @@ public class ApiKeyRateLimiter {
     /**
      * 是否允许本次请求。地址配额始终先记，即使 Key 配额已超也计入地址用量。
      */
-    public boolean allow(String clientAddress, String apiKey) {
+    public Mono<Boolean> allow(String clientAddress, String apiKey) {
         if (perKeyPerMinute <= 0 && perIpPerMinute <= 0) {
-            return true;
-        }
-        long now = System.currentTimeMillis();
-        long threshold = now - WINDOW_MILLIS;
-        if (windows.size() > 10_000) {
-            windows.entrySet().removeIf(entry -> {
-                synchronized (entry.getValue()) {
-                    return entry.getValue().isEmpty()
-                            || entry.getValue().peekFirst() < threshold;
-                }
-            });
+            return Mono.just(Boolean.TRUE);
         }
         String address = clientAddress == null || clientAddress.isBlank()
                 ? "unknown" : clientAddress;
-        if (perIpPerMinute > 0
-                && !record(IP_PREFIX + address, perIpPerMinute, now, threshold)) {
-            return false;
+        if (perIpPerMinute <= 0) {
+            return acquireKeyQuota(apiKey);
         }
+        return store.tryAcquire(IP_PREFIX + address, perIpPerMinute, WINDOW_MILLIS)
+                .flatMap(ipAllowed -> ipAllowed ? acquireKeyQuota(apiKey) : Mono.just(Boolean.FALSE));
+    }
+
+    private Mono<Boolean> acquireKeyQuota(String apiKey) {
         if (perKeyPerMinute <= 0) {
-            return true;
+            return Mono.just(Boolean.TRUE);
         }
         // 只按 Key 分桶：同一应用从多个地址发起的请求共享配额。
-        // 分桶用 Key 的 SHA-256，不同 Key 哈希碰撞会互相挤占配额，内存里也不保留明文 Key。
-        String keyBucket = KEY_PREFIX + bucketOf(apiKey);
-        return record(keyBucket, perKeyPerMinute, now, threshold);
+        return store.tryAcquire(KEY_PREFIX + bucketOf(apiKey), perKeyPerMinute, WINDOW_MILLIS);
     }
 
     private static String bucketOf(String apiKey) {
@@ -73,20 +73,6 @@ public class ApiKeyRateLimiter {
                     .digest(apiKey.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception exception) {
             throw new IllegalStateException("无法计算 Key 分桶哈希", exception);
-        }
-    }
-
-    private boolean record(String bucket, int limit, long now, long threshold) {
-        Deque<Long> window = windows.computeIfAbsent(bucket, ignored -> new ArrayDeque<>());
-        synchronized (window) {
-            while (!window.isEmpty() && window.peekFirst() < threshold) {
-                window.pollFirst();
-            }
-            if (window.size() >= limit) {
-                return false;
-            }
-            window.addLast(now);
-            return true;
         }
     }
 }

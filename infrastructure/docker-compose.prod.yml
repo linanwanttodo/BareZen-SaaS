@@ -23,12 +23,18 @@ services:
       NACOS_AUTH_USERNAME: ${BAREZEN_NACOS_USERNAME:?set in .env}
       NACOS_AUTH_PASSWORD: ${BAREZEN_NACOS_PASSWORD:?set in .env}
 
+  redis:
+    # 生产要求访问密码；基础文件的端口发布保持 127.0.0.1 本机访问
+    command: ["redis-server", "--appendonly", "yes",
+              "--requirepass", "${BAREZEN_REDIS_PASSWORD:?set in .env}"]
+
   gateway:
     environment:
       <<: *prod-env
       # 启动守卫要求非回环对外地址；未设置时直接失败而不是静默用回环值
       BAREZEN_PLATFORM_API_BASE: ${BAREZEN_PLATFORM_API_BASE:?set in .env}
       BAREZEN_PLATFORM_DOCS_URL: ${BAREZEN_PLATFORM_DOCS_URL:?set in .env}
+      BAREZEN_REDIS_URL: "redis://:${BAREZEN_REDIS_PASSWORD:?set in .env}@redis:6379"
 
   identity-service:
     environment:

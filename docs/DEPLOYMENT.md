@@ -92,6 +92,7 @@
 | `BAREZEN_ALERT_WEBHOOK_URL` | Alertmanager critical 告警的 webhook 地址；未配置时告警只在 UI 可见 |
 | `BAREZEN_NACOS_USERNAME` / `BAREZEN_NACOS_PASSWORD` | 生产 Nacos 认证凭据，服务端与全部客户端共用 |
 | `BAREZEN_NACOS_IDENTITY_KEY` / `BAREZEN_NACOS_IDENTITY_VALUE` | 生产 Nacos 服务端身份标识 |
+| `BAREZEN_REDIS_URL` / `BAREZEN_REDIS_PASSWORD` | 网关共享存储：nonce 去重与开放 API 限流计数；生产必须带访问密码 |
 
 生产必须通过密钥管理注入，不得提交到仓库。
 

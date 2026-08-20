@@ -7,7 +7,6 @@ import java.time.Clock;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -29,8 +28,8 @@ import reactor.core.publisher.Mono;
  * Nonce 在有效期内只能使用一次。旧应用没有签名密钥时仍只按 API Key 认证，
  * 轮换密钥后自动要求签名。</p>
  *
- * <p>Nonce 去重是单实例内存实现，多网关实例部署时需要共享存储；当前
- * compose 与部署文档都只运行一个网关实例。</p>
+ * <p>Nonce 去重由 {@link NonceStore} 提供：未配置 Redis 时为单实例内存实现，
+ * 配置后多网关实例共享占用记录。</p>
  */
 @Component
 public class OpenApiSignatureVerifier {
@@ -42,21 +41,30 @@ public class OpenApiSignatureVerifier {
     private static final long WINDOW_SECONDS = 300L;
     private static final long NONCE_TTL_SECONDS = 600L;
     private static final int MAX_BODY_BYTES = 1_048_576;
-    private static final int NONCE_CACHE_LIMIT = 10_000;
     private static final Pattern NONCE_PATTERN = Pattern.compile("^[A-Za-z0-9_-]{8,64}$");
     private static final Pattern SIGNATURE_PATTERN = Pattern.compile("^[0-9a-fA-F]{64}$");
     private static final String ALGORITHM = "Hmac" + "SHA256";
     private static final byte[] EMPTY_BODY = new byte[0];
 
     private final Clock clock;
-    private final ConcurrentHashMap<String, Long> nonces = new ConcurrentHashMap<>();
+    private final NonceStore nonceStore;
 
     public OpenApiSignatureVerifier() {
         this(Clock.systemUTC());
     }
 
     OpenApiSignatureVerifier(Clock clock) {
+        this(clock, new InMemoryNonceStore(clock));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    OpenApiSignatureVerifier(NonceStore nonceStore) {
+        this(Clock.systemUTC(), nonceStore);
+    }
+
+    OpenApiSignatureVerifier(Clock clock, NonceStore nonceStore) {
         this.clock = clock;
+        this.nonceStore = nonceStore;
     }
 
     /**
@@ -101,13 +109,16 @@ public class OpenApiSignatureVerifier {
                         release(body);
                         return Mono.just(Optional.<ServerWebExchange>empty());
                     }
-                    if (!reserveNonce(applicationId, nonce, now)) {
-                        release(body);
-                        return Mono.just(Optional.<ServerWebExchange>empty());
-                    }
-                    return Mono.just(Optional.of(body.buffer() == null
-                            ? exchange
-                            : withCachedBody(exchange, body.buffer())));
+                    return reserveNonce(applicationId, nonce)
+                            .map(reserved -> {
+                                if (!Boolean.TRUE.equals(reserved)) {
+                                    release(body);
+                                    return Optional.<ServerWebExchange>empty();
+                                }
+                                return Optional.of(body.buffer() == null
+                                        ? exchange
+                                        : withCachedBody(exchange, body.buffer()));
+                            });
                 })
                 .onErrorResume(DataBufferLimitException.class,
                         error -> Mono.just(Optional.empty()));
@@ -160,17 +171,8 @@ public class OpenApiSignatureVerifier {
         }
     }
 
-    private boolean reserveNonce(UUID applicationId, String nonce, long now) {
-        if (nonces.size() > NONCE_CACHE_LIMIT) {
-            nonces.entrySet().removeIf(entry -> entry.getValue() < now);
-        }
-        String key = applicationId + ":" + nonce;
-        long expiresAt = now + NONCE_TTL_SECONDS;
-        Long previous = nonces.putIfAbsent(key, expiresAt);
-        if (previous == null) {
-            return true;
-        }
-        return previous < now && nonces.replace(key, previous, expiresAt);
+    private Mono<Boolean> reserveNonce(UUID applicationId, String nonce) {
+        return nonceStore.reserve(applicationId + ":" + nonce, NONCE_TTL_SECONDS);
     }
 
     /**
