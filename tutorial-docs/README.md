@@ -159,6 +159,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 120 | [120-open-api-paging.md](120-open-api-paging.md) | 开放 API 列表改用数据库分页 | 已提交 |
 | 121 | [121-tenant-scoped-authorization.md](121-tenant-scoped-authorization.md) | 租户级授权校验 | 已提交 |
 | 122 | [122-queue-depth-visibility.md](122-queue-depth-visibility.md) | 队列与死信深度可见性 | 已提交 |
+| 123 | [123-dashboard-trends.md](123-dashboard-trends.md) | 仪表盘近 14 天业务趋势 | 已提交 |
 
 ## 4. 教程结构
 
