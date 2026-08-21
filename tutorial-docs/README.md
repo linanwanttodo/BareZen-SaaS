@@ -160,6 +160,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 121 | [121-tenant-scoped-authorization.md](121-tenant-scoped-authorization.md) | 租户级授权校验 | 已提交 |
 | 122 | [122-queue-depth-visibility.md](122-queue-depth-visibility.md) | 队列与死信深度可见性 | 已提交 |
 | 123 | [123-dashboard-trends.md](123-dashboard-trends.md) | 仪表盘近 14 天业务趋势 | 已提交 |
+| 124 | [124-redis-shared-limits.md](124-redis-shared-limits.md) | 网关共享限流与 nonce 去重 | 已提交 |
 
 ## 4. 教程结构
 
