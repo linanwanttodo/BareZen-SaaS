@@ -1,6 +1,14 @@
-# BareZen-SaaS
+<div align="center">
 
-<img src="assets/brand/logo-wide.png" alt="BareZen-SaaS" width="520" />
+<img src="assets/brand/logo-wide.png" alt="BareZen-SaaS" width="480" />
+
+<h1><img src="assets/brand/logo-round.png" alt="" width="28" height="28" /> BareZen-SaaS</h1>
+
+<p>订阅、计费、支付、用量与权益管理平台</p>
+
+<p><a href="README-en.md">English</a> | 简体中文</p>
+
+</div>
 
 BareZen-SaaS 是一个面向 SaaS 开发者的订阅、计费、支付、账单、用量与权益管理平台。
 它把第三方 SaaS 产品需要的订阅基础设施集中起来：产品与套餐、价格、客户、结账会话、订阅生命周期、
@@ -88,3 +96,7 @@ scripts/          本地启动、停止、构建脚本
 - [贡献指南](CONTRIBUTING.md)
 - [变更记录](CHANGELOG.md)
 - [构建记录](tutorial-docs/README.md)
+
+## 许可证
+
+本项目以 [MIT License](LICENSE) 发布。

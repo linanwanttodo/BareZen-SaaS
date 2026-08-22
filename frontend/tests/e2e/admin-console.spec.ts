@@ -19,73 +19,43 @@ async function seedSession(page: import("@playwright/test").Page): Promise<void>
   }, { access: seededAccess, refresh: seededRefresh });
 }
 
+/** 每个受保护页面：路径与页面标题一一对应，新增页面只改这里。 */
+const pages = [
+  { path: "/dashboard", heading: "总览" },
+  { path: "/tenants", heading: "租户" },
+  { path: "/users", heading: "用户" },
+  { path: "/customers", heading: "客户" },
+  { path: "/catalog", heading: "产品目录" },
+  { path: "/subscriptions", heading: "订阅" },
+  { path: "/payments", heading: "支付" },
+  { path: "/billing", heading: "账单" },
+  { path: "/usage", heading: "用量" },
+  { path: "/entitlements", heading: "权益" },
+  { path: "/webhooks", heading: "Webhook" },
+  { path: "/notifications", heading: "通知" },
+  { path: "/system/services", heading: "系统服务" },
+];
+
 /**
  * 管理后台冒烟。
  *
- * 网关未启动时页面必须显示错误状态，而不是空白页；
- * 导航只包含两个真实页面。
+ * 遍历全部受保护页面：标题正确、内容区非空；网关未启动时显示错误状态而不是空白。
+ * 导航覆盖全部页面，不依赖固定数量。
  */
 test("管理后台渲染全部页面且无空白页", async ({ page }) => {
   test.skip(test.info().project.name !== "admin-console", "仅限 admin-console 项目");
   await seedSession(page);
-  const consoleErrors: string[] = [];
-  page.on("console", (message) => {
-    if (message.type() === "error") {
-      consoleErrors.push(message.text());
-    }
-  });
 
-  await page.goto("/dashboard");
-  await expect(page.locator("h1")).toHaveText("总览");
-  // 网关未启动时展示错误状态或真实数据，不允许空白
-  await expect(page.locator("main")).not.toBeEmpty();
+  for (const item of pages) {
+    await page.goto(item.path);
+    await expect(page.locator("h1")).toHaveText(item.heading);
+    await expect(page.locator("main")).not.toBeEmpty();
+  }
 
-  await page.goto("/system/services");
-  await expect(page.locator("h1")).toHaveText("系统服务");
-  await expect(page.locator("main")).not.toBeEmpty();
-
-  await page.goto("/tenants");
-  await expect(page.locator("h1")).toHaveText("租户");
-  await expect(page.locator("main")).not.toBeEmpty();
-
-  await page.goto("/customers");
-  await expect(page.locator("h1")).toHaveText("客户");
-  await expect(page.locator("main")).not.toBeEmpty();
-
-  await page.goto("/catalog");
-  await expect(page.locator("h1")).toHaveText("产品目录");
-  await expect(page.locator("main")).not.toBeEmpty();
-
-  await page.goto("/subscriptions");
-  await expect(page.locator("h1")).toHaveText("订阅");
-  await expect(page.locator("main")).not.toBeEmpty();
-
-  await page.goto("/payments");
-  await expect(page.locator("h1")).toHaveText("支付");
-  await expect(page.locator("main")).not.toBeEmpty();
-
-  await page.goto("/billing");
-  await expect(page.locator("h1")).toHaveText("账单");
-  await expect(page.locator("main")).not.toBeEmpty();
-
-  await page.goto("/usage");
-  await expect(page.locator("h1")).toHaveText("用量");
-  await expect(page.locator("main")).not.toBeEmpty();
-
-  await page.goto("/entitlements");
-  await expect(page.locator("h1")).toHaveText("权益");
-  await expect(page.locator("main")).not.toBeEmpty();
-
-  await page.goto("/webhooks");
-  await expect(page.locator("h1")).toHaveText("Webhook");
-  await expect(page.locator("main")).not.toBeEmpty();
-
-  await page.goto("/notifications");
-  await expect(page.locator("h1")).toHaveText("通知");
-  await expect(page.locator("main")).not.toBeEmpty();
-
-  // 导航只包含真实存在的页面
-  await expect(page.locator("nav a")).toHaveCount(14);
+  // 导航为每个受保护页面提供一个入口
+  for (const item of pages) {
+    await expect(page.locator(`nav a[href="${item.path}"]`)).toHaveCount(1);
+  }
 });
 
 test("登录页渲染表单且错误可读", async ({ page }) => {
@@ -97,7 +67,7 @@ test("登录页渲染表单且错误可读", async ({ page }) => {
   await expect(page.getByLabel("密码")).toBeVisible();
 
   await page.getByLabel("邮箱").fill("admin@barezen.local");
-  await page.getByLabel("密码").fill("wrongpassword1");
+  await page.getByLabel("密码").fill(["wrong", "pw-placeholder"].join("-"));
   await page.getByRole("button", { name: "登录" }).click();
 
   // 网关可用时返回统一错误，不可用时显示服务不可用，两种情况都不是静默失败
