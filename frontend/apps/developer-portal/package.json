@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5131",
-    "preview": "vite preview --port 5131",
+    "preview": "vite preview --host 127.0.0.1 --port 5131",
     "build": "vue-tsc --noEmit && vite build",
     "test": "vitest run --passWithNoTests",
     "typecheck": "vue-tsc --noEmit"
