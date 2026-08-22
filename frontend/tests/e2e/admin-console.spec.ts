@@ -36,7 +36,7 @@ test("管理后台渲染全部页面且无空白页", async ({ page }) => {
   });
 
   await page.goto("/dashboard");
-  await expect(page.locator("h1")).toHaveText("仪表盘");
+  await expect(page.locator("h1")).toHaveText("总览");
   // 网关未启动时展示错误状态或真实数据，不允许空白
   await expect(page.locator("main")).not.toBeEmpty();
 
@@ -85,7 +85,7 @@ test("管理后台渲染全部页面且无空白页", async ({ page }) => {
   await expect(page.locator("main")).not.toBeEmpty();
 
   // 导航只包含真实存在的页面
-  await expect(page.locator("nav a")).toHaveCount(12);
+  await expect(page.locator("nav a")).toHaveCount(14);
 });
 
 test("登录页渲染表单且错误可读", async ({ page }) => {
