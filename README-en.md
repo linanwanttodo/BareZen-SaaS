@@ -1,14 +1,16 @@
+# BareZen-SaaS
+
 <div align="center">
-
-<img src="assets/brand/logo-wide.png" alt="BareZen-SaaS" width="480" />
-
-<h1><img src="assets/brand/logo-round.png" alt="" width="28" height="28" /> BareZen-SaaS</h1>
-
-<p>Subscription, billing, payments, usage and entitlements for SaaS builders</p>
-
-<p>English | <a href="README.md">简体中文</a></p>
-
+<img src="assets/brand/logo-wide.png" alt="BareZen-SaaS" width="420"/>
 </div>
+
+[![CI](https://github.com/linanwanttodo/BareZen-SaaS/actions/workflows/ci.yml/badge.svg)](https://github.com/linanwanttodo/BareZen-SaaS/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://github.com/linanwanttodo/BareZen-SaaS/blob/master/pom.xml)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0.x-6DB33F.svg)](https://spring.io/projects/spring-boot)
+[![Vue](https://img.shields.io/badge/Vue-3-42B883.svg)](https://vuejs.org/)
+
+-------
 
 BareZen-SaaS is a multi-tenant platform for subscription infrastructure: products and
 plans, prices, customers, checkout sessions, subscription lifecycle, payments, invoices,
@@ -105,4 +107,4 @@ CI runs the backend, frontend and secret scans on every push and pull request.
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE). Other languages: 简体中文 [README](README.md).

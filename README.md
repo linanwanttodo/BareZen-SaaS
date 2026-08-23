@@ -1,14 +1,16 @@
+# BareZen-SaaS
+
 <div align="center">
-
-<img src="assets/brand/logo-wide.png" alt="BareZen-SaaS" width="480" />
-
-<h1><img src="assets/brand/logo-round.png" alt="" width="28" height="28" /> BareZen-SaaS</h1>
-
-<p>订阅、计费、支付、用量与权益管理平台</p>
-
-<p><a href="README-en.md">English</a> | 简体中文</p>
-
+<img src="assets/brand/logo-wide.png" alt="BareZen-SaaS" width="420"/>
 </div>
+
+[![CI](https://github.com/linanwanttodo/BareZen-SaaS/actions/workflows/ci.yml/badge.svg)](https://github.com/linanwanttodo/BareZen-SaaS/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://github.com/linanwanttodo/BareZen-SaaS/blob/master/pom.xml)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0.x-6DB33F.svg)](https://spring.io/projects/spring-boot)
+[![Vue](https://img.shields.io/badge/Vue-3-42B883.svg)](https://vuejs.org/)
+
+-------
 
 BareZen-SaaS 是一个面向 SaaS 开发者的订阅、计费、支付、账单、用量与权益管理平台。
 它把第三方 SaaS 产品需要的订阅基础设施集中起来：产品与套餐、价格、客户、结账会话、订阅生命周期、
@@ -99,4 +101,4 @@ scripts/          本地启动、停止、构建脚本
 
 ## 许可证
 
-本项目以 [MIT License](LICENSE) 发布。
+本项目以 [MIT License](LICENSE) 发布。其他语言：[English](README-en.md)。
