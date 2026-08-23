@@ -23,7 +23,7 @@ async function seedSession(page: import("@playwright/test").Page): Promise<void>
 const pages = [
   { path: "/dashboard", heading: "总览" },
   { path: "/tenants", heading: "租户" },
-  { path: "/users", heading: "用户" },
+  { path: "/users", heading: "用户管理" },
   { path: "/customers", heading: "客户" },
   { path: "/catalog", heading: "产品目录" },
   { path: "/subscriptions", heading: "订阅" },

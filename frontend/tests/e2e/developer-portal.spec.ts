@@ -50,7 +50,8 @@ test("开发者门户渲染工作区与文档页", async ({ page }) => {
   await expect(page.locator("h1")).toHaveText("文档");
   await expect(page.locator("main")).not.toBeEmpty();
 
-  await expect(page.locator("nav a")).toHaveCount(2);
+  await expect(page.locator('nav a[href="/workspace"]')).toHaveCount(1);
+  await expect(page.locator('nav a[href="/docs"]')).toHaveCount(1);
 });
 
 test("移动端环境选择器不横向溢出", async ({ page }) => {
