@@ -15,8 +15,11 @@
   --bz-color-nav-bg: #ffffff;
   --bz-color-nav-item: #3f4653;
   --bz-color-nav-item-hover: #f4f5f7;
-  --bz-color-nav-item-active: #f1f3f6;
+  --bz-color-nav-item-active: #eef3fe;
+  --bz-color-nav-item-active-text: #1f5ad4;
+  --bz-color-nav-icon: #7b8494;
   --bz-color-nav-group: #9aa1ae;
+  --bz-color-topbar-bg: #ffffff;
 
   /* 边框 */
   --bz-color-border: #e7e9ee;
@@ -75,6 +78,7 @@
   --bz-shadow-overlay: 0 8px 24px rgba(16, 24, 40, 0.10);
   --bz-shadow-none: none;
 
-  --bz-layout-sidebar: 220px;
+  --bz-layout-sidebar: 236px;
+  --bz-layout-sidebar-collapsed: 64px;
   --bz-layout-topbar: 56px;
 }

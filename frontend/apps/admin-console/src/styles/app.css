@@ -70,6 +70,11 @@ p {
   font-weight: 600;
 }
 
+/* 按钮文字不换行，避免窄屏出现竖排按钮 */
+button {
+  white-space: nowrap;
+}
+
 /* 表格：卡片式容器，表头使用浅色底与稍强的边框 */
 .data-table {
   width: 100%;
@@ -163,10 +168,16 @@ textarea:focus-visible {
 /* 页面标题区：标题与说明分行，右侧可放操作按钮 */
 .page-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--bz-space-4);
   margin-bottom: var(--bz-space-5);
+}
+
+.page-header h1,
+.page-header p {
+  white-space: nowrap;
 }
 
 /* 统计卡片组 */

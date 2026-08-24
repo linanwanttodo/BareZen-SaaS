@@ -17,7 +17,9 @@
   <body>
     <div id="api-reference"></div>
     <script type="module">
-      // 使用本地 @scalar/api-reference 依赖渲染仓库内的 OpenAPI 文件
+      // 使用本地 @scalar/api-reference 依赖渲染仓库内的 OpenAPI 文件。
+      // 组件样式必须显式引入：打包后的 JS 不内联 CSS，缺少这一行页面只剩无样式的骨架。
+      import "@scalar/api-reference/style.css";
       import { createApiReference } from "@scalar/api-reference";
 
       createApiReference(document.getElementById("api-reference"), {

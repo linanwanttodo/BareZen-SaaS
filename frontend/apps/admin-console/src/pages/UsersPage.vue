@@ -343,5 +343,32 @@ onMounted(load);
   .tenant-form__field {
     flex: 1 1 100%;
   }
+
+  .data-table thead {
+    display: none;
+  }
+
+  .data-table tr {
+    display: block;
+    border-bottom: var(--bz-border-width) solid var(--bz-color-border);
+    padding: var(--bz-space-2) 0;
+  }
+
+  .data-table td {
+    display: flex;
+    justify-content: space-between;
+    border: none;
+  }
+
+  .data-table td::before {
+    content: attr(data-label);
+    color: var(--bz-color-text-secondary);
+  }
+
+  .toolbar input,
+  .toolbar select {
+    min-width: 0;
+    width: 100%;
+  }
 }
 </style>

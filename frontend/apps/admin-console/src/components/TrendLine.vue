@@ -33,7 +33,18 @@ const path = computed(() =>
   points.value.map((point) => `${point.x},${point.y}`).join(" "),
 );
 
-const labelStep = computed(() => Math.max(1, Math.ceil(props.days.length / 7)));
+const labelIndexes = computed(() => {
+  const step = Math.max(1, Math.ceil(props.days.length / 7));
+  const last = props.days.length - 1;
+  if (last < 0) {
+    return [];
+  }
+  const result: number[] = [];
+  for (let i = last; i >= 0; i -= step) {
+    result.push(i);
+  }
+  return result.reverse();
+});
 
 function shortDay(day: string): string {
   return day.slice(5);
@@ -68,15 +79,14 @@ function shortDay(day: string): string {
       <title>{{ point.day }} {{ label }} {{ format(point.value) }}</title>
     </circle>
     <text
-      v-for="(day, index) in days"
-      v-show="index % labelStep === 0 || index === days.length - 1"
-      :key="day"
+      v-for="index in labelIndexes"
+      :key="days[index]"
       :x="points[index]?.x ?? 0"
       :y="plotHeight + axisHeight + topPadding"
       class="trend-line__label"
       :text-anchor="index === 0 ? 'start' : index === days.length - 1 ? 'end' : 'middle'"
     >
-      {{ shortDay(day) }}
+      {{ shortDay(days[index]) }}
     </text>
   </svg>
 </template>

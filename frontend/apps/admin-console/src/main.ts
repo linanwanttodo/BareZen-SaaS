@@ -23,27 +23,26 @@ import "./styles/app.css";
 /**
  * 管理后台路由。
  *
- * 只包含真实页面：仪表盘、租户、系统服务状态与登录。
- * 导航只包含真实存在的页面。
+ * 只包含真实页面；meta.title 供顶栏显示当前页面定位。
  */
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/", redirect: "/dashboard" },
-    { path: "/login", name: "login", component: LoginPage },
-    { path: "/dashboard", name: "dashboard", component: DashboardPage },
-    { path: "/tenants", name: "tenants", component: TenantsPage },
-    { path: "/users", name: "users", component: UsersPage },
-    { path: "/customers", name: "customers", component: CustomersPage },
-    { path: "/catalog", name: "catalog", component: CatalogPage },
-    { path: "/subscriptions", name: "subscriptions", component: SubscriptionsPage },
-    { path: "/payments", name: "payments", component: PaymentsPage },
-    { path: "/billing", name: "billing", component: BillingPage },
-    { path: "/usage", name: "usage", component: UsagePage },
-    { path: "/entitlements", name: "entitlements", component: EntitlementsPage },
-    { path: "/webhooks", name: "webhooks", component: WebhooksPage },
-    { path: "/notifications", name: "notifications", component: NotificationsPage },
-    { path: "/system/services", name: "services", component: ServicesPage },
+    { path: "/login", name: "login", component: LoginPage, meta: { title: "登录" } },
+    { path: "/dashboard", name: "dashboard", component: DashboardPage, meta: { title: "仪表盘" } },
+    { path: "/tenants", name: "tenants", component: TenantsPage, meta: { title: "租户" } },
+    { path: "/users", name: "users", component: UsersPage, meta: { title: "用户" } },
+    { path: "/customers", name: "customers", component: CustomersPage, meta: { title: "客户" } },
+    { path: "/catalog", name: "catalog", component: CatalogPage, meta: { title: "产品目录" } },
+    { path: "/subscriptions", name: "subscriptions", component: SubscriptionsPage, meta: { title: "订阅" } },
+    { path: "/payments", name: "payments", component: PaymentsPage, meta: { title: "支付" } },
+    { path: "/billing", name: "billing", component: BillingPage, meta: { title: "账单" } },
+    { path: "/usage", name: "usage", component: UsagePage, meta: { title: "用量" } },
+    { path: "/entitlements", name: "entitlements", component: EntitlementsPage, meta: { title: "权益" } },
+    { path: "/webhooks", name: "webhooks", component: WebhooksPage, meta: { title: "Webhook" } },
+    { path: "/notifications", name: "notifications", component: NotificationsPage, meta: { title: "通知" } },
+    { path: "/system/services", name: "services", component: ServicesPage, meta: { title: "系统服务" } },
     { path: "/:pathMatch(.*)*", redirect: "/dashboard" },
   ],
 });
