@@ -1,14 +1,17 @@
+<div align="center">
+
 # BareZen-SaaS
 
-<div align="center">
 <img src="assets/brand/logo-wide.png" alt="BareZen-SaaS" width="420"/>
-</div>
 
 [![CI](https://github.com/linanwanttodo/BareZen-SaaS/actions/workflows/ci.yml/badge.svg)](https://github.com/linanwanttodo/BareZen-SaaS/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://github.com/linanwanttodo/BareZen-SaaS/blob/master/pom.xml)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0.x-6DB33F.svg)](https://spring.io/projects/spring-boot)
 [![Vue](https://img.shields.io/badge/Vue-3-42B883.svg)](https://vuejs.org/)
+
+</div>
+
 
 -------
 
