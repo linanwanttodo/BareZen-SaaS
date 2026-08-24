@@ -2,7 +2,7 @@
 
 # BareZen-SaaS
 
-<img src="assets/brand/logo-wide.png" alt="BareZen-SaaS" width="420"/>
+<img src="assets/brand/logo-wide.png" alt="BareZen-SaaS" width="100%"/>
 
 [![CI](https://github.com/linanwanttodo/BareZen-SaaS/actions/workflows/ci.yml/badge.svg)](https://github.com/linanwanttodo/BareZen-SaaS/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
