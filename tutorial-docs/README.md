@@ -162,6 +162,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 123 | [123-dashboard-trends.md](123-dashboard-trends.md) | 仪表盘近 14 天业务趋势 | 已提交 |
 | 124 | [124-redis-shared-limits.md](124-redis-shared-limits.md) | 网关共享限流与 nonce 去重 | 已提交 |
 | 125 | [125-admin-shell-rework.md](125-admin-shell-rework.md) | 管理台外壳重构与移动端修复 | 已提交 |
+| 126 | [126-checkout-tenant-id.md](126-checkout-tenant-id.md) | 托管结账支付补齐租户参数 | 已提交 |
 
 ## 4. 教程结构
 
