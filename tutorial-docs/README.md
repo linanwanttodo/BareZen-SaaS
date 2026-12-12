@@ -164,6 +164,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 125 | [125-admin-shell-rework.md](125-admin-shell-rework.md) | 管理台外壳重构与移动端修复 | 已提交 |
 | 126 | [126-checkout-tenant-id.md](126-checkout-tenant-id.md) | 托管结账支付补齐租户参数 | 已提交 |
 | 127 | [127-renewal-payment-claim.md](127-renewal-payment-claim.md) | 续费支付意图原子占用 | 已提交 |
+| 128 | [128-checkout-paid-completion.md](128-checkout-paid-completion.md) | 内部完成结账必须验证支付 | 已提交 |
 
 ## 4. 教程结构
 
