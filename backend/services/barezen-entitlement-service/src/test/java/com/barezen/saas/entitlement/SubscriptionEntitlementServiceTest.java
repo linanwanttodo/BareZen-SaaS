@@ -119,9 +119,12 @@ class SubscriptionEntitlementServiceTest {
         UUID planId = UUID.randomUUID();
         UUID customerId = UUID.randomUUID();
         UUID subscriptionId = UUID.randomUUID();
-        Instant oldStart = Instant.parse("2026-11-01T00:00:00Z");
-        Instant newStart = Instant.parse("2026-11-11T00:00:00Z");
-        Instant newEnd = Instant.parse("2026-12-11T00:00:00Z");
+        // 周期锚定当前时间：恢复后的状态按周期结束时间与 now 计算，
+        // 固定日期会在测试运行日期越过周期后把状态判为 EXPIRED。
+        Instant now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Instant oldStart = now.minus(java.time.Duration.ofDays(40));
+        Instant newStart = now.minus(java.time.Duration.ofDays(1));
+        Instant newEnd = now.plus(java.time.Duration.ofDays(30));
         when(planFeatureRepository.findByTenantIdAndPlanIdOrderByFeatureCodeAsc(any(), any()))
                 .thenReturn(List.of(planFeature("api_calls", 1000L)));
         // 暂停期间权益行因周期到期被落定为 EXPIRED，恢复时必须重新激活且保留已用量
