@@ -165,6 +165,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 126 | [126-checkout-tenant-id.md](126-checkout-tenant-id.md) | 托管结账支付补齐租户参数 | 已提交 |
 | 127 | [127-renewal-payment-claim.md](127-renewal-payment-claim.md) | 续费支付意图原子占用 | 已提交 |
 | 128 | [128-checkout-paid-completion.md](128-checkout-paid-completion.md) | 内部完成结账必须验证支付 | 已提交 |
+| 129 | [129-entitlement-partial-index.md](129-entitlement-partial-index.md) | 权益唯一索引改为手工维度部分索引 | 已提交 |
 
 ## 4. 教程结构
 
