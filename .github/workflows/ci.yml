@@ -30,6 +30,11 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: 缓存 Maven Wrapper 发行版
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
       - name: 后端构建与测试
         run: ./mvnw -B -ntp verify
 
