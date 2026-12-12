@@ -246,5 +246,5 @@ git status --short
 
 ## 对应提交
 
-    build: 建立 Maven 聚合与版本基线
-    12d1414
+- build: 建立 Maven 聚合与版本基线
+

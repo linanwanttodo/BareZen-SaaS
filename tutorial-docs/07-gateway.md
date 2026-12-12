@@ -242,5 +242,5 @@ Boot 4 / Gateway 5 中应使用 `org.springframework.cloud.gateway.config.Gatewa
 
 ## 对应提交
 
-    feat: 添加网关骨架与安全边界
-    0e467bf
+- feat: 添加网关骨架与安全边界
+

@@ -102,5 +102,5 @@ Webhook 模块 24 个测试通过：
 
 ## 对应提交
 
-    feat: 消费支付事件并自动投递 Webhook
-    b533087
+- feat: 消费支付事件并自动投递 Webhook
+

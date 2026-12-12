@@ -103,5 +103,5 @@ cat backend/services/barezen-catalog-service/target/surefire-reports/*.txt
 
 ## 对应提交
 
-    feat: 添加目录服务骨架
-    9cb9112
+- feat: 添加目录服务骨架
+

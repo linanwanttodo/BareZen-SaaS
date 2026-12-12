@@ -104,5 +104,5 @@
 
 ## 对应提交
 
-    feat: 增加 Stripe 支付渠道
-    b841945
+- feat: 增加 Stripe 支付渠道
+

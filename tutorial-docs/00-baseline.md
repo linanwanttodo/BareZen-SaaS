@@ -192,5 +192,5 @@ git status --short
 
 ## 对应提交
 
-    chore: 提交仓库初始基线
-    44debf7
+- chore: 提交仓库初始基线
+

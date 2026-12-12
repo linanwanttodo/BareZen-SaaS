@@ -223,5 +223,5 @@ cat backend/platform/barezen-common-observability/target/surefire-reports/*.txt
 
 ## 对应提交
 
-    feat: 添加安全与可观测性基础
-    03860e4
+- feat: 添加安全与可观测性基础
+

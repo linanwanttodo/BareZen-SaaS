@@ -108,5 +108,5 @@ cat backend/services/barezen-tenant-service/target/surefire-reports/*.txt
 
 ## 对应提交
 
-    feat: 添加租户服务骨架
-    b590b9f
+- feat: 添加租户服务骨架
+

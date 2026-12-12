@@ -234,5 +234,5 @@ cat backend/platform/barezen-common-web/src/main/resources/META-INF/spring/org.s
 
 ## 对应提交
 
-    feat: 添加统一 Web 基础设施
-    ae729ed
+- feat: 添加统一 Web 基础设施
+

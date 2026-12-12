@@ -232,5 +232,5 @@ CheckoutApiTest 使用本机随机端口的 HttpServer 分别模拟 Catalog 与 
 
 ## 对应提交
 
-    feat: 实现托管结账公开流程
-    4936d7c
+- feat: 实现托管结账公开流程
+

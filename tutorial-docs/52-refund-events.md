@@ -110,5 +110,5 @@ RabbitMQ Topic Exchange 中：
 
 ## 12. 对应提交
 
-    feat: 发布退款事件并发送回执
-    c12d342
+- feat: 发布退款事件并发送回执
+

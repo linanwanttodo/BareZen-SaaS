@@ -90,5 +90,5 @@ Webhook 模块 24 个测试通过；全量 `./mvnw verify` 为 BUILD SUCCESS；
 
 ## 11. 对应提交
 
-    feat: Webhook 投递列表分页
-    545a1f3
+- feat: Webhook 投递列表分页
+

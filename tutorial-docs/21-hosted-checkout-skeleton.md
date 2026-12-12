@@ -129,5 +129,5 @@ pnpm --dir frontend exec playwright test
 
 ## 对应提交
 
-    feat: 添加托管结账骨架
-    1de3786
+- feat: 添加托管结账骨架
+

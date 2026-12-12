@@ -106,5 +106,5 @@ catalog_db 出现 flyway_schema_history、products、plans、prices，
 
 ## 对应提交
 
-    feat: 实现产品目录业务
-    9935ebc
+- feat: 实现产品目录业务
+

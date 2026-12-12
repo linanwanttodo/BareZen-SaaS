@@ -112,5 +112,5 @@ payment_db 出现 flyway_schema_history、payment_intents、refunds；
 
 ## 对应提交
 
-    feat: 实现支付意图与退款业务
-    53c78c0
+- feat: 实现支付意图与退款业务
+

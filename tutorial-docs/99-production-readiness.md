@@ -91,7 +91,8 @@ Outbox 超限后无限重扫、仓库只有 dev 编排、死信只能看不能�
 
 ## 8. 对应提交
 
-    fe16b34 fix: 开放 API 限流前置到验签之前
-    3cb3a0b fix: Outbox 达到重试上限后停止重扫
-    9c75f3f feat: 添加生产编排覆盖与死信重放工具
-    3f75849 chore: 移除未使用的 Redis 与追踪组件
+- fix: 开放 API 限流前置到验签之前
+- fix: Outbox 达到重试上限后停止重扫
+- feat: 添加生产编排覆盖与死信重放工具
+- chore: 移除未使用的 Redis 与追踪组件
+
