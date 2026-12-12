@@ -211,7 +211,7 @@ class SubscriptionApiTest {
 
         HttpResponse<String> second = post(BASE + "/checkout-sessions/"
                         + fixture.sessionId() + "/complete",
-                completeBody("pay_" + UUID.randomUUID(), "YEAR", 2));
+                completeBody(UUID.randomUUID().toString(), "YEAR", 2));
 
         assertEquals(200, second.statusCode(), second.body());
         assertEquals(fixture.subscriptionId(), dataOf(second.body()).get("id"));
@@ -231,7 +231,7 @@ class SubscriptionApiTest {
         checkoutSessionRepository.saveAndFlush(session);
 
         HttpResponse<String> response = post(BASE + "/checkout-sessions/" + sessionId + "/complete",
-                completeBody("pay_expired", "MONTH", 1));
+                completeBody(UUID.randomUUID().toString(), "MONTH", 1));
 
         assertEquals(400, response.statusCode(), response.body());
         assertEquals("COMMON_INVALID_ARGUMENT", errorOf(response.body()).get("code"));
@@ -258,7 +258,7 @@ class SubscriptionApiTest {
         for (int index = 0; index < 2; index++) {
             String sessionId = createCheckoutSession(tenantId, customerId);
             HttpResponse<String> completed = post(BASE + "/checkout-sessions/" + sessionId
-                    + "/complete", completeBody("pay_" + UUID.randomUUID(), "MONTH", 1));
+                    + "/complete", completeBody(UUID.randomUUID().toString(), "MONTH", 1));
             assertEquals(200, completed.statusCode(), completed.body());
         }
 
@@ -341,7 +341,7 @@ class SubscriptionApiTest {
         HttpResponse<String> completed = post(BASE + "/checkout-sessions/" + sessionId
                         + "/complete",
                 MAPPER.writeValueAsString(Map.of(
-                        "paymentReference", "pay_" + UUID.randomUUID(),
+                        "paymentReference", UUID.randomUUID().toString(),
                         "billingInterval", "MONTH",
                         "intervalCount", 1,
                         "trial", true)));
@@ -407,7 +407,7 @@ class SubscriptionApiTest {
         HttpResponse<String> completed = post(BASE + "/checkout-sessions/" + sessionId
                         + "/complete",
                 MAPPER.writeValueAsString(Map.of(
-                        "paymentReference", "pay_" + UUID.randomUUID(),
+                        "paymentReference", UUID.randomUUID().toString(),
                         "billingInterval", "MONTH",
                         "intervalCount", 1,
                         "trial", true)));
@@ -434,7 +434,7 @@ class SubscriptionApiTest {
         HttpResponse<String> completed = post(BASE + "/checkout-sessions/" + sessionId
                         + "/complete",
                 MAPPER.writeValueAsString(Map.of(
-                        "paymentReference", "pay_" + UUID.randomUUID(),
+                        "paymentReference", UUID.randomUUID().toString(),
                         "billingInterval", "MONTH",
                         "intervalCount", 1,
                         "trial", true)));
@@ -634,7 +634,35 @@ class SubscriptionApiTest {
                 .statusCode());
 
         HttpResponse<String> response = post(BASE + "/checkout-sessions/" + sessionId
-                + "/complete", completeBody("pay_" + UUID.randomUUID(), "MONTH", 1));
+                + "/complete", completeBody(UUID.randomUUID().toString(), "MONTH", 1));
+
+        assertEquals(409, response.statusCode(), response.body());
+        assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void completingWithUnpaidIntentReturnsConflict() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "未支付");
+        String sessionId = createCheckoutSession(tenantId, customerId);
+
+        HttpResponse<String> response = post(BASE + "/checkout-sessions/" + sessionId
+                + "/complete", completeBody(ClientStubs.PENDING_INTENT_ID.toString(),
+                "MONTH", 1));
+
+        assertEquals(409, response.statusCode(), response.body());
+        assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void completingWithConsumedIntentReturnsConflict() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "已占用");
+        String sessionId = createCheckoutSession(tenantId, customerId);
+
+        HttpResponse<String> response = post(BASE + "/checkout-sessions/" + sessionId
+                + "/complete", completeBody(ClientStubs.CONSUMED_INTENT_ID.toString(),
+                "MONTH", 1));
 
         assertEquals(409, response.statusCode(), response.body());
         assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
@@ -646,7 +674,7 @@ class SubscriptionApiTest {
         String customerId = createCustomer(tenantId, uniqueEmail(), "Trial Retry");
         String sessionId = createCheckoutSession(tenantId, customerId);
         String body = MAPPER.writeValueAsString(Map.of(
-                "paymentReference", "pay_trial_retry",
+                "paymentReference", UUID.randomUUID().toString(),
                 "billingInterval", "MONTH",
                 "intervalCount", 1,
                 "trial", true));
@@ -862,7 +890,7 @@ class SubscriptionApiTest {
         String sessionId = createCheckoutSession(tenantId, customerId);
 
         HttpResponse<String> completed = post(BASE + "/checkout-sessions/" + sessionId + "/complete",
-                completeBody("pay_" + UUID.randomUUID(), "MONTH", 1));
+                completeBody(UUID.randomUUID().toString(), "MONTH", 1));
         assertEquals(200, completed.statusCode(), completed.body());
         Map<String, Object> subscription = dataOf(completed.body());
         return new Fixture(tenantId, customerId, sessionId,
@@ -1002,6 +1030,8 @@ class SubscriptionApiTest {
                 java.util.UUID.fromString("00000000-0000-0000-0000-00000000a001");
         static final java.util.UUID WRONG_AMOUNT_INTENT_ID =
                 java.util.UUID.fromString("00000000-0000-0000-0000-00000000a002");
+        static final java.util.UUID CONSUMED_INTENT_ID =
+                java.util.UUID.fromString("00000000-0000-0000-0000-00000000a003");
 
         @Bean
         @Primary
@@ -1017,6 +1047,10 @@ class SubscriptionApiTest {
                         if (WRONG_AMOUNT_INTENT_ID.equals(id)) {
                             return java.util.Optional.of(intent(id, "SUCCEEDED", 100));
                         }
+                        if (CONSUMED_INTENT_ID.equals(id)) {
+                            return java.util.Optional.of(intent(id, "SUCCEEDED", 9900,
+                                    java.util.UUID.randomUUID()));
+                        }
                         return java.util.Optional.of(intent(id, "SUCCEEDED", 9900));
                     });
             return client;
@@ -1031,8 +1065,13 @@ class SubscriptionApiTest {
         }
 
         private static PaymentIntent intent(java.util.UUID id, String status, long amount) {
-            return new PaymentIntent(id, null, null, null, amount, "CNY", status, "manual",
-                    null, null, null, null);
+            return intent(id, status, amount, null);
+        }
+
+        private static PaymentIntent intent(java.util.UUID id, String status, long amount,
+                                            java.util.UUID subscriptionId) {
+            return new PaymentIntent(id, null, null, subscriptionId, amount, "CNY", status,
+                    "manual", null, null, null, null);
         }
     }
 }

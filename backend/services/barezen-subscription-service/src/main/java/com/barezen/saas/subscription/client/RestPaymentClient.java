@@ -56,6 +56,16 @@ public class RestPaymentClient implements PaymentClient {
                 throw unavailable(null);
             }
             return envelope.data();
+        } catch (HttpClientErrorException.Conflict exception) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付意图已被使用",
+                    Map.of("paymentIntentId", "该支付意图已用于结账或续费"));
+        } catch (HttpClientErrorException.NotFound exception) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付意图不存在", Map.of("paymentIntentId", "支付意图不存在"));
+        } catch (HttpClientErrorException exception) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "支付请求不合法", Map.of("request", "支付服务拒绝了请求"));
         } catch (RestClientException exception) {
             throw unavailable(exception);
         }
