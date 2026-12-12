@@ -10,6 +10,8 @@
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0.x-6DB33F.svg)](https://spring.io/projects/spring-boot)
 [![Vue](https://img.shields.io/badge/Vue-3-42B883.svg)](https://vuejs.org/)
 
+English | [简体中文](README.md)
+
 </div>
 
 
@@ -110,4 +112,4 @@ CI runs the backend, frontend and secret scans on every push and pull request.
 
 ## License
 
-Released under the [MIT License](LICENSE). Other languages: 简体中文 [README](README.md).
+Released under the [MIT License](LICENSE).
