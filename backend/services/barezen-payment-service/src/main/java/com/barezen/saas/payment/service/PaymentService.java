@@ -146,6 +146,32 @@ public class PaymentService {
     }
 
     /**
+     * 续费占用：只有尚未关联订阅的成功支付意图可以被占用。
+     *
+     * <p>与 {@link #linkSubscription} 不同，这里不把「已关联同一订阅」视为幂等成功：
+     * 初次结账、历史续费都可能已经占用过该意图，重复占用必须返回 409，
+     * 否则一次付款可以顺延多个周期。</p>
+     */
+    @Transactional
+    public PaymentIntentView claimForRenewal(UUID paymentIntentId, UUID subscriptionId) {
+        PaymentIntentEntity intent = requireIntentForUpdate(paymentIntentId);
+        UUID requiredSubscriptionId = requireId(subscriptionId, "subscriptionId");
+        if (intent.getStatus() != PaymentIntentStatus.SUCCEEDED) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付未成功", java.util.Map.of("paymentIntentId", "只有已成功的支付可以续费"));
+        }
+        if (intent.getSubscriptionId() != null) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付意图已被使用",
+                    java.util.Map.of("paymentIntentId", "该支付意图已用于结账或续费"));
+        }
+        intent.setSubscriptionId(requiredSubscriptionId);
+        intent.setUpdatedAt(Instant.now());
+        paymentIntentRepository.save(intent);
+        return toView(intent);
+    }
+
+    /**
      * 租户统计：支付意图数、成功支付数与成功支付总额。
      */
     @Transactional(readOnly = true)

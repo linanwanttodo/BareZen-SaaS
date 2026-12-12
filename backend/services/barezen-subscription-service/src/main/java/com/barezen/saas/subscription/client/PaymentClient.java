@@ -25,6 +25,12 @@ public interface PaymentClient {
     PaymentIntent linkSubscription(UUID paymentIntentId, UUID subscriptionId);
 
     /**
+     * 续费占用：只有未关联订阅的成功支付意图可以被原子占用，
+     * 已用于结账或历史续费的意图返回 409。
+     */
+    PaymentIntent claimForRenewal(UUID paymentIntentId, UUID subscriptionId);
+
+    /**
      * 创建支付意图。相同幂等键由支付服务返回已有记录。
      */
     PaymentIntent createIntent(CreatePaymentIntentCommand command);

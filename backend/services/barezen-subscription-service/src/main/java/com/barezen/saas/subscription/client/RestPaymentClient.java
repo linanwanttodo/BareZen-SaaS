@@ -45,6 +45,23 @@ public class RestPaymentClient implements PaymentClient {
     }
 
     @Override
+    public PaymentIntent claimForRenewal(UUID paymentIntentId, UUID subscriptionId) {
+        try {
+            ApiEnvelope<PaymentIntent> envelope = restClient.post()
+                    .uri("/internal-api/v1/payments/intents/{id}/renewal-claim", paymentIntentId)
+                    .body(Map.of("subscriptionId", subscriptionId))
+                    .retrieve()
+                    .body(INTENT_TYPE);
+            if (envelope == null || envelope.data() == null) {
+                throw unavailable(null);
+            }
+            return envelope.data();
+        } catch (RestClientException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    @Override
     public Optional<PaymentIntent> findById(UUID paymentIntentId) {
         try {
             ApiEnvelope<PaymentIntent> envelope = restClient.get()
