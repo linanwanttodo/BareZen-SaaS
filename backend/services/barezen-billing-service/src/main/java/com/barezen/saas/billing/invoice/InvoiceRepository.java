@@ -63,9 +63,6 @@ public interface InvoiceRepository extends JpaRepository<InvoiceEntity, UUID> {
     Optional<InvoiceEntity> findFirstBySubscriptionIdAndPeriodStart(
             UUID subscriptionId, Instant periodStart);
 
-    Optional<InvoiceEntity> findFirstByCustomerIdAndTotalAndStatusOrderByCreatedAtDesc(
-            UUID customerId, long total, InvoiceStatus status);
-
     Optional<InvoiceEntity> findFirstBySubscriptionIdAndTotalAndStatusOrderByCreatedAtDesc(
             UUID subscriptionId, long total, InvoiceStatus status);
 
