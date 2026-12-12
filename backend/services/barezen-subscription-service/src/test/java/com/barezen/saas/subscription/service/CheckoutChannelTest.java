@@ -54,7 +54,7 @@ class CheckoutChannelTest {
                         Instant.now(), Instant.now()));
         when(catalogClient.findCheckoutDetail(any(), any(), any()))
                 .thenReturn(detail(planId, priceId));
-        when(paymentClient.findByIdempotencyKey(anyString())).thenReturn(Optional.empty());
+        when(paymentClient.findByIdempotencyKey(any(), anyString())).thenReturn(Optional.empty());
         PaymentIntent created = intent(session, "alipay", null);
         when(paymentClient.createIntent(any(CreatePaymentIntentCommand.class))).thenReturn(created);
         PaymentIntent initiated = intent(session, "alipay", "https://openapi.alipay.com/gateway.do?x=1");
