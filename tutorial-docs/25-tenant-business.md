@@ -108,5 +108,5 @@ tenant_db 出现 flyway_schema_history、tenants、tenant_members、applications
 
 ## 对应提交
 
-    feat: 实现租户与开发者应用业务
-    20749cd
+- feat: 实现租户与开发者应用业务
+

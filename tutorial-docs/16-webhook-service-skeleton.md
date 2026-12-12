@@ -103,5 +103,5 @@ cat backend/services/barezen-webhook-service/target/surefire-reports/*.txt
 
 ## 对应提交
 
-    feat: 添加 Webhook 服务骨架
-    9344f3e
+- feat: 添加 Webhook 服务骨架
+

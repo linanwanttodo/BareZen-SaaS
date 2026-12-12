@@ -103,5 +103,5 @@ cat backend/services/barezen-billing-service/target/surefire-reports/*.txt
 
 ## 对应提交
 
-    feat: 添加账单服务骨架
-    cd70ad0
+- feat: 添加账单服务骨架
+

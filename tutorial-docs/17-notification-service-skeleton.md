@@ -122,5 +122,5 @@ cat backend/services/barezen-notification-service/target/surefire-reports/*.txt
 
 ## 对应提交
 
-    feat: 添加通知服务骨架
-    5f2e01f
+- feat: 添加通知服务骨架
+

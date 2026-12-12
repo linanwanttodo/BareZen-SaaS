@@ -96,5 +96,5 @@ webhook_db 出现 flyway_schema_history、webhook_endpoints、webhook_deliveries
 
 ## 对应提交
 
-    feat: 实现 Webhook 端点与投递
-    5613fd4
+- feat: 实现 Webhook 端点与投递
+

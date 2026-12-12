@@ -63,5 +63,6 @@ Webhook 页面端点操作新增「轮换密钥」：
 
 ## 8. 对应提交
 
-    8d61825 feat: Webhook 端点支持签名密钥轮换
-    524f9bc feat: 管理端支持轮换 Webhook 密钥
+- feat: Webhook 端点支持签名密钥轮换
+- feat: 管理端支持轮换 Webhook 密钥
+

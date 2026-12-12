@@ -91,9 +91,8 @@
 
 ## 对应提交
 
-| 提交 | 说明 |
-|---|---|
-| ff154ef | feat: 开放 API 创建客户 |
-| 0c5b135 | feat: 开放 API 创建结账会话 |
-| f1b506a | feat: 开放 API 上报用量 |
-| （本教程提交） | docs: 补充开放 API 写路径教程 |
+- feat: 开放 API 创建客户
+- feat: 开放 API 创建结账会话
+- feat: 开放 API 上报用量
+- docs: 补充开放 API 写路径教程
+

@@ -89,5 +89,5 @@
 
 ## 对应提交
 
-    feat: 增加 SMTP 邮件渠道
-    ece42de
+- feat: 增加 SMTP 邮件渠道
+

@@ -87,5 +87,6 @@
 
 ## 6. 对应提交
 
-1. `feat: 网关限流与 nonce 去重接入 Redis`
-2. `docs: 补充共享限流教程`
+- feat: 网关限流与 nonce 去重接入 Redis
+- docs: 补充共享限流教程
+

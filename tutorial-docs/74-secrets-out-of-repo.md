@@ -96,4 +96,5 @@ up、down、infra-up、logs、restart 全部经过 env.sh，行为不变。
 
 ## 6. 对应提交
 
-    d377bc4 feat: 基础设施口令外置到 env 文件
+- feat: 基础设施口令外置到 env 文件
+

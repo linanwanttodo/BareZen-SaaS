@@ -103,5 +103,5 @@ cat backend/services/barezen-entitlement-service/target/surefire-reports/*.txt
 
 ## 对应提交
 
-    feat: 添加权益服务骨架
-    b43f78d
+- feat: 添加权益服务骨架
+

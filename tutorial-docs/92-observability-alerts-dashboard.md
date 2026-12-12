@@ -55,4 +55,5 @@ Compose 将 `grafana/dashboards` 挂载为只读目录。
 
 ## 6. 对应提交
 
-    9d42ebb feat: 添加 Prometheus 告警规则与 Grafana 概览看板
+- feat: 添加 Prometheus 告警规则与 Grafana 概览看板
+

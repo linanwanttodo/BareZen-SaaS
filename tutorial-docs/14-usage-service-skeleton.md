@@ -103,5 +103,5 @@ cat backend/services/barezen-usage-service/target/surefire-reports/*.txt
 
 ## 对应提交
 
-    feat: 添加用量服务骨架
-    9db634a
+- feat: 添加用量服务骨架
+

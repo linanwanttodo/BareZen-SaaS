@@ -103,5 +103,5 @@ cat backend/services/barezen-subscription-service/target/surefire-reports/*.txt
 
 ## 对应提交
 
-    feat: 添加订阅服务骨架
-    65161d6
+- feat: 添加订阅服务骨架
+

@@ -127,5 +127,5 @@ Playwright 默认每个 project 运行所有 testDir 下的用例。
 
 ## 对应提交
 
-    feat: 添加开发者门户骨架
-    47beb41
+- feat: 添加开发者门户骨架
+

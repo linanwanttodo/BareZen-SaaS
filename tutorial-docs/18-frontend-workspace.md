@@ -157,5 +157,5 @@ pnpm --dir frontend test
 
 ## 对应提交
 
-    build: 添加前端工作区与共享包
-    df2784e
+- build: 添加前端工作区与共享包
+

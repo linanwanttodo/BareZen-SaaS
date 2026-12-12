@@ -86,8 +86,7 @@ HTTPS、转发 `X-Forwarded-For` 与 `X-Forwarded-Proto`；并说明：
 
 ## 对应提交
 
-| 提交 | 说明 |
-|---|---|
-| 042fcea | fix: Outbox 投递增加多实例原子认领 |
-| fa8826e | fix: 生产 SMTP 强制启用 TLS |
-| 978d9b6 | docs: 补充反向代理与 TLS 部署说明 |
+- fix: Outbox 投递增加多实例原子认领
+- fix: 生产 SMTP 强制启用 TLS
+- docs: 补充反向代理与 TLS 部署说明
+
