@@ -81,6 +81,8 @@ class CheckoutApiTest {
     private static final AtomicInteger CONFIRM_CALLS = new AtomicInteger();
     private static final AtomicReference<Map<String, Object>> LAST_CREATE_BODY =
             new AtomicReference<>();
+    private static final AtomicReference<String> LAST_LOOKUP_TENANT =
+            new AtomicReference<>();
 
     private static final HttpServer CATALOG_SERVER = startCatalogServer();
     private static final HttpServer PAYMENT_SERVER = startPaymentServer();
@@ -114,6 +116,7 @@ class CheckoutApiTest {
         CREATE_CALLS.set(0);
         CONFIRM_CALLS.set(0);
         LAST_CREATE_BODY.set(null);
+        LAST_LOOKUP_TENANT.set(null);
     }
 
     @Test
@@ -161,6 +164,8 @@ class CheckoutApiTest {
         assertEquals("https://example.com/success", data.get("successUrl"));
         assertEquals(1, CREATE_CALLS.get());
         assertEquals(1, CONFIRM_CALLS.get());
+        assertEquals(fixture.tenantId().toString(), LAST_LOOKUP_TENANT.get(),
+                "按幂等键查询支付意图必须携带会话租户");
 
         HttpResponse<String> subscription = get(SUBSCRIPTION_BASE + "/subscriptions/"
                 + data.get("subscriptionId"));
@@ -425,10 +430,22 @@ class CheckoutApiTest {
         String path = exchange.getRequestURI().getPath();
         String method = exchange.getRequestMethod();
         if ("GET".equals(method) && path.equals("/internal-api/v1/payments/intents")) {
-            String idempotencyKey = queryOf(exchange.getRequestURI().getRawQuery())
-                    .get("idempotencyKey");
+            Map<String, String> query = queryOf(exchange.getRequestURI().getRawQuery());
+            String tenantId = query.get("tenantId");
+            if (tenantId == null || tenantId.isBlank()) {
+                // 幂等键只在租户内唯一：缺少租户的查询必须被拒绝
+                writeJson(exchange, 400, errorEnvelope("COMMON_INVALID_ARGUMENT",
+                        "租户 ID 不能为空"));
+                return;
+            }
+            LAST_LOOKUP_TENANT.set(tenantId);
+            String idempotencyKey = query.get("idempotencyKey");
             Map<String, Object> intent = PAYMENT_INTENTS.get(idempotencyKey);
             if (intent == null) {
+                writeJson(exchange, 404, errorEnvelope("COMMON_NOT_FOUND", "支付意图不存在"));
+                return;
+            }
+            if (!tenantId.equals(String.valueOf(intent.get("tenantId")))) {
                 writeJson(exchange, 404, errorEnvelope("COMMON_NOT_FOUND", "支付意图不存在"));
                 return;
             }

@@ -53,7 +53,7 @@ class CheckoutReconciliationTest {
         UUID paymentIntentId = UUID.randomUUID();
         when(subscriptionService.findExpiredOpenCheckoutSessions(any(), anyInt()))
                 .thenReturn(List.of(session));
-        when(paymentClient.findByIdempotencyKey("checkout-" + session.id()))
+        when(paymentClient.findByIdempotencyKey(eq(session.tenantId()), eq("checkout-" + session.id())))
                 .thenReturn(Optional.of(intent(paymentIntentId, "SUCCEEDED")));
         when(subscriptionService.findSubscriptionByCheckoutSessionId(session.id()))
                 .thenReturn(Optional.empty());
@@ -75,7 +75,7 @@ class CheckoutReconciliationTest {
         CheckoutSessionView session = session();
         when(subscriptionService.findExpiredOpenCheckoutSessions(any(), anyInt()))
                 .thenReturn(List.of(session));
-        when(paymentClient.findByIdempotencyKey(anyString()))
+        when(paymentClient.findByIdempotencyKey(any(), anyString()))
                 .thenReturn(Optional.of(intent(UUID.randomUUID(), "REQUIRES_CONFIRMATION")));
 
         assertEquals(0, checkoutService.reconcilePaidSessions());
@@ -89,7 +89,7 @@ class CheckoutReconciliationTest {
         CheckoutSessionView session = session();
         when(subscriptionService.findExpiredOpenCheckoutSessions(any(), anyInt()))
                 .thenReturn(List.of(session));
-        when(paymentClient.findByIdempotencyKey(anyString()))
+        when(paymentClient.findByIdempotencyKey(any(), anyString()))
                 .thenReturn(Optional.of(intent(UUID.randomUUID(), "SUCCEEDED")));
         when(subscriptionService.findSubscriptionByCheckoutSessionId(session.id()))
                 .thenReturn(Optional.of(subscription(session)));
@@ -106,7 +106,7 @@ class CheckoutReconciliationTest {
         CheckoutSessionView second = session();
         when(subscriptionService.findExpiredOpenCheckoutSessions(any(), anyInt()))
                 .thenReturn(List.of(first, second));
-        when(paymentClient.findByIdempotencyKey(anyString()))
+        when(paymentClient.findByIdempotencyKey(any(), anyString()))
                 .thenReturn(Optional.of(intent(UUID.randomUUID(), "SUCCEEDED")));
         when(subscriptionService.findSubscriptionByCheckoutSessionId(any()))
                 .thenReturn(Optional.empty());

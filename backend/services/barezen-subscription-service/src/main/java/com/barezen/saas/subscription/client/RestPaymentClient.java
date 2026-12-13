@@ -63,11 +63,12 @@ public class RestPaymentClient implements PaymentClient {
     }
 
     @Override
-    public Optional<PaymentIntent> findByIdempotencyKey(String idempotencyKey) {
+    public Optional<PaymentIntent> findByIdempotencyKey(UUID tenantId, String idempotencyKey) {
         try {
             ApiEnvelope<PaymentIntent> envelope = restClient.get()
                     .uri(uriBuilder -> uriBuilder
                             .path("/internal-api/v1/payments/intents")
+                            .queryParam("tenantId", tenantId)
                             .queryParam("idempotencyKey", idempotencyKey)
                             .build())
                     .retrieve()

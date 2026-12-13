@@ -14,9 +14,10 @@ public interface PaymentClient {
     Optional<PaymentIntent> findById(UUID paymentIntentId);
 
     /**
-     * 按幂等键查询支付意图，不存在时返回空。
+     * 按租户与幂等键查询支付意图，不存在时返回空。
+     * 幂等键只在租户内唯一，查询必须同时携带租户。
      */
-    Optional<PaymentIntent> findByIdempotencyKey(String idempotencyKey);
+    Optional<PaymentIntent> findByIdempotencyKey(UUID tenantId, String idempotencyKey);
 
     /**
      * 把支付意图关联到订阅。

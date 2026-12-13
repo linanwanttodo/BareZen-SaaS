@@ -113,7 +113,8 @@ public class CheckoutService {
                 || request.provider().isBlank() ? "manual"
                 : request.provider().trim().toLowerCase(java.util.Locale.ROOT);
         String idempotencyKey = PAYMENT_IDEMPOTENCY_PREFIX + sessionId;
-        Optional<PaymentIntent> existing = paymentClient.findByIdempotencyKey(idempotencyKey);
+        Optional<PaymentIntent> existing = paymentClient.findByIdempotencyKey(
+                session.tenantId(), idempotencyKey);
         if (existing.isPresent() && !provider.equals(existing.get().provider())) {
             throw new BareZenException(CommonErrorCode.CONFLICT,
                     "结账会话已使用其他支付渠道",
@@ -173,7 +174,7 @@ public class CheckoutService {
                 if (exception.errorCode() != CommonErrorCode.INVALID_ARGUMENT) {
                     throw exception;
                 }
-                intent = paymentClient.findByIdempotencyKey(idempotencyKey)
+                intent = paymentClient.findByIdempotencyKey(session.tenantId(), idempotencyKey)
                         .orElseThrow(() -> exception);
             }
         } else if (!PAYMENT_SUCCEEDED.equals(intent.status())) {
@@ -232,7 +233,8 @@ public class CheckoutService {
 
     private boolean reconcileSession(CheckoutSessionView session) {
         String idempotencyKey = PAYMENT_IDEMPOTENCY_PREFIX + session.id();
-        Optional<PaymentIntent> intent = paymentClient.findByIdempotencyKey(idempotencyKey);
+        Optional<PaymentIntent> intent = paymentClient.findByIdempotencyKey(
+                session.tenantId(), idempotencyKey);
         if (intent.isEmpty() || !PAYMENT_SUCCEEDED.equals(intent.get().status())) {
             return false;
         }
