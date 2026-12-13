@@ -663,6 +663,28 @@ class SubscriptionApiTest {
     }
 
     @Test
+    void checkoutPaymentReferenceCannotBeReusedForRenewal() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "结账引用");
+        String sessionId = createCheckoutSession(tenantId, customerId);
+        String reference = UUID.randomUUID().toString();
+
+        HttpResponse<String> completed = post(BASE + "/checkout-sessions/" + sessionId
+                + "/complete", completeBody(reference, "MONTH", 1));
+        assertEquals(200, completed.statusCode(), completed.body());
+        String subscriptionId = (String) dataOf(completed.body()).get("id");
+        Instant end = Instant.parse((String) dataOf(completed.body()).get("currentPeriodEnd"));
+
+        HttpResponse<String> renewed = post(BASE + "/subscriptions/" + subscriptionId + "/renew",
+                MAPPER.writeValueAsString(Map.of("paymentReference", reference)));
+
+        assertEquals(200, renewed.statusCode(), renewed.body());
+        Instant renewedEnd = Instant.parse((String) dataOf(renewed.body()).get("currentPeriodEnd"));
+        assertTrue(Math.abs(Duration.between(end, renewedEnd).toNanos()) <= 1_000,
+                "同一支付引用续费必须保持原周期");
+    }
+
+    @Test
     void renewingWithSameReferenceIsIdempotent() throws Exception {
         Fixture fixture = newSubscription();
         String reference = UUID.randomUUID().toString();

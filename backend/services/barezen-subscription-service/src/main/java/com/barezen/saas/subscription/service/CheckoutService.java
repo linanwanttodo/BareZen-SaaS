@@ -299,15 +299,10 @@ public class CheckoutService {
                     "支付金额或币种与当前价格不一致",
                     Map.of("paymentReference", "支付金额或币种不匹配"));
         }
-        SubscriptionView renewed = subscriptionService.renewSubscription(subscriptionId, request);
-        // 续费支付意图绑定到订阅：其他订阅再引用同一意图会被支付服务拒绝
-        try {
-            paymentClient.linkSubscription(paymentIntentId, subscriptionId);
-        } catch (RuntimeException exception) {
-            log.warn("续费支付意图关联订阅失败: paymentIntentId={}, subscriptionId={}",
-                    paymentIntentId, subscriptionId);
-        }
-        return renewed;
+        // 先原子占用支付意图再顺延周期：占用失败直接返回 409，
+        // 周期、账单和权益都不会生效；已用于结账或历史续费的意图不可能再次续费
+        paymentClient.claimForRenewal(paymentIntentId, subscriptionId);
+        return subscriptionService.renewSubscription(subscriptionId, request);
     }
 
     private static void ensureDisplayable(CheckoutSessionView session) {

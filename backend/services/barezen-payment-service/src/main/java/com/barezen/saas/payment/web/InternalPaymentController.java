@@ -84,6 +84,15 @@ public class InternalPaymentController {
                 parseUuid(id, "支付意图 ID"), request.subscriptionId()));
     }
 
+    @PostMapping("/intents/{id}/renewal-claim")
+    @RequiresPermission("PAYMENT.WRITE")
+    public ApiResponse<PaymentIntentView> claimForRenewal(
+            @PathVariable String id,
+            @Valid @RequestBody LinkSubscriptionRequest request) {
+        return ApiResponse.ok(paymentService.claimForRenewal(
+                parseUuid(id, "支付意图 ID"), request.subscriptionId()));
+    }
+
     @GetMapping("/intents/{id}")
     @RequiresPermission("PAYMENT.READ")
     public ApiResponse<PaymentIntentView> findIntentById(@PathVariable String id) {

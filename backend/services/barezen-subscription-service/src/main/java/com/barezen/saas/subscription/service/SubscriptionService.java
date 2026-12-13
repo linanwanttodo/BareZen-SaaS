@@ -321,6 +321,9 @@ public class SubscriptionService {
         subscription.setIntervalCount(intervalCount);
         subscription.setBillingAnchorDay(SubscriptionRules.anchorDay(now));
         subscription.setCancelAtPeriodEnd(false);
+        // 结账使用的支付引用视为已消费：同一引用不能再用于续费
+        subscription.setLastPaymentReference(paymentReference);
+        subscription.addRenewedPaymentReference(paymentReference);
         subscription.setCreatedAt(now);
         subscription.setUpdatedAt(now);
         subscriptionRepository.saveAndFlush(subscription);

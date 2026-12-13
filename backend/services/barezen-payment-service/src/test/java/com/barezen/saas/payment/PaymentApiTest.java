@@ -586,6 +586,27 @@ class PaymentApiTest {
     }
 
     @Test
+    void renewalClaimConsumesIntentOnlyOnce() throws Exception {
+        String intentId = createConfirmedIntent(1000L);
+        UUID subscriptionId = UUID.randomUUID();
+
+        HttpResponse<String> claimed = post(BASE + "/intents/" + intentId + "/renewal-claim",
+                MAPPER.writeValueAsString(Map.of(
+                        "subscriptionId", subscriptionId.toString())));
+        assertEquals(200, claimed.statusCode(), claimed.body());
+
+        HttpResponse<String> again = post(BASE + "/intents/" + intentId + "/renewal-claim",
+                MAPPER.writeValueAsString(Map.of(
+                        "subscriptionId", subscriptionId.toString())));
+        assertEquals(409, again.statusCode(), again.body());
+
+        HttpResponse<String> otherSubscription = post(BASE + "/intents/" + intentId + "/renewal-claim",
+                MAPPER.writeValueAsString(Map.of(
+                        "subscriptionId", UUID.randomUUID().toString())));
+        assertEquals(409, otherSubscription.statusCode(), otherSubscription.body());
+    }
+
+    @Test
     void pendingReservationCountsTowardRefundableAmount() throws Exception {
         String intentId = createConfirmedIntent(1000L);
         insertPendingRefund(intentId, 400L);
