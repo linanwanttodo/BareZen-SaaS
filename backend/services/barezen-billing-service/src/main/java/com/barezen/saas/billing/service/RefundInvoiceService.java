@@ -33,10 +33,11 @@ public class RefundInvoiceService {
     }
 
     /**
-     * 退款冲正：优先按订阅匹配账单，没有订阅归属时回退客户与金额启发式匹配。
+     * 退款冲正：只按订阅匹配账单。
      *
-     * <p>同一退款事件重复投递时幂等返回。冲正结果记录退款单号；
-     * 没有退款单号的事件（历史消息）只按账单状态判断。</p>
+     * <p>缺少订阅归属时不做「客户 + 金额」启发式匹配：同客户其他订阅的同额账单
+     * 可能被错误冲正。此类事件只记录告警，等待人工处理。
+     * 同一退款事件重复投递时幂等返回。</p>
      */
     @Transactional
     public boolean markRefunded(UUID refundId, UUID customerId, UUID subscriptionId,
@@ -48,12 +49,14 @@ public class RefundInvoiceService {
             log.info("退款冲正已执行，按幂等成功处理: refundId={}", refundId);
             return true;
         }
-        InvoiceEntity invoice = (subscriptionId == null
-                ? invoiceRepository.findFirstByCustomerIdAndTotalAndStatusOrderByCreatedAtDesc(
-                        customerId, paidAmount, InvoiceStatus.PAID)
-                : invoiceRepository
-                        .findFirstBySubscriptionIdAndTotalAndStatusOrderByCreatedAtDesc(
-                                subscriptionId, paidAmount, InvoiceStatus.PAID))
+        if (subscriptionId == null) {
+            log.warn("全额退款事件缺少订阅归属，跳过账单冲正: customerId={}, amount={}",
+                    customerId, paidAmount);
+            return false;
+        }
+        InvoiceEntity invoice = invoiceRepository
+                .findFirstBySubscriptionIdAndTotalAndStatusOrderByCreatedAtDesc(
+                        subscriptionId, paidAmount, InvoiceStatus.PAID)
                 .orElse(null);
         if (invoice == null) {
             log.warn("全额退款未找到匹配的已付款账单: customerId={}, subscriptionId={}, amount={}",
