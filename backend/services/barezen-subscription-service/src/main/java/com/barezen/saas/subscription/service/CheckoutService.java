@@ -258,6 +258,69 @@ public class CheckoutService {
     }
 
     /**
+     * 内部完成结账：必须提供已成功、未占用、金额币种匹配的支付意图。
+     *
+     * <p>管理端不能再凭任意字符串创建订阅：没有真实付款就无法生成
+     * PAID 账单与权益。</p>
+     */
+    public SubscriptionView completeCheckoutSession(UUID sessionId,
+                                                   CompleteCheckoutSessionRequest request) {
+        if (request == null) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "请求参数不合法", Map.of("request", "请求体不能为空"));
+        }
+        CheckoutSessionView session = subscriptionService.findCheckoutSessionById(sessionId);
+        if ("COMPLETED".equals(session.status())) {
+            // 已完成的会话重复调用是幂等的：直接返回既有订阅，不再校验支付
+            return subscriptionService.completeCheckoutSession(sessionId, request);
+        }
+        String paymentReference = SubscriptionRules.requirePaymentReference(
+                request.paymentReference());
+        UUID paymentIntentId;
+        try {
+            paymentIntentId = UUID.fromString(paymentReference);
+        } catch (IllegalArgumentException exception) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "请求参数不合法",
+                    Map.of("paymentReference", "支付引用必须是支付意图 ID"));
+        }
+        PaymentIntent intent = paymentClient.findById(paymentIntentId)
+                .orElseThrow(() -> new BareZenException(CommonErrorCode.CONFLICT,
+                        "支付意图不存在", Map.of("paymentReference", "支付意图不存在")));
+        if (!PAYMENT_SUCCEEDED.equals(intent.status())) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付未成功", Map.of("paymentReference", "只有已成功的支付可以完成结账"));
+        }
+        if (intent.subscriptionId() != null) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付意图已被使用",
+                    Map.of("paymentReference", "该支付意图已用于结账或续费"));
+        }
+        if (intent.customerId() != null && !intent.customerId().equals(session.customerId())) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付不属于该客户",
+                    Map.of("paymentReference", "支付意图与结账客户不一致"));
+        }
+        CatalogCheckoutDetail detail = catalogClient.findCheckoutDetail(
+                session.tenantId(), session.planId(), session.priceId());
+        if (!detail.currency().equalsIgnoreCase(intent.currency())
+                || detail.unitAmount() != intent.amount()) {
+            throw new BareZenException(CommonErrorCode.CONFLICT,
+                    "支付金额或币种与当前价格不一致",
+                    Map.of("paymentReference", "支付金额或币种不匹配"));
+        }
+        SubscriptionView subscription = subscriptionService.completeCheckoutSession(
+                sessionId, request);
+        try {
+            paymentClient.linkSubscription(paymentIntentId, subscription.id());
+        } catch (RuntimeException exception) {
+            log.warn("结账支付意图关联订阅失败: paymentIntentId={}, subscriptionId={}",
+                    paymentIntentId, subscription.id());
+        }
+        return subscription;
+    }
+
+    /**
      * 管理端续费：校验支付意图成功且金额币种与当前价格一致后再顺延周期。
      */
     public SubscriptionView renewSubscription(UUID subscriptionId,

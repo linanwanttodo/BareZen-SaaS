@@ -110,7 +110,7 @@ public class InternalSubscriptionController {
     public ApiResponse<SubscriptionView> completeCheckoutSession(
             @PathVariable String id,
             @Valid @RequestBody CompleteCheckoutSessionRequest request) {
-        return ApiResponse.ok(subscriptionService.completeCheckoutSession(
+        return ApiResponse.ok(checkoutService.completeCheckoutSession(
                 parseUuid(id, "结账会话 ID"), request));
     }
 
