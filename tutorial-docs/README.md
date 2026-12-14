@@ -166,6 +166,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 127 | [127-renewal-payment-claim.md](127-renewal-payment-claim.md) | 续费支付意图原子占用 | 已提交 |
 | 128 | [128-checkout-paid-completion.md](128-checkout-paid-completion.md) | 内部完成结账必须验证支付 | 已提交 |
 | 129 | [129-entitlement-partial-index.md](129-entitlement-partial-index.md) | 权益唯一索引改为手工维度部分索引 | 已提交 |
+| 130 | [130-refund-subscription-only.md](130-refund-subscription-only.md) | 退款缺少订阅归属时不再全量撤销 | 已提交 |
 
 ## 4. 教程结构
 
