@@ -456,6 +456,28 @@ public class PaymentService {
                 PageRequest.of(0, EXPIRY_BATCH_SIZE));
         int canceled = 0;
         for (UUID id : due) {
+            // 取消前先向渠道对账：已扣款但回调丢失的支付必须记回成功，而不是被取消
+            PaymentIntentEntity intent = paymentIntentRepository.findById(id).orElse(null);
+            if (intent == null) {
+                continue;
+            }
+            boolean paid = false;
+            try {
+                paid = requireProvider(intent.getProvider()).queryPaid(intent).orElse(false);
+            } catch (RuntimeException exception) {
+                // 渠道不可达时按未支付处理；回调仍可把 CANCELED 恢复为 SUCCEEDED
+                log.warn("过期回收查询渠道失败，按未支付处理: intentId={}", id);
+            }
+            if (paid && paymentIntentRepository.transitionStatus(
+                    id, PaymentIntentStatus.REQUIRES_CONFIRMATION,
+                    PaymentIntentStatus.SUCCEEDED, now) > 0) {
+                PaymentIntentEntity succeeded = paymentIntentRepository.findById(id).orElse(null);
+                if (succeeded != null) {
+                    paymentEventPublisher.publishIntentSucceeded(succeeded);
+                }
+                log.info("过期回收对账发现渠道已支付，记回成功: intentId={}", id);
+                continue;
+            }
             canceled += paymentIntentRepository.cancelExpiredIntent(
                     id, PaymentIntentStatus.REQUIRES_CONFIRMATION,
                     PaymentIntentStatus.CANCELED, now);
