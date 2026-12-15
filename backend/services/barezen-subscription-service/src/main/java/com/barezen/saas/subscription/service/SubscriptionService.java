@@ -574,9 +574,11 @@ public class SubscriptionService {
         } else {
             // 逾期续费：从续费当天开始一个完整周期，锚点只影响日号选择，
             // 不把过去锚点套到当天（否则周期可能只有一天或长达两个月）
-            newEnd = SubscriptionRules.periodEnd(now,
-                    SubscriptionRules.anchorDay(now), subscription.getBillingInterval(),
-                    subscription.getIntervalCount());
+            int anchorDay = SubscriptionRules.anchorDay(now);
+            newEnd = SubscriptionRules.periodEnd(now, anchorDay,
+                    subscription.getBillingInterval(), subscription.getIntervalCount());
+            // 逾期续费从当天重新起算：锚点同步到当天，否则后续提前续费会沿用过期锚点
+            subscription.setBillingAnchorDay(anchorDay);
         }
 
         subscription.setStatus(SubscriptionStatus.ACTIVE);
