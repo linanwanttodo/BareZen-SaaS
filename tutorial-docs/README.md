@@ -168,6 +168,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 129 | [129-entitlement-partial-index.md](129-entitlement-partial-index.md) | 权益唯一索引改为手工维度部分索引 | 已提交 |
 | 130 | [130-refund-subscription-only.md](130-refund-subscription-only.md) | 退款缺少订阅归属时不再全量撤销 | 已提交 |
 | 131 | [131-refund-and-reference-indexes.md](131-refund-and-reference-indexes.md) | 退款单号与渠道引用唯一索引 | 已提交 |
+| 132 | [132-payment-expiry-reconciliation.md](132-payment-expiry-reconciliation.md) | 过期回收前主动向渠道对账 | 已提交 |
 
 ## 4. 教程结构
 
