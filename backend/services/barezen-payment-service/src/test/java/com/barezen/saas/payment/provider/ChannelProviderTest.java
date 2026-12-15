@@ -153,7 +153,7 @@ class ChannelProviderTest {
                 cipher.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
         String body = "{\"resource\":{\"ciphertext\":\"" + ciphertext
                 + "\",\"nonce\":\"123456789012\",\"associated_data\":\"transaction\"}}";
-        String timestamp = "1700000000";
+        String timestamp = String.valueOf(java.time.Instant.now().getEpochSecond());
         String nonce = "nonce123";
         String signature = RsaSignatures.sign(RsaSignatures.privateKey(privateKey),
                 timestamp + "\n" + nonce + "\n" + body + "\n");
@@ -205,7 +205,7 @@ class ChannelProviderTest {
                 cipher.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
         String body = "{\"resource\":{\"ciphertext\":\"" + ciphertext
                 + "\",\"nonce\":\"123456789012\",\"associated_data\":\"transaction\"}}";
-        String timestamp = "1700000000";
+        String timestamp = String.valueOf(java.time.Instant.now().getEpochSecond());
         String nonce = "nonce123";
         String signature = RsaSignatures.sign(RsaSignatures.privateKey(privateKey),
                 timestamp + "\n" + nonce + "\n" + body + "\n");

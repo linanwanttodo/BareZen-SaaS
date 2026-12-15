@@ -37,6 +37,7 @@ public class WechatProvider implements PaymentProvider {
 
     public static final String NAME = "wechat";
     private static final String API_BASE = "https://api.mch.weixin.qq.com";
+    private static final long NOTIFY_WINDOW_SECONDS = 300L;
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final Logger log = LoggerFactory.getLogger(WechatProvider.class);
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -182,6 +183,16 @@ public class WechatProvider implements PaymentProvider {
         }
     }
 
+    /** 通知时间戳必须落在前后 5 分钟内，防止重放旧通知。 */
+    static boolean freshTimestamp(String timestamp, long nowEpochSecond) {
+        try {
+            long value = Long.parseLong(timestamp);
+            return Math.abs(nowEpochSecond - value) <= NOTIFY_WINDOW_SECONDS;
+        } catch (NumberFormatException exception) {
+            return false;
+        }
+    }
+
     /**
      * 校验并解密支付通知，返回订单号与实付金额；签名、解密或字段不合法时返回空。
      */
@@ -193,6 +204,10 @@ public class WechatProvider implements PaymentProvider {
         String nonce = header(headers, "Wechatpay-Nonce");
         String signature = header(headers, "Wechatpay-Signature");
         if (timestamp == null || nonce == null || signature == null) {
+            return Optional.empty();
+        }
+        if (!freshTimestamp(timestamp, Instant.now().getEpochSecond())) {
+            log.warn("微信支付通知时间戳超出窗口");
             return Optional.empty();
         }
         String content = timestamp + "\n" + nonce + "\n" + body + "\n";
