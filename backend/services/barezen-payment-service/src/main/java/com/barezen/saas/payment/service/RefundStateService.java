@@ -70,6 +70,10 @@ public class RefundStateService {
             if (existing.getStatus() == RefundStatus.SUCCEEDED) {
                 return new Reservation(existing, true);
             }
+            if (existing.getStatus() == RefundStatus.UNKNOWN) {
+                // 结果未知的退款不能凭重放键再次调用渠道，等待对账或人工核对
+                return new Reservation(existing, true);
+            }
             if (!PaymentRules.canRefund(intent.getStatus())) {
                 existing.setLastError("支付状态不允许退款，停止重试");
                 existing.setNextRetryAt(null);
