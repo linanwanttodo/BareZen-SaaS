@@ -498,6 +498,31 @@ class SubscriptionApiTest {
     }
 
     @Test
+    void overdueRenewalRealignsBillingAnchor() throws Exception {
+        Fixture fixture = newSubscription();
+        com.barezen.saas.subscription.subscription.SubscriptionEntity entity =
+                subscriptionRepository.findById(java.util.UUID.fromString(fixture.subscriptionId()))
+                        .orElseThrow();
+        Instant past = Instant.now().minus(Duration.ofDays(5));
+        entity.setCurrentPeriodStart(past.minus(Duration.ofDays(30)));
+        entity.setCurrentPeriodEnd(past);
+        entity.setBillingAnchorDay(31);
+        subscriptionRepository.saveAndFlush(entity);
+
+        HttpResponse<String> response = post(BASE + "/subscriptions/"
+                        + fixture.subscriptionId() + "/renew",
+                MAPPER.writeValueAsString(Map.of(
+                        "paymentReference", UUID.randomUUID().toString())));
+
+        assertEquals(200, response.statusCode(), response.body());
+        com.barezen.saas.subscription.subscription.SubscriptionEntity renewed =
+                subscriptionRepository.findById(java.util.UUID.fromString(fixture.subscriptionId()))
+                        .orElseThrow();
+        assertEquals(java.time.LocalDate.now(java.time.ZoneOffset.UTC).getDayOfMonth(),
+                renewed.getBillingAnchorDay());
+    }
+
+    @Test
     void canceledSubscriptionCannotBeRenewed() throws Exception {
         Fixture fixture = newSubscription();
         assertEquals(200, post(BASE + "/subscriptions/" + fixture.subscriptionId() + "/cancel",
