@@ -177,6 +177,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 138 | [138-preregistration-hijack.md](138-preregistration-hijack.md) | 待验证账号以最后一次注册为准 | 已提交 |
 | 139 | [139-system-endpoint-auth.md](139-system-endpoint-auth.md) | 系统端点用 WebFilter 统一鉴权 | 已提交 |
 | 140 | [140-tenant-path-scope.md](140-tenant-path-scope.md) | 租户路径变量参与校验 | 已提交 |
+| 141 | [141-resource-tenant-guard.md](141-resource-tenant-guard.md) | 按资源归属校验租户 | 已提交 |
 
 ## 4. 教程结构
 
