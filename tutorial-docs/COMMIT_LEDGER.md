@@ -321,3 +321,5 @@
 | 144x | （本教程自身提交） | docs: 补充 Webhook 地址校验教程 | 已提交 |
 | 145 | 145-gateway-non-root.md | build: 网关容器改为非 root 运行 | 已提交 |
 | 145x | （本教程自身提交） | docs: 补充网关容器权限教程 | 已提交 |
+| 146 | 146-rbac-production-seed.md | fix: 生产库自举全部 RBAC 权限 | 已提交 |
+| 146x | （本教程自身提交） | docs: 补充生产 RBAC 自举教程 | 已提交 |
