@@ -13,7 +13,7 @@ paths:
       summary: 服务状态聚合
       description: |
         返回网关与 10 个业务服务的状态。dev 环境开放；
-        其他环境需要访问令牌中的 ADMIN 角色。
+        其他环境需要 PLATFORM_ADMIN 角色并持有 PLATFORM.SYSTEM.READ 权限。
         响应不包含注册中心实例 IP、端口、实例 ID 或元数据。
       responses:
         "200":
@@ -34,6 +34,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /platform-api/v1/system/queues:
+    get:
+      operationId: getSystemQueues
+      summary: 队列深度聚合
+      description: |
+        返回 barezen.* 业务队列的消息数、消费者数与死信标记。
+        dev 环境开放；其他环境需要 PLATFORM_ADMIN 角色与 PLATFORM.SYSTEM.READ。
+        RabbitMQ 管理接口未配置或不可用时返回 available=false 与空列表。
+      responses:
+        "200":
+          description: 队列深度
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, error]
+                properties:
+                  data:
+                    oneOf:
+                      - $ref: "#/components/schemas/QueueDepth"
+                      - type: "null"
+                  error:
+                    oneOf:
+                      - $ref: "#/components/schemas/ApiError"
+                      - type: "null"
+        "401":
+          description: 缺少或无效的访问令牌
   /platform-api/v1/system/environment:
     get:
       operationId: getSystemEnvironment
@@ -391,6 +418,9 @@ components:
     PayCheckoutRequest:
       type: object
       properties:
+        provider:
+          type: string
+          description: 支付渠道，默认 manual
         providerReference:
           type: string
     CheckoutPayResult:
@@ -403,6 +433,10 @@ components:
         status:
           type: string
         successUrl:
+          type: [string, "null"]
+        provider:
+          type: string
+        clientPayload:
           type: [string, "null"]
     CheckoutSessionApiResponse:
       type: object
@@ -466,6 +500,30 @@ components:
         docsUrl:
           type: string
           format: uri
+    QueueDepth:
+      type: object
+      required: [queues, checkedAt, available]
+      properties:
+        queues:
+          type: array
+          items:
+            type: object
+            required: [queue, messages, consumers, deadLetter]
+            properties:
+              queue:
+                type: string
+              messages:
+                type: integer
+                format: int64
+              consumers:
+                type: integer
+              deadLetter:
+                type: boolean
+        checkedAt:
+          type: string
+          format: date-time
+        available:
+          type: boolean
     ApiError:
       type: object
       required: [code, message, timestamp]
