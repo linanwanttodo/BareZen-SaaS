@@ -40,6 +40,10 @@ public class NotificationRecoveryScheduler {
             if (recovered > 0) {
                 log.warn("回收超时的发送中通知 {} 条", recovered);
             }
+            int retried = notificationService.retryFailed();
+            if (retried > 0) {
+                log.info("重试失败通知 {} 条", retried);
+            }
         } catch (RuntimeException exception) {
             log.error("通知状态回收失败，等待下一轮", exception);
         } finally {

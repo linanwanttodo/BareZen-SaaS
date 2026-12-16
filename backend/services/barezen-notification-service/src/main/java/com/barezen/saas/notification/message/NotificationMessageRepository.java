@@ -70,4 +70,21 @@ public interface NotificationMessageRepository
             """)
     int finishSending(@Param("id") UUID id, @Param("status") String status,
                       @Param("sentAt") Instant sentAt, @Param("lastError") String lastError);
+
+    /**
+     * 发送失败后安排重试：尝试次数加一，写入下次重试时间。
+     */
+    @Modifying
+    @Transactional
+    @Query("update NotificationMessageEntity m "
+            + "set m.attempts = m.attempts + 1, m.nextRetryAt = :nextRetryAt "
+            + "where m.id = :id and m.status = :status")
+    int scheduleRetry(@Param("id") UUID id, @Param("status") String status,
+                      @Param("nextRetryAt") Instant nextRetryAt);
+
+    /**
+     * 到期且未超过重试上限的失败消息。
+     */
+    List<NotificationMessageEntity> findTop20ByStatusAndAttemptsLessThanAndNextRetryAtLessThanEqualOrderByNextRetryAtAsc(
+            String status, int maxAttempts, Instant now);
 }

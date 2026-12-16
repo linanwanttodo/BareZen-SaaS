@@ -38,6 +38,8 @@ public class NotificationService {
     private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
 
     private final NotificationTemplateRepository templateRepository;
+    private static final int MAX_SEND_ATTEMPTS = 5;
+
     private final NotificationMessageRepository messageRepository;
     private final NotificationProvider provider;
 
@@ -78,6 +80,37 @@ public class NotificationService {
             throw templateConflict();
         }
         return toView(template);
+    }
+
+    /**
+     * 失败消息安排重试：指数退避（1..30 分钟），超过上限不再重试。
+     */
+    private void scheduleRetry(UUID messageId, int attempts, Instant now) {
+        if (attempts >= MAX_SEND_ATTEMPTS) {
+            return;
+        }
+        long backoff = Math.min(1800L, 60L << Math.min(attempts, 5));
+        messageRepository.scheduleRetry(messageId, NotificationRules.MESSAGE_FAILED,
+                now.plusSeconds(backoff));
+    }
+
+    /**
+     * 重试到期的失败消息。
+     */
+    @Transactional
+    public int retryFailed() {
+        int retried = 0;
+        for (NotificationMessageEntity message : messageRepository
+                .findTop20ByStatusAndAttemptsLessThanAndNextRetryAtLessThanEqualOrderByNextRetryAtAsc(
+                        NotificationRules.MESSAGE_FAILED, MAX_SEND_ATTEMPTS, Instant.now())) {
+            try {
+                sendMessage(message.getId());
+                retried++;
+            } catch (RuntimeException exception) {
+                log.warn("通知重试失败，等待下一轮: messageId={}", message.getId());
+            }
+        }
+        return retried;
     }
 
     /**
@@ -227,10 +260,12 @@ public class NotificationService {
             } else {
                 finishSending(requiredId, NotificationRules.MESSAGE_FAILED, null,
                         NotificationRules.truncateError(result.errorMessage()));
+                scheduleRetry(requiredId, message.getAttempts(), now);
             }
         } catch (RuntimeException exception) {
             finishSending(requiredId, NotificationRules.MESSAGE_FAILED, null,
                     "发送渠道暂时不可用");
+            scheduleRetry(requiredId, message.getAttempts(), now);
         }
         return toView(requireMessage(requiredId));
     }
