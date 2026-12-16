@@ -93,6 +93,25 @@ class PaymentOutboxDispatcherTest {
     }
 
     @Test
+    void exhaustedRetriesUseCappedBackoffInsteadOfYearLongFreeze() {
+        event.setAttempts(9);
+        when(repository.claim(eq(event.getId()), any(), any())).thenReturn(1);
+        doThrow(new IllegalStateException("broker 未确认事件"))
+                .when(rabbitTemplate).convertAndSend(anyString(), anyString(), any(Object.class),
+                        any(CorrelationData.class));
+        Instant before = Instant.now();
+
+        dispatcher.dispatchDueEvents();
+
+        ArgumentCaptor<Instant> nextAttemptAt = ArgumentCaptor.forClass(Instant.class);
+        verify(repository).reschedule(eq(event.getId()), eq(10), nextAttemptAt.capture());
+        Instant scheduled = nextAttemptAt.getValue();
+        long window = PaymentOutboxDispatcher.MAX_BACKOFF_SECONDS;
+        assertTrue(!scheduled.isBefore(before.plusSeconds(window - 5)));
+        assertTrue(scheduled.isBefore(before.plusSeconds(window + 5)));
+    }
+
+    @Test
     void releasesClaimAndBacksOffWhenPublishFails() {
         when(repository.claim(eq(event.getId()), any(), any())).thenReturn(1);
         doThrow(new IllegalStateException("broker 未确认事件"))

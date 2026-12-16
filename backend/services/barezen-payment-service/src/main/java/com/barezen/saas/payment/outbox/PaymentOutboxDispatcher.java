@@ -25,6 +25,8 @@ import org.springframework.stereotype.Component;
 public class PaymentOutboxDispatcher {
 
     private static final int MAX_ATTEMPTS = 10;
+    /** 超过重试上限后的最长退避：队列恢复后仍会继续投递，不再冻结一年。 */
+    static final long MAX_BACKOFF_SECONDS = 1800L;
     private static final int BATCH_SIZE = 50;
     private static final Duration CLAIM_TIMEOUT = Duration.ofMinutes(2);
     private static final Logger log = LoggerFactory.getLogger(PaymentOutboxDispatcher.class);
@@ -57,19 +59,21 @@ public class PaymentOutboxDispatcher {
                 outboxEventRepository.markPublished(event.getId(), Instant.now());
             } catch (RuntimeException exception) {
                 int attempts = event.getAttempts() + 1;
-                Instant nextAttemptAt;
+                long backoff;
                 if (attempts >= MAX_ATTEMPTS) {
-                    // 超过上限后停止重扫，保留记录等待人工重置
-                    nextAttemptAt = Instant.now().plus(Duration.ofDays(365));
-                    log.error("支付事件多次投递失败，保留待人工处理: eventId={}",
-                            event.getEventId(), exception);
+                    // 超过上限后按最长间隔继续重试：队列恢复后事件仍会送达，
+                    // 不再用一年后的时间戳静默冻结
+                    backoff = MAX_BACKOFF_SECONDS;
+                    log.error("支付事件投递失败已达 {} 次，按最长间隔 {} 秒继续重试: "
+                                    + "eventId={}",
+                            attempts, backoff, event.getEventId(), exception);
                 } else {
-                    long backoff = Math.min(60, 1L << Math.min(attempts, 6));
-                    nextAttemptAt = Instant.now().plusSeconds(backoff);
+                    backoff = Math.min(60, 1L << Math.min(attempts, 6));
                     log.warn("支付事件投递失败，将在 {} 秒后重试: eventId={}", backoff,
                             event.getEventId());
                 }
-                outboxEventRepository.reschedule(event.getId(), attempts, nextAttemptAt);
+                outboxEventRepository.reschedule(event.getId(), attempts,
+                        Instant.now().plusSeconds(backoff));
             }
         }
     }
