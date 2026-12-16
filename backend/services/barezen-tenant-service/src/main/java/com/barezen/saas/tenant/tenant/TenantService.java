@@ -385,7 +385,8 @@ public class TenantService {
         }
         return applicationRepository.findByApiKeyHash(hash(rawKey.trim()))
                 .filter(application -> application.getStatus() == ApplicationStatus.ACTIVE)
-                .map(application -> toView(application, null, application.getApiSecret()));
+                // verify 可能经 admin 路由暴露：绝不能返回签名密钥
+                .map(application -> toView(application, null, null));
     }
 
     /**

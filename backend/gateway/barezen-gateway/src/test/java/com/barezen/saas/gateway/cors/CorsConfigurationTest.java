@@ -56,7 +56,7 @@ class CorsConfigurationTest {
     void methodsAndHeadersAreExplicit() {
         CorsConfiguration config = configurationOf("http://127.0.0.1:5173");
 
-        assertEquals(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"), config.getAllowedMethods());
+        assertEquals(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"), config.getAllowedMethods());
         assertTrue(config.getAllowedHeaders().contains("Authorization"));
         assertTrue(config.getAllowCredentials());
         assertEquals(3600L, config.getMaxAge());
