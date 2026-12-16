@@ -357,3 +357,5 @@
 | 162x | （本教程自身提交） | docs: 补充状态聚合实例教程 | 已提交 |
 | 163 | 163-migration-portability.md | fix: RBAC 迁移改为可移植写法并同步测试 | 已提交 |
 | 163x | （本教程自身提交） | docs: 补充迁移可移植性教程 | 已提交 |
+| 164 | 164-traceparent-propagation.md | fix: 服务间透传 traceparent | 已提交 |
+| 164x | （本教程自身提交） | docs: 补充链路透传教程 | 已提交 |
