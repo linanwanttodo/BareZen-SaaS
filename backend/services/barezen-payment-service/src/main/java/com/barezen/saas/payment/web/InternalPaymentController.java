@@ -36,6 +36,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class InternalPaymentController {
 
     private final PaymentService paymentService;
+    private final org.springframework.beans.factory.ObjectProvider<
+            com.barezen.saas.common.web.security.ResourceTenantGuard> tenantGuard;
     private final com.barezen.saas.payment.service.RefundRetryService refundRetryService;
     private final AlipayProvider alipayProvider;
     private final WechatProvider wechatProvider;
@@ -46,8 +48,12 @@ public class InternalPaymentController {
                                              refundRetryService,
                                      AlipayProvider alipayProvider,
                                      WechatProvider wechatProvider,
-                                     StripeProvider stripeProvider) {
+                                     StripeProvider stripeProvider,
+                                     org.springframework.beans.factory.ObjectProvider<
+                                             com.barezen.saas.common.web.security.ResourceTenantGuard>
+                                             tenantGuard) {
         this.paymentService = paymentService;
+        this.tenantGuard = tenantGuard;
         this.refundRetryService = refundRetryService;
         this.alipayProvider = alipayProvider;
         this.wechatProvider = wechatProvider;
@@ -96,7 +102,9 @@ public class InternalPaymentController {
     @GetMapping("/intents/{id}")
     @RequiresPermission("PAYMENT.READ")
     public ApiResponse<PaymentIntentView> findIntentById(@PathVariable String id) {
-        return ApiResponse.ok(paymentService.findIntentById(parseUuid(id, "支付意图 ID")));
+        PaymentIntentView view = paymentService.findIntentById(parseUuid(id, "支付意图 ID"));
+        tenantGuard.ifAvailable(guard -> guard.requireAccess(view.tenantId()));
+        return ApiResponse.ok(view);
     }
 
     @GetMapping(value = "/intents", params = "idempotencyKey")

@@ -30,9 +30,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class InternalBillingController {
 
     private final BillingService billingService;
+    private final org.springframework.beans.factory.ObjectProvider<
+            com.barezen.saas.common.web.security.ResourceTenantGuard> tenantGuard;
 
-    public InternalBillingController(BillingService billingService) {
+    public InternalBillingController(BillingService billingService,
+                                     org.springframework.beans.factory.ObjectProvider<
+                                             com.barezen.saas.common.web.security.ResourceTenantGuard> tenantGuard) {
         this.billingService = billingService;
+        this.tenantGuard = tenantGuard;
     }
 
     @GetMapping("/tenants/{tenantId}/stats")
@@ -59,7 +64,9 @@ public class InternalBillingController {
     @GetMapping("/invoices/{id}")
     @RequiresPermission("BILLING.READ")
     public ApiResponse<InvoiceView> findInvoiceById(@PathVariable String id) {
-        return ApiResponse.ok(billingService.findInvoiceById(parseUuid(id, "账单 ID")));
+        InvoiceView view = billingService.findInvoiceById(parseUuid(id, "账单 ID"));
+        tenantGuard.ifAvailable(guard -> guard.requireAccess(view.tenantId()));
+        return ApiResponse.ok(view);
     }
 
     @GetMapping(value = "/invoices", params = "customerId")
