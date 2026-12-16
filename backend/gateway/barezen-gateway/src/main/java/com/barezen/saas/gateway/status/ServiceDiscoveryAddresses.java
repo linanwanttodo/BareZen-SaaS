@@ -48,20 +48,29 @@ public class ServiceDiscoveryAddresses {
      * 解析服务地址；服务未注册时返回空 Mono，状态聚合记为 UNKNOWN。
      */
     public Mono<String> addressOf(String serviceName) {
+        return addressesOf(serviceName).flatMap(list -> list.isEmpty()
+                ? Mono.empty() : Mono.just(list.get(0)));
+    }
+
+    /**
+     * 解析服务的全部实例管理地址：聚合健康时任一实例失败即标记降级。
+     */
+    public Mono<List<String>> addressesOf(String serviceName) {
         return Mono.fromCallable(() -> {
             List<ServiceInstance> instances = discoveryClient.getInstances(serviceName);
             if (instances == null || instances.isEmpty()) {
-                return Optional.<String>empty();
+                return Optional.<List<String>>empty();
             }
-            ServiceInstance instance = instances.get(0);
-            return Optional.of(URI.create(
-                    "http://" + instance.getHost() + ":" + MANAGEMENT_PORT).toString());
+            return Optional.of(instances.stream()
+                    .map(instance -> URI.create(
+                            "http://" + instance.getHost() + ":" + MANAGEMENT_PORT).toString())
+                    .toList());
         }).flatMap(optional -> optional.map(Mono::just)
-                .orElseGet(() -> composeFallback(serviceName)))
+                .orElseGet(() -> composeFallback(serviceName).map(List::of)))
                 .onErrorResume(error -> {
                     // 注册中心暂时不可用时退回容器服务名，避免整次聚合失败
                     log.warn("读取服务实例失败，改用容器网络地址: {}", serviceName, error);
-                    return composeFallback(serviceName);
+                    return composeFallback(serviceName).map(List::of);
                 });
     }
 

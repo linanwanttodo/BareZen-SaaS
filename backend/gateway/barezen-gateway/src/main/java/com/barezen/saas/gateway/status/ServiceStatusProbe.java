@@ -53,20 +53,35 @@ public class ServiceStatusProbe {
      * 探测单个服务的健康状态。
      */
     public Mono<ServiceStatusResult> probe(String serviceName) {
-        return discovery.addressOf(serviceName)
-                .flatMap(address -> webClientBuilder.build()
-                        .get()
-                        .uri(address + HEALTH_PATH)
-                        .retrieve()
-                        .toBodilessEntity()
-                        .timeout(TIMEOUT)
-                        .map(response -> response.getStatusCode().is2xxSuccessful()
-                                ? new ServiceStatusResult(serviceName, PlatformServiceStatus.UP, Instant.now())
-                                : new ServiceStatusResult(serviceName, PlatformServiceStatus.DOWN, Instant.now()))
-                        .onErrorResume(ignored -> Mono.just(
-                                new ServiceStatusResult(serviceName, PlatformServiceStatus.DOWN, Instant.now()))))
+        return discovery.addressesOf(serviceName)
+                .flatMap(addresses -> {
+                    if (addresses.isEmpty()) {
+                        return Mono.just(new ServiceStatusResult(serviceName,
+                                PlatformServiceStatus.UNKNOWN, Instant.now()));
+                    }
+                    // 全部实例都要健康才标记 UP：任一实例失败视为降级
+                    return reactor.core.publisher.Flux.fromIterable(addresses)
+                            .concatMap(address -> checkHealth(address))
+                            .collectList()
+                            .map(results -> new ServiceStatusResult(serviceName,
+                                    results.stream().allMatch(Boolean::booleanValue)
+                                            ? PlatformServiceStatus.UP
+                                            : PlatformServiceStatus.DOWN,
+                                    Instant.now()));
+                })
                 .switchIfEmpty(Mono.just(
                         new ServiceStatusResult(serviceName, PlatformServiceStatus.UNKNOWN, Instant.now())));
+    }
+
+    private Mono<Boolean> checkHealth(String address) {
+        return webClientBuilder.build()
+                .get()
+                .uri(address + HEALTH_PATH)
+                .retrieve()
+                .toBodilessEntity()
+                .timeout(TIMEOUT)
+                .map(response -> response.getStatusCode().is2xxSuccessful())
+                .onErrorResume(ignored -> Mono.just(Boolean.FALSE));
     }
 
     /**
