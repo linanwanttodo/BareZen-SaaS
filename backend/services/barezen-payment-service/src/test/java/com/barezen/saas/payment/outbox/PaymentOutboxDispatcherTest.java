@@ -47,7 +47,7 @@ class PaymentOutboxDispatcherTest {
     private final OutboxEventRepository repository = mock(OutboxEventRepository.class);
     private final RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
     private final PaymentOutboxDispatcher dispatcher =
-            new PaymentOutboxDispatcher(repository, rabbitTemplate);
+            new PaymentOutboxDispatcher(repository, rabbitTemplate, new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
 
     private OutboxEventEntity event;
 

@@ -47,7 +47,7 @@ class SubscriptionOutboxDispatcherTest {
     private final OutboxEventRepository repository = mock(OutboxEventRepository.class);
     private final RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
     private final SubscriptionOutboxDispatcher dispatcher =
-            new SubscriptionOutboxDispatcher(repository, rabbitTemplate);
+            new SubscriptionOutboxDispatcher(repository, rabbitTemplate, new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
 
     private OutboxEventEntity event;
 
