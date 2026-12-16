@@ -339,3 +339,5 @@
 | 153x | （本教程自身提交） | docs: 补充账单页租户选择教程 | 已提交 |
 | 154 | 154-notification-failed-retry.md | fix: 通知发送失败自动重试 | 已提交 |
 | 154x | （本教程自身提交） | docs: 补充通知重试教程 | 已提交 |
+| 155 | 155-outbox-metrics.md | feat: Outbox 投递计数指标 | 已提交 |
+| 155x | （本教程自身提交） | docs: 补充 Outbox 指标教程 | 已提交 |
