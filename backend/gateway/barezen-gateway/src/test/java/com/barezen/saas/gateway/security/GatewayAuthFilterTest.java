@@ -111,7 +111,7 @@ class GatewayAuthFilterTest {
         ServerWebExchange exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.get("/admin-api/v1/products")
                         .remoteAddress(new java.net.InetSocketAddress("203.0.113.7", 12345))
-                        .header("X-Forwarded-For", "198.51.100.4, 203.0.113.7")
+                        .header("X-Forwarded-For", "1.2.3.4, 198.51.100.4")
                         .build());
 
         filterWithTrustedProxy("203.0.113.7").filter(exchange, capture).block();

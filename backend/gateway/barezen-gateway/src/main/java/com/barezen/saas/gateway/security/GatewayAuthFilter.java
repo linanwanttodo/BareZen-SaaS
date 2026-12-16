@@ -242,8 +242,9 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
         if (forwardedFor == null || forwardedFor.isBlank() || !trustedProxies.contains(peer)) {
             return peer;
         }
-        int comma = forwardedFor.indexOf(',');
-        String candidate = (comma >= 0 ? forwardedFor.substring(0, comma) : forwardedFor).trim();
+        // 追加式代理把真实客户端追加在最右：左侧条目可被客户端伪造，只取最后一跳
+        int comma = forwardedFor.lastIndexOf(',');
+        String candidate = (comma >= 0 ? forwardedFor.substring(comma + 1) : forwardedFor).trim();
         return isIpLiteral(candidate) ? candidate : peer;
     }
 
