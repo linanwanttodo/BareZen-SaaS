@@ -431,6 +431,26 @@ class IdentityApiTest {
     }
 
     @Test
+    void pendingReregistrationReplacesPasswordAndName() throws Exception {
+        String email = uniqueEmail("hijack");
+        assertEquals(200, post("/platform-api/v1/auth/register",
+                registerBody(email, "OldPass123x", "Old Name")).statusCode());
+
+        // 第二个注册者持有邮箱：以最后一次注册为准
+        assertEquals(200, post("/platform-api/v1/auth/register",
+                registerBody(email, "NewPass456x", "New Name")).statusCode());
+        String token = verificationNotifier.tokenFor(email);
+        assertNotNull(token);
+        assertEquals(200, post("/platform-api/v1/auth/verify-email",
+                MAPPER.writeValueAsString(Map.of("token", token))).statusCode());
+
+        assertEquals(401, post("/platform-api/v1/auth/login",
+                credentialsBody(email, "OldPass123x")).statusCode());
+        assertEquals(200, post("/platform-api/v1/auth/login",
+                credentialsBody(email, "NewPass456x")).statusCode());
+    }
+
+    @Test
     void registerExistingActiveEmailKeepsAccountAndSendsNoMail() throws Exception {
         String email = uniqueEmail("active");
         assertEquals(200, post("/internal-api/v1/identity/users",
