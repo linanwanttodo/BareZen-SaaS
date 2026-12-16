@@ -319,3 +319,5 @@
 | 143x | （本教程自身提交） | docs: 补充权益授予租户校验教程 | 已提交 |
 | 144 | 144-webhook-reserved-ranges.md | fix: Webhook 拒绝保留网段与元数据地址 | 已提交 |
 | 144x | （本教程自身提交） | docs: 补充 Webhook 地址校验教程 | 已提交 |
+| 145 | 145-gateway-non-root.md | build: 网关容器改为非 root 运行 | 已提交 |
+| 145x | （本教程自身提交） | docs: 补充网关容器权限教程 | 已提交 |
