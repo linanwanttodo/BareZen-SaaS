@@ -41,7 +41,8 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntentEnti
             + "coalesce(sum(case when status = 'SUCCEEDED' then 1 else 0 end), 0) as succeeded_count, "
             + "coalesce(sum(case when status = 'SUCCEEDED' then amount else 0 end), 0) as succeeded_total "
             + "from payment_intents "
-            + "where tenant_id = :tenantId and created_at >= :from and created_at < :to "
+            + "where tenant_id = :tenantId and currency = 'CNY' "
+            + "and created_at >= :from and created_at < :to "
             + "group by cast(created_at as date) order by summary_day", nativeQuery = true)
     List<Object[]> dailyTotals(@Param("tenantId") UUID tenantId,
                                @Param("from") Instant from,
