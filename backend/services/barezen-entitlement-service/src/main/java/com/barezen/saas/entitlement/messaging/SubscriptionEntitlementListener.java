@@ -35,12 +35,15 @@ public class SubscriptionEntitlementListener {
 
     private final SubscriptionEntitlementService subscriptionEntitlementService;
     private final com.barezen.saas.entitlement.service.RefundRevocationService revocationService;
+    private final SubscriptionEventOrdering eventOrdering;
 
     public SubscriptionEntitlementListener(
             SubscriptionEntitlementService subscriptionEntitlementService,
-            com.barezen.saas.entitlement.service.RefundRevocationService revocationService) {
+            com.barezen.saas.entitlement.service.RefundRevocationService revocationService,
+            SubscriptionEventOrdering eventOrdering) {
         this.subscriptionEntitlementService = subscriptionEntitlementService;
         this.revocationService = revocationService;
+        this.eventOrdering = eventOrdering;
     }
 
     @RabbitListener(queues = "#{@subscriptionEntitlementQueue.name}")
@@ -53,6 +56,14 @@ public class SubscriptionEntitlementListener {
             throw new AmqpRejectAndDontRequeueException("事件格式不合法", exception);
         }
         String eventType = envelope.eventType();
+        // 顺序控制：比已处理事件更旧的事件直接丢弃，避免迟到的 CREATED 复活已终止订阅
+        UUID orderingSubscriptionId = parseUuid(envelope.data().get("subscriptionId"));
+        Instant eventUpdatedAt = parseInstant(envelope.data().get("updatedAt"));
+        if (!eventOrdering.accept(orderingSubscriptionId, eventUpdatedAt)) {
+            log.info("丢弃过期的订阅事件: eventId={}, subscriptionId={}",
+                    envelope.eventId(), orderingSubscriptionId);
+            return;
+        }
         if (EVENT_CANCELED.equals(eventType)
                 || EVENT_EXPIRED.equals(eventType)
                 || EVENT_PAUSED.equals(eventType)) {
