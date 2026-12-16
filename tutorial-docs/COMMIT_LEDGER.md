@@ -363,3 +363,4 @@
 | 167 | 167-cny-aggregates.md | fix: 仪表盘金额聚合限定 CNY | 已提交 |
 | 168 | 168-load-baseline.md | perf: 增加网关压测脚本与基线 | 已提交 |
 | 169 | 169-trace-shared-client.md | fix: traceparent 透传抽成公共组件 | 已提交 |
+| 170 | 170-redis-rate-limit-lua.md | fix: Redis 限流计数改为原子脚本 | 已提交 |
