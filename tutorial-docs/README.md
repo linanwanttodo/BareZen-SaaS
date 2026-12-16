@@ -194,6 +194,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 155 | [155-outbox-metrics.md](155-outbox-metrics.md) | Outbox 投递计数指标 | 已提交 |
 | 156 | [156-xff-and-sender.md](156-xff-and-sender.md) | XFF 取可信末跳且生产发件人必填 | 已提交 |
 | 157 | [157-nacos-dev-noise.md](157-nacos-dev-noise.md) | 去掉开发栈 Nacos 登录噪声 | 已提交 |
+| 158 | [158-openapi-sync.md](158-openapi-sync.md) | OpenAPI 契约与实现对齐 | 已提交 |
 
 ## 4. 教程结构
 
