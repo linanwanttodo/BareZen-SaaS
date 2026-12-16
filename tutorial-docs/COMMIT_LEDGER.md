@@ -331,3 +331,5 @@
 | 149x | （本教程自身提交） | docs: 补充 Prometheus 环境标签教程 | 已提交 |
 | 150 | 150-payment-idempotency-keys.md | fix: 支付与退款幂等键按次生成 | 已提交 |
 | 150x | （本教程自身提交） | docs: 补充支付幂等键教程 | 已提交 |
+| 151 | 151-401-refresh-before-logout.md | fix: 数据请求 401 先续期再登出 | 已提交 |
+| 151x | （本教程自身提交） | docs: 补充 401 续期教程 | 已提交 |

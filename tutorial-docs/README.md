@@ -187,6 +187,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 148 | [148-smtp-forced-tls.md](148-smtp-forced-tls.md) | 生产 SMTP 强制 STARTTLS 与证书校验 | 已提交 |
 | 149 | [149-prometheus-prod-label.md](149-prometheus-prod-label.md) | 生产 Prometheus 使用 prod 环境标签 | 已提交 |
 | 150 | [150-payment-idempotency-keys.md](150-payment-idempotency-keys.md) | 支付与退款幂等键按次生成 | 已提交 |
+| 151 | [151-401-refresh-before-logout.md](151-401-refresh-before-logout.md) | 数据请求 401 先续期再登出 | 已提交 |
 
 ## 4. 教程结构
 
