@@ -212,6 +212,19 @@ class EntitlementApiTest {
     }
 
     @Test
+    void grantTenantMustMatchQueryParameter() throws Exception {
+        String code = createFeature("QUOTA");
+        HttpResponse<String> response = post(BASE + "/entitlements/grant"
+                        + "?tenantId=" + OTHER_TENANT,
+                grantBody(TEST_TENANT, UUID.randomUUID(), code, 10L,
+                        Instant.now().minus(Duration.ofHours(1)),
+                        Instant.now().plus(Duration.ofHours(1))));
+
+        assertEquals(400, response.statusCode(), response.body());
+        assertEquals("COMMON_INVALID_ARGUMENT", errorOf(response.body()).get("code"));
+    }
+
+    @Test
     void paginatesEntitlementsByCustomer() throws Exception {
         String firstCode = createFeature("QUOTA");
         String secondCode = createFeature("QUOTA");

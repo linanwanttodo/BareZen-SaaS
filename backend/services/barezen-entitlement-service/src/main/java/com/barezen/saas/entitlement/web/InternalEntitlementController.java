@@ -85,7 +85,18 @@ public class InternalEntitlementController {
     @PostMapping("/entitlements/grant")
     @RequiresPermission("ENTITLEMENT.WRITE")
     public ApiResponse<EntitlementView> grant(
+            @RequestParam String tenantId,
             @RequestBody(required = false) GrantEntitlementRequest request) {
+        UUID pathTenant = parseUuid(tenantId, "tenantId", "租户 ID");
+        if (request == null || request.tenantId() == null
+                || !pathTenant.equals(request.tenantId())) {
+            // 租户必须同时出现在查询参数与请求体且保持一致：
+            // 拦截器只能看到查询参数，仅凭 JSON 体传租户会被绕过
+            throw new com.barezen.saas.common.core.error.BareZenException(
+                    com.barezen.saas.common.core.error.CommonErrorCode.INVALID_ARGUMENT,
+                    "请求参数不合法",
+                    java.util.Map.of("tenantId", "查询参数与请求体的租户不一致"));
+        }
         return ApiResponse.ok(entitlementService.grant(request));
     }
 
