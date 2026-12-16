@@ -3,6 +3,11 @@ spring:
   flyway:
     # 生产环境不加载 db/seed 中的开发演示模板
     locations: classpath:db/migration
+  mail:
+    properties:
+      # 生产强制 STARTTLS 并校验证书主机名，禁止明文与中间人
+      mail.smtp.starttls.required: "true"
+      mail.smtp.ssl.checkserveridentity: "true"
 
 barezen:
   security:
