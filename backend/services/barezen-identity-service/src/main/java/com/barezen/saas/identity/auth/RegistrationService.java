@@ -77,9 +77,14 @@ public class RegistrationService {
                 if (user == null || user.getStatus() != UserStatus.PENDING_VERIFICATION) {
                     return Optional.empty();
                 }
+                refreshPendingUser(user, password, displayName, now);
             }
         } else if (user.getStatus() != UserStatus.PENDING_VERIFICATION) {
             return Optional.empty();
+        } else {
+            // 待验证账号以最后一次注册为准：覆盖密码与显示名，防止他人预注册后用
+            // 受害者邮箱激活、再以旧密码登录
+            refreshPendingUser(user, password, displayName, now);
         }
 
         tokenRepository.consumeAllActive(user.getId(), now);
@@ -92,6 +97,14 @@ public class RegistrationService {
         token.setCreatedAt(now);
         tokenRepository.saveAndFlush(token);
         return Optional.of(new VerificationMail(email, user.getDisplayName(), rawToken));
+    }
+
+    private void refreshPendingUser(UserEntity user, String password, String displayName,
+                                    Instant now) {
+        user.setPasswordHash(passwordEncoder.encode(password));
+        user.setDisplayName(displayName);
+        user.setUpdatedAt(now);
+        userRepository.saveAndFlush(user);
     }
 
     /**
