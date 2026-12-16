@@ -69,6 +69,18 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntentEnti
                             @Param("now") Instant now);
 
     /**
+     * 条件迁移状态：只更新仍处于期望状态的行，返回受影响行数。
+     * 用于过期回收时把渠道已支付的意图记为成功。
+     */
+    @Modifying(clearAutomatically = true)
+    @Query("update PaymentIntentEntity p set p.status = :to, p.updatedAt = :now "
+            + "where p.id = :id and p.status = :expected")
+    int transitionStatus(@Param("id") UUID id,
+                         @Param("expected") PaymentIntentStatus expected,
+                         @Param("to") PaymentIntentStatus to,
+                         @Param("now") Instant now);
+
+    /**
      * 悲观写锁读取支付意图，确认与退款时串行化同一笔支付。
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
