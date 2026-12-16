@@ -173,6 +173,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 134 | [134-overdue-renewal-anchor.md](134-overdue-renewal-anchor.md) | 逾期续费同步计费锚点 | 已提交 |
 | 135 | [135-wechat-notify-timestamp.md](135-wechat-notify-timestamp.md) | 微信支付通知校验时间戳窗口 | 已提交 |
 | 136 | [136-outbox-capped-backoff.md](136-outbox-capped-backoff.md) | Outbox 失败改为最长间隔重试 | 已提交 |
+| 137 | [137-cors-and-verify-secret.md](137-cors-and-verify-secret.md) | CORS 允许 PATCH 且 verify 不再返回密钥 | 已提交 |
 
 ## 4. 教程结构
 
