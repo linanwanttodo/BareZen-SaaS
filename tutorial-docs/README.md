@@ -175,6 +175,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 136 | [136-outbox-capped-backoff.md](136-outbox-capped-backoff.md) | Outbox 失败改为最长间隔重试 | 已提交 |
 | 137 | [137-cors-and-verify-secret.md](137-cors-and-verify-secret.md) | CORS 允许 PATCH 且 verify 不再返回密钥 | 已提交 |
 | 138 | [138-preregistration-hijack.md](138-preregistration-hijack.md) | 待验证账号以最后一次注册为准 | 已提交 |
+| 139 | [139-system-endpoint-auth.md](139-system-endpoint-auth.md) | 系统端点用 WebFilter 统一鉴权 | 已提交 |
 
 ## 4. 教程结构
 
