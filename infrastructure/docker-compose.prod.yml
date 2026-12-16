@@ -23,6 +23,10 @@ services:
       NACOS_AUTH_USERNAME: ${BAREZEN_NACOS_USERNAME:?set in .env}
       NACOS_AUTH_PASSWORD: ${BAREZEN_NACOS_PASSWORD:?set in .env}
 
+  prometheus:
+    volumes:
+      - ./prometheus/prometheus-prod.yml:/etc/prometheus/prometheus.yml:ro
+
   redis:
     # 生产要求访问密码；基础文件的端口发布保持 127.0.0.1 本机访问
     command: ["redis-server", "--appendonly", "yes",
