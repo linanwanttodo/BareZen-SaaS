@@ -46,6 +46,26 @@ class RefundStateServiceTest {
     }
 
     @Test
+    void unknownRefundIsNotResetToPendingOnReplay() {
+        when(intentRepository.findByIdForUpdate(intentId))
+                .thenReturn(Optional.of(intent(1000, PaymentIntentStatus.SUCCEEDED)));
+        RefundEntity unknown = new RefundEntity();
+        unknown.setId(UUID.randomUUID());
+        unknown.setPaymentIntentId(intentId);
+        unknown.setAmount(400L);
+        unknown.setStatus(RefundStatus.UNKNOWN);
+        when(refundRepository.findByIdempotencyKey("key-unknown"))
+                .thenReturn(Optional.of(unknown));
+
+        RefundStateService.Reservation reservation =
+                service.reserve(intentId, 400, "reason", "key-unknown");
+
+        assertTrue(reservation.replayed());
+        assertEquals(RefundStatus.UNKNOWN, reservation.refund().getStatus());
+        verify(refundRepository, never()).saveAndFlush(unknown);
+    }
+
+    @Test
     void reservesNewRefundAndIncludesPendingInLimit() {
         when(intentRepository.findByIdForUpdate(intentId))
                 .thenReturn(Optional.of(intent(1000, PaymentIntentStatus.SUCCEEDED)));

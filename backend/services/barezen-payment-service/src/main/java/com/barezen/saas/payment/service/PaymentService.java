@@ -502,6 +502,11 @@ public class PaymentService {
         if (refund.getStatus() == RefundStatus.SUCCEEDED) {
             return toView(refund);
         }
+        if (refund.getStatus() == RefundStatus.UNKNOWN) {
+            // 状态未知：不重放渠道请求，避免同一笔钱退两次；等待对账或人工处理
+            log.warn("退款状态未知，拒绝重放渠道请求: refundId={}", refund.getId());
+            return toView(refund);
+        }
 
         PaymentIntentEntity intent = requireIntent(paymentIntentId);
         PaymentProvider provider = requireProvider(intent.getProvider());
