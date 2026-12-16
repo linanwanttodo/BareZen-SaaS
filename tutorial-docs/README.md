@@ -196,6 +196,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 157 | [157-nacos-dev-noise.md](157-nacos-dev-noise.md) | 去掉开发栈 Nacos 登录噪声 | 已提交 |
 | 158 | [158-openapi-sync.md](158-openapi-sync.md) | OpenAPI 契约与实现对齐 | 已提交 |
 | 159 | [159-webhook-retry-backoff.md](159-webhook-retry-backoff.md) | Webhook 重试改为分钟到小时级退避 | 已提交 |
+| 160 | [160-subscription-event-ordering.md](160-subscription-event-ordering.md) | 订阅事件按时间收敛，迟到事件丢弃 | 已提交 |
 
 ## 4. 教程结构
 
