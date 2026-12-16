@@ -205,6 +205,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 166 | [166-nonce-fallback.md](166-nonce-fallback.md) | Redis 故障时 nonce 退回内存去重 | 已提交 |
 | 167 | [167-cny-aggregates.md](167-cny-aggregates.md) | 仪表盘金额聚合限定 CNY | 已提交 |
 | 168 | [168-load-baseline.md](168-load-baseline.md) | 网关压测基线 | 已提交 |
+| 169 | [169-trace-shared-client.md](169-trace-shared-client.md) | traceparent 透传抽成公共组件 | 已提交 |
 
 ## 4. 教程结构
 
