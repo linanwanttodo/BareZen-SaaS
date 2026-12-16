@@ -35,8 +35,12 @@ public class SubscriptionInvoiceListener {
 
     private final SubscriptionInvoiceService subscriptionInvoiceService;
 
-    public SubscriptionInvoiceListener(SubscriptionInvoiceService subscriptionInvoiceService) {
+    private final SubscriptionEventOrdering eventOrdering;
+
+    public SubscriptionInvoiceListener(SubscriptionInvoiceService subscriptionInvoiceService,
+                                       SubscriptionEventOrdering eventOrdering) {
         this.subscriptionInvoiceService = subscriptionInvoiceService;
+        this.eventOrdering = eventOrdering;
     }
 
     @RabbitListener(queues = "#{@subscriptionInvoiceQueue.name}")
@@ -50,6 +54,13 @@ public class SubscriptionInvoiceListener {
         }
         if (!EVENT_CREATED.equals(envelope.eventType())
                 && !EVENT_RENEWED.equals(envelope.eventType())) {
+            return;
+        }
+        UUID orderingSubscriptionId = parseUuid(envelope.data().get("subscriptionId"));
+        Instant eventUpdatedAt = parseInstant(envelope.data().get("updatedAt"));
+        if (!eventOrdering.accept(orderingSubscriptionId, eventUpdatedAt)) {
+            log.info("丢弃过期的订阅账单事件: eventId={}, subscriptionId={}",
+                    envelope.eventId(), orderingSubscriptionId);
             return;
         }
         SubscriptionInvoiceCommand command = toCommand(envelope);
