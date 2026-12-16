@@ -305,3 +305,5 @@
 | 136x | （本教程自身提交） | docs: 补充 Outbox 退避教程 | 已提交 |
 | 137 | 137-cors-and-verify-secret.md | fix: CORS 允许 PATCH 且 verify 不再返回签名密钥 | 已提交 |
 | 137x | （本教程自身提交） | docs: 补充 CORS 与 verify 安全修复教程 | 已提交 |
+| 138 | 138-preregistration-hijack.md | fix: 待验证账号重注册覆盖密码与显示名 | 已提交 |
+| 138x | （本教程自身提交） | docs: 补充预注册劫持修复教程 | 已提交 |
