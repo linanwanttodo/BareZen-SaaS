@@ -307,3 +307,5 @@
 | 137x | （本教程自身提交） | docs: 补充 CORS 与 verify 安全修复教程 | 已提交 |
 | 138 | 138-preregistration-hijack.md | fix: 待验证账号重注册覆盖密码与显示名 | 已提交 |
 | 138x | （本教程自身提交） | docs: 补充预注册劫持修复教程 | 已提交 |
+| 139 | 139-system-endpoint-auth.md | fix: 系统端点改用 WebFilter 统一鉴权 | 已提交 |
+| 139x | （本教程自身提交） | docs: 补充系统端点鉴权教程 | 已提交 |
