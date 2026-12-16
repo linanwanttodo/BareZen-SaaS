@@ -185,6 +185,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 146 | [146-rbac-production-seed.md](146-rbac-production-seed.md) | 生产库自举全部 RBAC 权限 | 已提交 |
 | 147 | [147-notification-production-templates.md](147-notification-production-templates.md) | 生产库自举通知模板 | 已提交 |
 | 148 | [148-smtp-forced-tls.md](148-smtp-forced-tls.md) | 生产 SMTP 强制 STARTTLS 与证书校验 | 已提交 |
+| 149 | [149-prometheus-prod-label.md](149-prometheus-prod-label.md) | 生产 Prometheus 使用 prod 环境标签 | 已提交 |
 
 ## 4. 教程结构
 
