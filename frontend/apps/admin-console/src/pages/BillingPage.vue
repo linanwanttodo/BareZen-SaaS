@@ -4,23 +4,27 @@
  *
  * 金额以分保存，页面按元输入；finalize 生成正式编号。
  */
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import {
   addInvoiceLine,
   createInvoice,
   finalizeInvoice,
+  getCustomers,
   getInvoices,
+  getTenants,
   markInvoicePaid,
   voidInvoice,
 } from "@barezen/api-client";
-import type { InvoiceView } from "@barezen/shared-types";
+import type { CustomerView, InvoiceView, TenantView } from "@barezen/shared-types";
 import { PlatformApiError, formatMinorAmount } from "@barezen/shared-utils";
 import { StateBlock, StatusLabel } from "@barezen/ui";
 import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
-const customerId = ref("00000000-0000-0000-0000-000000000211");
-const tenantId = ref("00000000-0000-0000-0000-000000000201");
+const customerId = ref("");
+const tenantId = ref("");
+const tenants = ref<TenantView[]>([]);
+const customers = ref<CustomerView[]>([]);
 const state = ref<"idle" | "loading" | "ready" | "error">("idle");
 const invoices = ref<InvoiceView[]>([]);
 const invoicePage = ref(0);
@@ -35,6 +39,31 @@ const actionError = ref("");
 function token(): string | undefined {
   return readSession()?.accessToken;
 }
+
+async function reloadCustomers(): Promise<void> {
+  customerId.value = "";
+  customers.value = [];
+  if (tenantId.value) {
+    try {
+      const page = await getCustomers(apiBase, tenantId.value, token(), 0, 50);
+      customers.value = page.items;
+      customerId.value = customers.value[0]?.id ?? "";
+    } catch {
+      customers.value = [];
+    }
+  }
+  await load();
+}
+
+onMounted(async () => {
+  try {
+    tenants.value = await getTenants(apiBase, token(), 0, 50);
+    tenantId.value = tenants.value[0]?.id ?? "";
+  } catch {
+    tenants.value = [];
+  }
+  await reloadCustomers();
+});
 
 function confirmThen(action: () => Promise<void> | void, message: string): void {
   if (window.confirm(message)) {
@@ -191,8 +220,18 @@ function formatTime(value: string): string {
 
     <form class="toolbar" @submit.prevent="search">
       <label>
-        <span>客户 ID</span>
-        <input v-model="customerId" required />
+        <span>租户</span>
+        <select v-model="tenantId" @change="reloadCustomers">
+          <option v-for="item in tenants" :key="item.id" :value="item.id">{{ item.name }}</option>
+        </select>
+      </label>
+      <label>
+        <span>客户</span>
+        <select v-model="customerId">
+          <option v-for="item in customers" :key="item.id" :value="item.id">
+            {{ item.name }}（{{ item.email }}）
+          </option>
+        </select>
       </label>
       <button type="submit">查询</button>
       <button type="button" class="secondary" @click="createDraft">新建草稿</button>
