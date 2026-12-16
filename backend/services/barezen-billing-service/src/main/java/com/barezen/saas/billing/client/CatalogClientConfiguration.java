@@ -46,6 +46,8 @@ public class CatalogClientConfiguration {
             requestFactory.setConnectTimeout(CONNECT_TIMEOUT);
             requestFactory.setReadTimeout(READ_TIMEOUT);
             RestClient.Builder builder = RestClient.builder()
+                .requestInterceptor(
+                        new com.barezen.saas.common.web.TracePropagationInterceptor())
                     .baseUrl(baseUrl)
                     .requestFactory(requestFactory);
             if (internalToken != null && !internalToken.isBlank()) {
