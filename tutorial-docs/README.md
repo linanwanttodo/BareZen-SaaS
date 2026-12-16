@@ -189,6 +189,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 150 | [150-payment-idempotency-keys.md](150-payment-idempotency-keys.md) | 支付与退款幂等键按次生成 | 已提交 |
 | 151 | [151-401-refresh-before-logout.md](151-401-refresh-before-logout.md) | 数据请求 401 先续期再登出 | 已提交 |
 | 152 | [152-payments-tenant-selector.md](152-payments-tenant-selector.md) | 支付页使用租户与客户选择器 | 已提交 |
+| 153 | [153-billing-tenant-selector.md](153-billing-tenant-selector.md) | 账单页使用租户与客户选择器 | 已提交 |
 
 ## 4. 教程结构
 
