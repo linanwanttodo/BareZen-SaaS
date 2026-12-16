@@ -436,7 +436,7 @@ class TenantApiTest {
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(200, verify.statusCode(), verify.body());
         assertEquals(tenantId, dataOf(verify.body()).get("tenantId"));
-        assertEquals(apiSecret, dataOf(verify.body()).get("apiSecret"));
+        assertEquals(null, dataOf(verify.body()).get("apiSecret"));
     }
 
     @Test
@@ -489,7 +489,9 @@ class TenantApiTest {
         assertFalse(oldSecret.equals(newSecret));
         assertEquals(401, verifyKey(oldKey).statusCode());
         assertEquals(200, verifyKey(newKey).statusCode());
-        assertEquals(newSecret, dataOf(verifyKey(newKey).body()).get("apiSecret"));
+        // verify 只确认 Key 有效，绝不能回传签名密钥
+        assertEquals(null, dataOf(verifyKey(newKey).body()).get("apiSecret"));
+        assertEquals(tenantId, dataOf(verifyKey(newKey).body()).get("tenantId"));
 
         assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/applications/"
                 + applicationId + "/disable", "").statusCode());
