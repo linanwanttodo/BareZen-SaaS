@@ -171,6 +171,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 132 | [132-payment-expiry-reconciliation.md](132-payment-expiry-reconciliation.md) | 过期回收前主动向渠道对账 | 已提交 |
 | 133 | [133-refund-unknown-replay.md](133-refund-unknown-replay.md) | 结果未知的退款不再重放渠道请求 | 已提交 |
 | 134 | [134-overdue-renewal-anchor.md](134-overdue-renewal-anchor.md) | 逾期续费同步计费锚点 | 已提交 |
+| 135 | [135-wechat-notify-timestamp.md](135-wechat-notify-timestamp.md) | 微信支付通知校验时间戳窗口 | 已提交 |
 
 ## 4. 教程结构
 
