@@ -199,6 +199,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 160 | [160-subscription-event-ordering.md](160-subscription-event-ordering.md) | 订阅事件按时间收敛，迟到事件丢弃 | 已提交 |
 | 161 | [161-billing-event-ordering.md](161-billing-event-ordering.md) | 账单消费同样按事件时间收敛 | 已提交 |
 | 162 | [162-status-all-instances.md](162-status-all-instances.md) | 服务状态聚合覆盖全部实例 | 已提交 |
+| 163 | [163-migration-portability.md](163-migration-portability.md) | RBAC 迁移可移植写法并同步测试 | 已提交 |
 
 ## 4. 教程结构
 
