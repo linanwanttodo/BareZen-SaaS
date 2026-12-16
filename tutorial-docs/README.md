@@ -178,6 +178,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 139 | [139-system-endpoint-auth.md](139-system-endpoint-auth.md) | 系统端点用 WebFilter 统一鉴权 | 已提交 |
 | 140 | [140-tenant-path-scope.md](140-tenant-path-scope.md) | 租户路径变量参与校验 | 已提交 |
 | 141 | [141-resource-tenant-guard.md](141-resource-tenant-guard.md) | 按资源归属校验租户 | 已提交 |
+| 142 | [142-subscription-resource-guard.md](142-subscription-resource-guard.md) | 客户与订阅按资源归属校验 | 已提交 |
 
 ## 4. 教程结构
 
