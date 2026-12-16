@@ -87,10 +87,11 @@ class PlatformAdminBootstrapMigrationTest {
         applyMigration();
         forgetVersion("6");
         forgetVersion("7");
+        forgetVersion("8");
         MigrateResult result = applyMigration();
 
-        assertEquals(2, result.getSuccessfulMigrations().size(),
-                "应只应用平台管理员与邮箱验证迁移");
+        assertEquals(3, result.getSuccessfulMigrations().size(),
+                "应只应用平台管理员、邮箱验证与 RBAC 自举迁移");
         List<RoleEntity> roles = roleRepository.findByCodeIn(List.of("PLATFORM_ADMIN"));
         assertEquals(1, roles.size(), "重复应用不得产生重复角色");
         List<PermissionEntity> permissions = permissionRepository.findByCodeIn(
