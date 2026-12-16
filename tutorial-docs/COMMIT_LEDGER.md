@@ -325,3 +325,5 @@
 | 146x | （本教程自身提交） | docs: 补充生产 RBAC 自举教程 | 已提交 |
 | 147 | 147-notification-production-templates.md | fix: 生产库自举通知模板 | 已提交 |
 | 147x | （本教程自身提交） | docs: 补充通知模板自举教程 | 已提交 |
+| 148 | 148-smtp-forced-tls.md | fix: 生产 SMTP 强制 STARTTLS 并校验证书 | 已提交 |
+| 148x | （本教程自身提交） | docs: 补充 SMTP 强制 TLS 教程 | 已提交 |
