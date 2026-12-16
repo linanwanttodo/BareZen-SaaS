@@ -301,3 +301,5 @@
 | 134x | （本教程自身提交） | docs: 补充逾期续费锚点教程 | 已提交 |
 | 135 | 135-wechat-notify-timestamp.md | fix: 微信通知校验时间戳窗口 | 已提交 |
 | 135x | （本教程自身提交） | docs: 补充微信通知时间戳教程 | 已提交 |
+| 136 | 136-outbox-capped-backoff.md | fix: Outbox 失败改为最长间隔重试 | 已提交 |
+| 136x | （本教程自身提交） | docs: 补充 Outbox 退避教程 | 已提交 |
