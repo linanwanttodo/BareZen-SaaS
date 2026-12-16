@@ -70,6 +70,35 @@ class TenantAuthorizationInterceptorTest {
     }
 
     @Test
+    void nestedServicePathIsEnforced() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET",
+                "/internal-api/v1/billing/tenants/" + OTHER_TENANT + "/stats");
+        request.addHeader("X-BareZen-User-Id", USER.toString());
+        BareZenException error = assertThrows(BareZenException.class,
+                () -> interceptor(true, true).preHandle(request, null, handler));
+        assertTrue("COMMON_NOT_FOUND".equals(error.errorCode().code()));
+    }
+
+    @Test
+    void nestedOwnTenantPathIsAllowed() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET",
+                "/internal-api/v1/payments/tenants/" + TENANT + "/stats");
+        request.addHeader("X-BareZen-User-Id", USER.toString());
+        assertDoesNotThrow(() -> interceptor(true, true).preHandle(request, null, handler));
+    }
+
+    @Test
+    void queryAndPathTenantMismatchIsRejected() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET",
+                "/internal-api/v1/billing/tenants/" + OTHER_TENANT + "/stats");
+        request.addParameter("tenantId", TENANT.toString());
+        request.addHeader("X-BareZen-User-Id", USER.toString());
+        BareZenException error = assertThrows(BareZenException.class,
+                () -> interceptor(true, true).preHandle(request, null, handler));
+        assertTrue("COMMON_INVALID_ARGUMENT".equals(error.errorCode().code()));
+    }
+
+    @Test
     void requestWithoutTenantScopeIsAllowed() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET",
                 "/internal-api/v1/catalog/products");

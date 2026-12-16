@@ -31,8 +31,6 @@ public class TenantAuthorizationInterceptor implements HandlerInterceptor {
     private static final Logger log =
             LoggerFactory.getLogger(TenantAuthorizationInterceptor.class);
     private static final Set<String> ADMIN_ROLES = Set.of("ADMIN", "PLATFORM_ADMIN");
-    private static final Set<String> TENANT_PATH_PREFIXES = Set.of(
-            "/internal-api/v1/tenants/");
 
     private final boolean authenticationEnabled;
     private final TenantMembershipResolver membershipResolver;
@@ -88,33 +86,38 @@ public class TenantAuthorizationInterceptor implements HandlerInterceptor {
     }
 
     /**
-     * 按查询参数、请求体字段、租户路径变量依次解析目标租户。
+     * 按查询参数与租户路径变量解析目标租户；两者同时出现且不一致时按 400 拒绝。
+     *
+     * <p>路径匹配任意服务下的 {@code /tenants/{id}} 段，例如
+     * {@code /internal-api/v1/billing/tenants/{id}/stats}。</p>
      */
     private static UUID resolveTenantId(HttpServletRequest request) {
         String queryTenant = request.getParameter("tenantId");
-        if (queryTenant != null && !queryTenant.isBlank()) {
-            return parseTenantId(queryTenant);
+        UUID fromQuery = queryTenant == null || queryTenant.isBlank()
+                ? null : parseTenantId(queryTenant);
+        UUID fromPath = tenantFromPath(request.getRequestURI());
+        if (fromQuery != null && fromPath != null && !fromQuery.equals(fromPath)) {
+            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                    "请求参数不合法", Map.of("tenantId", "路径与查询参数的租户不一致"));
         }
-        if (HttpMethod.POST.matches(request.getMethod())
-                || HttpMethod.PUT.matches(request.getMethod())
-                || HttpMethod.PATCH.matches(request.getMethod())) {
-            // 请求体已由 Jackson 反序列化前不可读，这里只依赖显式请求参数与路径
-            String bodyTenant = request.getParameter("tenantId");
-            if (bodyTenant != null && !bodyTenant.isBlank()) {
-                return parseTenantId(bodyTenant);
-            }
-        }
-        String path = request.getRequestURI();
+        return fromQuery != null ? fromQuery : fromPath;
+    }
+
+    private static UUID tenantFromPath(String path) {
         if (path == null) {
             return null;
         }
-        for (String prefix : TENANT_PATH_PREFIXES) {
-            if (path.startsWith(prefix)) {
-                String remainder = path.substring(prefix.length());
-                int slash = remainder.indexOf('/');
-                String candidate = slash >= 0 ? remainder.substring(0, slash) : remainder;
-                return parseTenantIdOrNull(candidate);
+        String marker = "/tenants/";
+        int index = path.indexOf(marker);
+        while (index >= 0) {
+            String remainder = path.substring(index + marker.length());
+            int slash = remainder.indexOf('/');
+            String candidate = slash >= 0 ? remainder.substring(0, slash) : remainder;
+            UUID tenantId = parseTenantIdOrNull(candidate);
+            if (tenantId != null) {
+                return tenantId;
             }
+            index = path.indexOf(marker, index + 1);
         }
         return null;
     }
