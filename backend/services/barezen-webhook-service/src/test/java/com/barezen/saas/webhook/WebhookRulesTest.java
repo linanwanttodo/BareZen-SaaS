@@ -95,11 +95,11 @@ class WebhookRulesTest {
 
     @Test
     void backoffFollowsScheduleAndStopsAfterMaxAttempts() {
-        assertEquals(1_000L, WebhookRules.backoffMillis(1));
-        assertEquals(2_000L, WebhookRules.backoffMillis(2));
-        assertEquals(4_000L, WebhookRules.backoffMillis(3));
-        assertEquals(8_000L, WebhookRules.backoffMillis(4));
-        assertEquals(16_000L, WebhookRules.backoffMillis(5));
+        assertEquals(30_000L, WebhookRules.backoffMillis(1));
+        assertEquals(120_000L, WebhookRules.backoffMillis(2));
+        assertEquals(600_000L, WebhookRules.backoffMillis(3));
+        assertEquals(3_600_000L, WebhookRules.backoffMillis(4));
+        assertEquals(21_600_000L, WebhookRules.backoffMillis(5));
         assertEquals(-1L, WebhookRules.backoffMillis(6));
         assertThrows(IllegalArgumentException.class, () -> WebhookRules.backoffMillis(0));
         assertEquals(5, WebhookRules.MAX_ATTEMPTS);

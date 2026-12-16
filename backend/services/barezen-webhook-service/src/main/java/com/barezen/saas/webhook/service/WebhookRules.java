@@ -37,7 +37,9 @@ public final class WebhookRules {
     public static final int MAX_EVENTS_LENGTH = 500;
     public static final int MAX_LAST_ERROR_LENGTH = 300;
 
-    private static final long[] BACKOFF_MILLIS = {1_000L, 2_000L, 4_000L, 8_000L, 16_000L};
+    // 接收方短故障不应在几十秒内耗尽重试：30 秒、2 分、10 分、1 小时、6 小时
+    private static final long[] BACKOFF_MILLIS = {30_000L, 120_000L, 600_000L,
+            3_600_000L, 21_600_000L};
     private static final Pattern EVENT_PATTERN = Pattern.compile("^[a-z][a-z0-9._-]{2,80}$");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
