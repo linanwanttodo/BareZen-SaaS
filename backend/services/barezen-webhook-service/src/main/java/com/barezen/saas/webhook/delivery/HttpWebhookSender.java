@@ -168,6 +168,43 @@ public class HttpWebhookSender implements WebhookSender {
      * <p>解析结果按"任一命中即拒绝"判定：主机名可能同时返回公网与内网地址，
      * 只看第一个结果会放过内网地址。无法解析、解析为空一律按不安全处理。</p>
      */
+    /**
+     * 是否属于回环、内网、链路本地或保留网段；Webhook 出站必须拒绝这些目标。
+     *
+     * <p>除 JDK 内置判断外，显式覆盖 0.0.0.0/8、100.64/10（含云元数据地址）、
+     * 192.0.0.0/24、198.18/15 与 240/4。</p>
+     */
+    static boolean isPrivateAddress(InetAddress address) {
+        if (address == null
+                || address.isAnyLocalAddress()
+                || address.isLoopbackAddress()
+                || address.isLinkLocalAddress()
+                || address.isSiteLocalAddress()
+                || address.isMulticastAddress()) {
+            return true;
+        }
+        byte[] bytes = address.getAddress();
+        if (bytes.length == 16) {
+            // IPv6 唯一本地地址 fc00::/7
+            return (bytes[0] & 0xfe) == 0xfc;
+        }
+        int b0 = bytes[0] & 0xff;
+        int b1 = bytes[1] & 0xff;
+        if (b0 == 0) {
+            return true;
+        }
+        if (b0 == 100 && (b1 & 0xc0) == 64) {
+            return true;
+        }
+        if (b0 == 192 && b1 == 0 && (bytes[2] & 0xff) == 0) {
+            return true;
+        }
+        if (b0 == 198 && (b1 == 18 || b1 == 19)) {
+            return true;
+        }
+        return b0 >= 240;
+    }
+
     public static final class TargetAddressPolicy {
 
         private final AddressLookup lookup;
@@ -249,17 +286,7 @@ public class HttpWebhookSender implements WebhookSender {
         }
 
         private static boolean isPrivateAddress(InetAddress address) {
-            if (address == null
-                    || address.isAnyLocalAddress()
-                    || address.isLoopbackAddress()
-                    || address.isLinkLocalAddress()
-                    || address.isSiteLocalAddress()
-                    || address.isMulticastAddress()) {
-                return true;
-            }
-            byte[] bytes = address.getAddress();
-            // IPv6 唯一本地地址 fc00::/7
-            return bytes.length == 16 && (bytes[0] & 0xfe) == 0xfc;
+            return HttpWebhookSender.isPrivateAddress(address);
         }
 
         /**
