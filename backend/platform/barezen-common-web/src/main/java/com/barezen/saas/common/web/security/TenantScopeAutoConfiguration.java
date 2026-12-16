@@ -28,6 +28,12 @@ public class TenantScopeAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    public ResourceTenantGuard resourceTenantGuard(TenantMembershipResolver resolver) {
+        return new ResourceTenantGuard(resolver);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
     public TenantAuthorizationInterceptor tenantAuthorizationInterceptor(
             @Value("${barezen.security.authentication-enabled:false}")
             boolean authenticationEnabled,
