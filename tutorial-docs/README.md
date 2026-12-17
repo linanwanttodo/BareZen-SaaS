@@ -182,6 +182,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 143 | [143-grant-tenant-query.md](143-grant-tenant-query.md) | 权益授予要求查询参数与请求体租户一致 | 已提交 |
 | 144 | [144-webhook-reserved-ranges.md](144-webhook-reserved-ranges.md) | Webhook 拒绝保留网段与元数据地址 | 已提交 |
 | 145 | [145-gateway-non-root.md](145-gateway-non-root.md) | 网关容器改为非 root 运行 | 已提交 |
+| 146 | [146-rbac-production-seed.md](146-rbac-production-seed.md) | 生产库自举全部 RBAC 权限 | 已提交 |
 
 ## 4. 教程结构
 
