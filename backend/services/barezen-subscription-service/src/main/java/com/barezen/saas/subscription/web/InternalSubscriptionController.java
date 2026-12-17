@@ -32,12 +32,17 @@ public class InternalSubscriptionController {
 
     private final SubscriptionService subscriptionService;
     private final com.barezen.saas.subscription.service.CheckoutService checkoutService;
+    private final org.springframework.beans.factory.ObjectProvider<
+            com.barezen.saas.common.web.security.ResourceTenantGuard> tenantGuard;
 
     public InternalSubscriptionController(
             SubscriptionService subscriptionService,
-            com.barezen.saas.subscription.service.CheckoutService checkoutService) {
+            com.barezen.saas.subscription.service.CheckoutService checkoutService,
+            org.springframework.beans.factory.ObjectProvider<
+                    com.barezen.saas.common.web.security.ResourceTenantGuard> tenantGuard) {
         this.subscriptionService = subscriptionService;
         this.checkoutService = checkoutService;
+        this.tenantGuard = tenantGuard;
     }
 
     @GetMapping("/tenants/{tenantId}/stats")
@@ -56,7 +61,9 @@ public class InternalSubscriptionController {
     @GetMapping("/customers/{id}")
     @RequiresPermission("SUBSCRIPTION.READ")
     public ApiResponse<CustomerView> findCustomerById(@PathVariable String id) {
-        return ApiResponse.ok(subscriptionService.findCustomerById(parseUuid(id, "客户 ID")));
+        CustomerView view = subscriptionService.findCustomerById(parseUuid(id, "客户 ID"));
+        tenantGuard.ifAvailable(guard -> guard.requireAccess(view.tenantId()));
+        return ApiResponse.ok(view);
     }
 
     @GetMapping("/tenants/{tenantId}/customers")
@@ -117,8 +124,10 @@ public class InternalSubscriptionController {
     @GetMapping("/subscriptions/{id}")
     @RequiresPermission("SUBSCRIPTION.READ")
     public ApiResponse<SubscriptionView> findSubscriptionById(@PathVariable String id) {
-        return ApiResponse.ok(subscriptionService.findSubscriptionById(
-                parseUuid(id, "订阅 ID")));
+        SubscriptionView view = subscriptionService.findSubscriptionById(
+                parseUuid(id, "订阅 ID"));
+        tenantGuard.ifAvailable(guard -> guard.requireAccess(view.tenantId()));
+        return ApiResponse.ok(view);
     }
 
     @GetMapping("/subscriptions")
