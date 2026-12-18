@@ -327,3 +327,5 @@
 | 147x | （本教程自身提交） | docs: 补充通知模板自举教程 | 已提交 |
 | 148 | 148-smtp-forced-tls.md | fix: 生产 SMTP 强制 STARTTLS 并校验证书 | 已提交 |
 | 148x | （本教程自身提交） | docs: 补充 SMTP 强制 TLS 教程 | 已提交 |
+| 149 | 149-prometheus-prod-label.md | build: 生产 Prometheus 使用 prod 环境标签 | 已提交 |
+| 149x | （本教程自身提交） | docs: 补充 Prometheus 环境标签教程 | 已提交 |
