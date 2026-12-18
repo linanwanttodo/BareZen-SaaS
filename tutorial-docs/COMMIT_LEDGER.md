@@ -329,3 +329,5 @@
 | 148x | （本教程自身提交） | docs: 补充 SMTP 强制 TLS 教程 | 已提交 |
 | 149 | 149-prometheus-prod-label.md | build: 生产 Prometheus 使用 prod 环境标签 | 已提交 |
 | 149x | （本教程自身提交） | docs: 补充 Prometheus 环境标签教程 | 已提交 |
+| 150 | 150-payment-idempotency-keys.md | fix: 支付与退款幂等键按次生成 | 已提交 |
+| 150x | （本教程自身提交） | docs: 补充支付幂等键教程 | 已提交 |
