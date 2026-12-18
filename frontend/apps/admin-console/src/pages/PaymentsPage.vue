@@ -26,6 +26,8 @@ const paymentPageSize = 20;
 const amountYuan = ref("99.00");
 const description = ref("本地演示支付");
 const refundAmountYuan = ref("");
+const pendingIntentKey = ref<{ fingerprint: string; key: string } | null>(null);
+const pendingRefundKey = ref<{ fingerprint: string; key: string } | null>(null);
 const actionError = ref("");
 const submitting = ref(false);
 
@@ -85,12 +87,14 @@ async function submitIntent(): Promise<void> {
     actionError.value = "金额必须大于 0";
     return;
   }
-  // 幂等键按输入派生：同一表单内容重复提交返回同一意图，超时重试不会重复扣款
+  // 每次新提交生成新幂等键；仅在同一表单内容的重试中复用，成功后清空
   const amount = Math.round(yuan * 100);
-  const intentKey = `intent-${tenantId.value.trim()}-${customerId.value.trim()}-${amount}-${description.value.trim()}`;
-  if (intentIdempotencyKey.value !== intentKey) {
-    intentIdempotencyKey.value = intentKey;
-  }
+  const fingerprint = `${tenantId.value.trim()}|${customerId.value.trim()}|${amount}|${description.value.trim()}`;
+  const intentKey = pendingIntentKey.value?.fingerprint === fingerprint
+    ? pendingIntentKey.value.key
+    : crypto.randomUUID();
+  pendingIntentKey.value = { fingerprint, key: intentKey };
+  intentIdempotencyKey.value = intentKey;
   submitting.value = true;
   try {
     await createPaymentIntent(
@@ -105,6 +109,7 @@ async function submitIntent(): Promise<void> {
       },
       token(),
     );
+    pendingIntentKey.value = null;
     paymentPage.value = 0;
     await load();
   } catch (error) {
@@ -157,8 +162,12 @@ async function refund(intent: PaymentIntentView): Promise<void> {
     actionError.value = error instanceof Error ? error.message : "退款金额不合法";
     return;
   }
-  // 幂等键按意图与金额派生：请求超时后重试不会生成第二笔退款
-  const idempotencyKey = `refund-${intent.id}-${amount}`;
+  // 同一笔退款的重试复用幂等键；成功后清空，同额下一次退款生成新键
+  const fingerprint = `${intent.id}|${amount}`;
+  const idempotencyKey = pendingRefundKey.value?.fingerprint === fingerprint
+    ? pendingRefundKey.value.key
+    : crypto.randomUUID();
+  pendingRefundKey.value = { fingerprint, key: idempotencyKey };
   refundSubmitting.value = true;
   try {
     await createRefund(
@@ -171,6 +180,7 @@ async function refund(intent: PaymentIntentView): Promise<void> {
       },
       token(),
     );
+    pendingRefundKey.value = null;
     refundAmountYuan.value = "";
     await load();
   } catch (error) {
