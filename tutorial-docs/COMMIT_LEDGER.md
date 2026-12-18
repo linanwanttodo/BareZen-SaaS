@@ -323,3 +323,5 @@
 | 145x | （本教程自身提交） | docs: 补充网关容器权限教程 | 已提交 |
 | 146 | 146-rbac-production-seed.md | fix: 生产库自举全部 RBAC 权限 | 已提交 |
 | 146x | （本教程自身提交） | docs: 补充生产 RBAC 自举教程 | 已提交 |
+| 147 | 147-notification-production-templates.md | fix: 生产库自举通知模板 | 已提交 |
+| 147x | （本教程自身提交） | docs: 补充通知模板自举教程 | 已提交 |
