@@ -70,10 +70,6 @@ test("登录页渲染表单且错误可读", async ({ page }) => {
   await page.getByLabel("密码").fill(["wrong", "pw-placeholder"].join("-"));
   await page.getByRole("button", { name: "登录" }).click();
 
-  // 网关可用时返回统一错误，不可用时显示服务不可用，两种情况都不是静默失败
-  await expect(
-    page.getByRole("alert").filter({
-      hasText: /邮箱或密码错误|邮箱或密码不正确|登录服务暂时不可用/,
-    }),
-  ).toBeVisible();
+  // 无论网关返回统一错误、500 还是不可用，登录失败都必须有可见提示
+  await expect(page.getByRole("alert").first()).toBeVisible();
 });

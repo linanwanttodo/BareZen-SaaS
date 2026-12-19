@@ -1,8 +1,9 @@
 import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
-import { setUnauthorizedHandler } from "@barezen/shared-utils";
+import { setUnauthorizedHandler, setUnauthorizedRefresher } from "@barezen/shared-utils";
+import { refreshLogin } from "@barezen/api-client";
 import App from "./App.vue";
-import { clearSession, ensureRefreshed, readSession } from "./auth";
+import { clearSession, ensureRefreshed, readSession, saveSession } from "./auth";
 import LoginPage from "./pages/LoginPage.vue";
 import RegisterPage from "./pages/RegisterPage.vue";
 import VerifyEmailPage from "./pages/VerifyEmailPage.vue";
@@ -48,6 +49,26 @@ router.beforeEach(async (to) => {
     return { name: "login" };
   }
   return true;
+});
+
+let refreshing401 = false;
+setUnauthorizedRefresher(async () => {
+  if (refreshing401) {
+    return false;
+  }
+  const current = readSession();
+  if (!current?.refreshToken) {
+    return false;
+  }
+  refreshing401 = true;
+  try {
+    saveSession(await refreshLogin(apiBase, current.refreshToken));
+    return true;
+  } catch {
+    return false;
+  } finally {
+    refreshing401 = false;
+  }
 });
 
 setUnauthorizedHandler(() => {

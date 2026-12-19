@@ -19,12 +19,39 @@ interface ApiEnvelope<T> {
 }
 
 let unauthorizedHandler: (() => void) | null = null;
+let unauthorizedRefresher: (() => Promise<boolean>) | null = null;
 
 /**
  * 注册全局未认证处理。触发一次后由调用方决定清理会话并跳转登录。
  */
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
+}
+
+/**
+ * 注册 401 时的续期回调：返回 true 表示已续期，可重试原请求。
+ * 数据请求不再因为访问令牌过期被直接踢回登录页。
+ */
+export function setUnauthorizedRefresher(refresher: (() => Promise<boolean>) | null): void {
+  unauthorizedRefresher = refresher;
+}
+
+async function retryOnUnauthorized<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof PlatformApiError && error.code === "COMMON_UNAUTHORIZED"
+        && unauthorizedRefresher) {
+      const refreshed = await unauthorizedRefresher();
+      if (refreshed) {
+        return await run();
+      }
+    }
+    if (error instanceof PlatformApiError && error.code === "COMMON_UNAUTHORIZED") {
+      unauthorizedHandler?.();
+    }
+    throw error;
+  }
 }
 
 export class PlatformApiError extends Error {
@@ -77,7 +104,8 @@ export async function requestPlatformApiPage<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<PagedResult<T>> {
-  const response = await fetchPlatformEnvelope(baseURL, path, init);
+  const response = await retryOnUnauthorized(
+    () => fetchPlatformEnvelope(baseURL, path, init));
   const parseHeader = (name: string) => {
     const value = response.headers.get(name);
     if (value === null || value.trim() === "" || Number.isNaN(Number(value))) {
@@ -106,8 +134,10 @@ export async function requestPlatformApi<T>(
   init: RequestInit = {},
   options: { allowNullData?: boolean } = {},
 ): Promise<T> {
-  const response = await fetchPlatformEnvelope(baseURL, path, init);
-  return extractEnvelopeData<T>(response, options);
+  return retryOnUnauthorized(async () => {
+    const response = await fetchPlatformEnvelope(baseURL, path, init);
+    return extractEnvelopeData<T>(response, options);
+  });
 }
 
 async function fetchPlatformEnvelope(
@@ -141,9 +171,6 @@ async function extractEnvelopeData<T>(
 
   const errorPayload = payload?.error;
   if (errorPayload && typeof errorPayload === "object" && typeof errorPayload.code === "string") {
-    if (errorPayload.code === "COMMON_UNAUTHORIZED") {
-      unauthorizedHandler?.();
-    }
     throw new PlatformApiError(errorPayload, response.status);
   }
   if (!response.ok) {
