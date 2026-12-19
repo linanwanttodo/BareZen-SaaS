@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,11 +32,17 @@ public class SubscriptionOutboxDispatcher {
     private static final Duration CLAIM_TIMEOUT = Duration.ofMinutes(2);
     private static final Logger log = LoggerFactory.getLogger(SubscriptionOutboxDispatcher.class);
 
+    private final io.micrometer.core.instrument.Counter publishedCounter;
+    private final io.micrometer.core.instrument.Counter failedCounter;
+
     private final OutboxEventRepository outboxEventRepository;
     private final RabbitTemplate rabbitTemplate;
 
     public SubscriptionOutboxDispatcher(OutboxEventRepository outboxEventRepository,
-                                        RabbitTemplate rabbitTemplate) {
+                                        RabbitTemplate rabbitTemplate,
+                                     MeterRegistry meterRegistry) {
+        this.publishedCounter = meterRegistry.counter("barezen.outbox.published", "service", "subscription");
+        this.failedCounter = meterRegistry.counter("barezen.outbox.failed", "service", "subscription");
         this.outboxEventRepository = outboxEventRepository;
         this.rabbitTemplate = rabbitTemplate;
     }
@@ -57,7 +64,9 @@ public class SubscriptionOutboxDispatcher {
                         event.getPayload().getBytes(StandardCharsets.UTF_8));
                 ConfirmedEventPublisher.publish(rabbitTemplate, envelope);
                 outboxEventRepository.markPublished(event.getId(), Instant.now());
+                publishedCounter.increment();
             } catch (RuntimeException exception) {
+                failedCounter.increment();
                 int attempts = event.getAttempts() + 1;
                 long backoff;
                 if (attempts >= MAX_ATTEMPTS) {
