@@ -4,21 +4,26 @@
  *
  * 使用 manual 渠道完成本地确认与退款；金额按分保存，页面以元输入。
  */
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import {
   confirmPaymentIntent,
   createPaymentIntent,
   createRefund,
+  getCustomers,
   getPaymentIntents,
+  getTenants,
 } from "@barezen/api-client";
 import type { PaymentIntentView } from "@barezen/shared-types";
+import type { CustomerView, TenantView } from "@barezen/shared-types";
 import { PlatformApiError, formatMinorAmount, minorUnitFactor } from "@barezen/shared-utils";
 import { StateBlock, StatusLabel } from "@barezen/ui";
 import { readSession } from "@/auth";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
-const customerId = ref("00000000-0000-0000-0000-000000000211");
-const tenantId = ref("00000000-0000-0000-0000-000000000201");
+const customerId = ref("");
+const tenantId = ref("");
+const tenants = ref<TenantView[]>([]);
+const customers = ref<CustomerView[]>([]);
 const state = ref<"idle" | "loading" | "ready" | "error">("idle");
 const intents = ref<PaymentIntentView[]>([]);
 const paymentPage = ref(0);
@@ -33,6 +38,42 @@ const submitting = ref(false);
 
 function token(): string | undefined {
   return readSession()?.accessToken;
+}
+
+async function reloadCustomers(): Promise<void> {
+  customerId.value = "";
+  customers.value = [];
+  if (!tenantId.value) {
+    return;
+  }
+  try {
+    const page = await getCustomers(apiBase, tenantId.value, token(), 0, 50);
+    customers.value = page.items;
+    customerId.value = customers.value[0]?.id ?? "";
+  } catch {
+    customers.value = [];
+  }
+  await load();
+}
+
+onMounted(async () => {
+  await loadScopes();
+  await load();
+});
+
+async function loadScopes(): Promise<void> {
+  try {
+    tenants.value = await getTenants(apiBase, token(), 0, 50);
+    tenantId.value = tenants.value[0]?.id ?? "";
+    if (tenantId.value) {
+      const page = await getCustomers(apiBase, tenantId.value, token(), 0, 50);
+      customers.value = page.items;
+      customerId.value = customers.value[0]?.id ?? "";
+    }
+  } catch {
+    tenants.value = [];
+    customers.value = [];
+  }
 }
 
 function confirmThen(action: () => Promise<void> | void, message: string): void {
@@ -218,8 +259,18 @@ function formatTime(value: string): string {
 
     <form class="payment-form" @submit.prevent="search">
       <label>
-        <span>客户 ID</span>
-        <input v-model="customerId" required />
+        <span>租户</span>
+        <select v-model="tenantId" @change="reloadCustomers">
+          <option v-for="item in tenants" :key="item.id" :value="item.id">{{ item.name }}</option>
+        </select>
+      </label>
+      <label>
+        <span>客户</span>
+        <select v-model="customerId">
+          <option v-for="item in customers" :key="item.id" :value="item.id">
+            {{ item.name }}（{{ item.email }}）
+          </option>
+        </select>
       </label>
       <button type="submit">查询支付</button>
     </form>
