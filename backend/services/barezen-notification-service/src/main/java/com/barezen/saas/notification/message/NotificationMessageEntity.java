@@ -50,6 +50,12 @@ public class NotificationMessageEntity {
     @Column(name = "last_error", length = 300)
     private String lastError;
 
+    @Column(name = "attempts", nullable = false)
+    private int attempts;
+
+    @Column(name = "next_retry_at")
+    private Instant nextRetryAt;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -145,5 +151,21 @@ public class NotificationMessageEntity {
 
     public void setSendingStartedAt(Instant sendingStartedAt) {
         this.sendingStartedAt = sendingStartedAt;
+    }
+
+    public int getAttempts() {
+        return attempts;
+    }
+
+    public void setAttempts(int attempts) {
+        this.attempts = attempts;
+    }
+
+    public Instant getNextRetryAt() {
+        return nextRetryAt;
+    }
+
+    public void setNextRetryAt(Instant nextRetryAt) {
+        this.nextRetryAt = nextRetryAt;
     }
 }
