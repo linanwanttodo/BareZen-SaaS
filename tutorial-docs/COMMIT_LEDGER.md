@@ -345,3 +345,5 @@
 | 156x | （本教程自身提交） | docs: 补充 XFF 与发件人教程 | 已提交 |
 | 157 | 157-nacos-dev-noise.md | build: 开发栈不再注入 Nacos 凭据 | 已提交 |
 | 157x | （本教程自身提交） | docs: 补充 Nacos 日志噪声教程 | 已提交 |
+| 158 | 158-openapi-sync.md | docs: 校对开放 API 契约 | 已提交 |
+| 158x | （本教程自身提交） | docs: 补充契约对齐说明 | 已提交 |
