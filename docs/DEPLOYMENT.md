@@ -127,12 +127,10 @@ SMTP 与支付渠道密钥显式注入：
 
 1. `docker compose ... up -d` 启动全栈，Flyway 自动执行迁移
    （含 RBAC 自举与通知模板）。
-2. 生成 BCrypt 口令哈希，例如在网关容器内执行：
+2. 生成 BCrypt 口令哈希（成本 10，Spring 接受 $2a/$2b/$2y 前缀）：
 
-        docker exec -it barezen-gateway sh -c \
-          'java -cp app.jar -Dloader.main=org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder ...'
-
-   或使用任意 BCrypt 工具生成，成本 10。
+        docker run --rm httpd:2.4-alpine \
+          htpasswd -bnBC 10 "" 'YourStrongPass' | tr -d ':\n' 
 3. 写入首个管理员（SQL 只执行一次，注意替换哈希与邮箱）：
 
         INSERT INTO users (id, email, password_hash, display_name, status, created_at, updated_at)
