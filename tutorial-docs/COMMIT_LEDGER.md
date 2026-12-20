@@ -347,3 +347,5 @@
 | 157x | （本教程自身提交） | docs: 补充 Nacos 日志噪声教程 | 已提交 |
 | 158 | 158-openapi-sync.md | docs: 校对开放 API 契约 | 已提交 |
 | 158x | （本教程自身提交） | docs: 补充契约对齐说明 | 已提交 |
+| 159 | 159-webhook-retry-backoff.md | fix: Webhook 重试改为分钟到小时级退避 | 已提交 |
+| 159x | （本教程自身提交） | docs: 补充 Webhook 退避教程 | 已提交 |
