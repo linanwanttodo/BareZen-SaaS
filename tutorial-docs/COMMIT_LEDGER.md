@@ -341,3 +341,5 @@
 | 154x | （本教程自身提交） | docs: 补充通知重试教程 | 已提交 |
 | 155 | 155-outbox-metrics.md | feat: Outbox 投递计数指标 | 已提交 |
 | 155x | （本教程自身提交） | docs: 补充 Outbox 指标教程 | 已提交 |
+| 156 | 156-xff-and-sender.md | fix: XFF 取可信末跳且生产发件人必填 | 已提交 |
+| 156x | （本教程自身提交） | docs: 补充 XFF 与发件人教程 | 已提交 |
