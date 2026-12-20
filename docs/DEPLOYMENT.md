@@ -121,6 +121,30 @@ SMTP 与支付渠道密钥显式注入：
 管理接口地址与凭据通过 `RABBITMQ_MGMT_URL`、`RABBITMQ_USER`、
 `RABBITMQ_PASSWORD`（或 `BAREZEN_RABBITMQ_*`）注入。
 
+### 5.3 空库首次部署
+
+全新生产环境按以下顺序完成首管理员：
+
+1. `docker compose ... up -d` 启动全栈，Flyway 自动执行迁移
+   （含 RBAC 自举与通知模板）。
+2. 生成 BCrypt 口令哈希，例如在网关容器内执行：
+
+        docker exec -it barezen-gateway sh -c \
+          'java -cp app.jar -Dloader.main=org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder ...'
+
+   或使用任意 BCrypt 工具生成，成本 10。
+3. 写入首个管理员（SQL 只执行一次，注意替换哈希与邮箱）：
+
+        INSERT INTO users (id, email, password_hash, display_name, status, created_at, updated_at)
+        VALUES (gen_random_uuid(), 'ops@example.com', '<bcrypt-hash>', '运维管理员',
+                'ACTIVE', now(), now());
+        INSERT INTO user_roles (user_id, role_id)
+        SELECT u.id, r.id FROM users u, roles r
+        WHERE u.email = 'ops@example.com' AND r.code IN ('ADMIN', 'PLATFORM_ADMIN');
+
+4. 通过网关登录，确认管理台各页面可用、系统服务页可读。
+5. 后续账号一律走管理台创建，不再直接写库。
+
 ## 6. 健康检查
 
 1. 所有服务准备就绪探针：`/actuator/health/liveness`、`/actuator/health/readiness`。
