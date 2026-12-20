@@ -343,3 +343,5 @@
 | 155x | （本教程自身提交） | docs: 补充 Outbox 指标教程 | 已提交 |
 | 156 | 156-xff-and-sender.md | fix: XFF 取可信末跳且生产发件人必填 | 已提交 |
 | 156x | （本教程自身提交） | docs: 补充 XFF 与发件人教程 | 已提交 |
+| 157 | 157-nacos-dev-noise.md | build: 开发栈不再注入 Nacos 凭据 | 已提交 |
+| 157x | （本教程自身提交） | docs: 补充 Nacos 日志噪声教程 | 已提交 |
