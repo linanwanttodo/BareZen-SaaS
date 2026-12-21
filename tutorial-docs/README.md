@@ -202,6 +202,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 163 | [163-migration-portability.md](163-migration-portability.md) | RBAC 迁移可移植写法并同步测试 | 已提交 |
 | 164 | [164-traceparent-propagation.md](164-traceparent-propagation.md) | 服务间透传 traceparent | 已提交 |
 | 165 | [165-throwable-redaction.md](165-throwable-redaction.md) | 异常堆栈同样脱敏 | 已提交 |
+| 166 | [166-nonce-fallback.md](166-nonce-fallback.md) | Redis 故障时 nonce 退回内存去重 | 已提交 |
 
 ## 4. 教程结构
 

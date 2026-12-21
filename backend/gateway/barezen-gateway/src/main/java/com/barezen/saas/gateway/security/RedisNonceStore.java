@@ -17,6 +17,7 @@ public class RedisNonceStore implements NonceStore {
     private static final String PREFIX = "barezen:openapi:nonce:";
 
     private final ReactiveStringRedisTemplate redis;
+    private final NonceStore fallback = new InMemoryNonceStore();
 
     public RedisNonceStore(ReactiveStringRedisTemplate redis) {
         this.redis = redis;
@@ -28,8 +29,9 @@ public class RedisNonceStore implements NonceStore {
                 .setIfAbsent(PREFIX + key, "1", Duration.ofSeconds(ttlSeconds))
                 .defaultIfEmpty(Boolean.FALSE)
                 .onErrorResume(error -> {
-                    log.warn("Redis nonce 去重失败，按放行处理", error);
-                    return Mono.just(Boolean.TRUE);
+                    // Redis 故障时退回单实例内存去重：宁可拒绝重放，也不整体放行
+                    log.warn("Redis nonce 去重失败，退回内存去重", error);
+                    return fallback.reserve(key, ttlSeconds);
                 });
     }
 }
