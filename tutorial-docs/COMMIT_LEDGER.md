@@ -351,3 +351,5 @@
 | 159x | （本教程自身提交） | docs: 补充 Webhook 退避教程 | 已提交 |
 | 160 | 160-subscription-event-ordering.md | fix: 订阅事件按时间收敛并丢弃迟到事件 | 已提交 |
 | 160x | （本教程自身提交） | docs: 补充订阅事件顺序教程 | 已提交 |
+| 161 | 161-billing-event-ordering.md | fix: 账单消费按事件时间收敛 | 已提交 |
+| 161x | （本教程自身提交） | docs: 补充账单事件顺序教程 | 已提交 |
