@@ -349,3 +349,5 @@
 | 158x | （本教程自身提交） | docs: 补充契约对齐说明 | 已提交 |
 | 159 | 159-webhook-retry-backoff.md | fix: Webhook 重试改为分钟到小时级退避 | 已提交 |
 | 159x | （本教程自身提交） | docs: 补充 Webhook 退避教程 | 已提交 |
+| 160 | 160-subscription-event-ordering.md | fix: 订阅事件按时间收敛并丢弃迟到事件 | 已提交 |
+| 160x | （本教程自身提交） | docs: 补充订阅事件顺序教程 | 已提交 |
