@@ -100,6 +100,11 @@ class ServiceStatusProbeTest {
         }
 
         @Override
+        public Mono<java.util.List<String>> addressesOf(String serviceName) {
+            return addressOf(serviceName).map(java.util.List::of);
+        }
+
+        @Override
         public Mono<String> addressOf(String serviceName) {
             if ("barezen-identity-service".equals(serviceName)) {
                 return Mono.just(address(upServer));
