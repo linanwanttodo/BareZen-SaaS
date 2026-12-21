@@ -74,6 +74,8 @@ public class SubscriptionEventPublisher {
         data.put("status", subscription.getStatus().name());
         data.put("currentPeriodStart", String.valueOf(subscription.getCurrentPeriodStart()));
         data.put("currentPeriodEnd", String.valueOf(subscription.getCurrentPeriodEnd()));
+        // 事件顺序令牌：消费端丢弃比已处理时间更旧的事件
+        data.put("updatedAt", String.valueOf(subscription.getUpdatedAt()));
         if (detail != null) {
             data.put("detail", detail);
         }

@@ -28,12 +28,38 @@ import org.springframework.dao.DataIntegrityViolationException;
  */
 class SubscriptionEntitlementListenerTest {
 
+    {
+    }
+
     private final SubscriptionEntitlementService entitlementService =
             mock(SubscriptionEntitlementService.class);
     private final RefundRevocationService revocationService =
             mock(RefundRevocationService.class);
+    private final com.barezen.saas.entitlement.messaging.SubscriptionEventOrdering ordering =
+            mock(com.barezen.saas.entitlement.messaging.SubscriptionEventOrdering.class);
     private final SubscriptionEntitlementListener listener =
-            new SubscriptionEntitlementListener(entitlementService, revocationService);
+            new SubscriptionEntitlementListener(entitlementService, revocationService, ordering);
+
+    @org.junit.jupiter.api.BeforeEach
+    void acceptEventsByDefault() {
+        when(ordering.accept(any(), any())).thenReturn(true);
+    }
+
+    @Test
+    void staleEventIsDropped() {
+        when(ordering.accept(any(), any())).thenReturn(false);
+        java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("tenantId", UUID.randomUUID().toString());
+        data.put("customerId", UUID.randomUUID().toString());
+        data.put("subscriptionId", UUID.randomUUID().toString());
+        data.put("planId", UUID.randomUUID().toString());
+        data.put("currentPeriodStart", Instant.now().toString());
+        data.put("currentPeriodEnd", Instant.now().plusSeconds(3600).toString());
+
+        listener.onMessage(message(SubscriptionEntitlementListener.EVENT_CREATED, data));
+
+        verifyNoInteractions(entitlementService);
+    }
 
     @Test
     void grantsOnCreatedEvent() {
