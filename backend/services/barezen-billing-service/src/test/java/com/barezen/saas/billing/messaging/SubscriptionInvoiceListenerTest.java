@@ -33,14 +33,25 @@ class SubscriptionInvoiceListenerTest {
     private static final Instant PERIOD_END = Instant.parse("2026-12-01T00:00:00Z");
 
     private SubscriptionInvoiceService service;
+    private com.barezen.saas.billing.messaging.SubscriptionEventOrdering ordering;
     private SubscriptionInvoiceListener listener;
     private UUID subscriptionId;
 
     @BeforeEach
     void setUp() {
         service = mock(SubscriptionInvoiceService.class);
-        listener = new SubscriptionInvoiceListener(service);
+        ordering = mock(com.barezen.saas.billing.messaging.SubscriptionEventOrdering.class);
+        when(ordering.accept(any(), any())).thenReturn(true);
+        listener = new SubscriptionInvoiceListener(service, ordering);
         subscriptionId = UUID.randomUUID();
+    }
+
+    @Test
+    void staleSubscriptionEventIsDropped() {
+        when(ordering.accept(any(), any())).thenReturn(false);
+        listener.onMessage(message(com.barezen.saas.billing.messaging.SubscriptionInvoiceListener.EVENT_CREATED));
+
+        org.mockito.Mockito.verifyNoInteractions(service);
     }
 
     @Test
