@@ -28,7 +28,13 @@ public class SensitiveDataConverter extends MessageConverter {
 
     @Override
     public String convert(ILoggingEvent event) {
-        String message = event.getFormattedMessage();
+        return redact(event.getFormattedMessage());
+    }
+
+    /**
+     * 对任意文本做脱敏；异常堆栈转换器复用同一规则。
+     */
+    public static String redact(String message) {
         if (message == null || message.isEmpty()) {
             return "";
         }

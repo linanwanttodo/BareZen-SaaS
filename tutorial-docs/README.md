@@ -201,6 +201,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 162 | [162-status-all-instances.md](162-status-all-instances.md) | 服务状态聚合覆盖全部实例 | 已提交 |
 | 163 | [163-migration-portability.md](163-migration-portability.md) | RBAC 迁移可移植写法并同步测试 | 已提交 |
 | 164 | [164-traceparent-propagation.md](164-traceparent-propagation.md) | 服务间透传 traceparent | 已提交 |
+| 165 | [165-throwable-redaction.md](165-throwable-redaction.md) | 异常堆栈同样脱敏 | 已提交 |
 
 ## 4. 教程结构
 
