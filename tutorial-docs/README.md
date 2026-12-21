@@ -200,6 +200,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 161 | [161-billing-event-ordering.md](161-billing-event-ordering.md) | 账单消费同样按事件时间收敛 | 已提交 |
 | 162 | [162-status-all-instances.md](162-status-all-instances.md) | 服务状态聚合覆盖全部实例 | 已提交 |
 | 163 | [163-migration-portability.md](163-migration-portability.md) | RBAC 迁移可移植写法并同步测试 | 已提交 |
+| 164 | [164-traceparent-propagation.md](164-traceparent-propagation.md) | 服务间透传 traceparent | 已提交 |
 
 ## 4. 教程结构
 
@@ -217,8 +218,8 @@ export PATH="$JAVA_HOME/bin:$PATH"
 
 ## 5. 提交记录
 
-骨架步骤一个提交，业务步骤通常拆成「服务实现、网关开放、前端页面」三次提交，
-因此提交总数多于步骤数。提交说明使用简体中文。查询提交历史：
+每个步骤对应一个提交，代码与教程文档一并提交，不再单独拆出文档提交。
+提交说明使用简体中文。查询提交历史：
 
 ```bash
 git log --oneline
