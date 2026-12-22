@@ -49,8 +49,8 @@ class WebhookMigrationPostgresIT {
     void migrationScriptsApplyAndCreateKeyConstraints() throws Exception {
         MigrateResult first = flyway("webhook_migration",
                 "filesystem:" + dbRoot() + "/migration").migrate();
-        assertEquals(5, first.migrationsExecuted,
-                "生产迁移路径应有 V1/V2/V3/V4/V5 五个脚本");
+        assertEquals(6, first.migrationsExecuted,
+                "生产迁移路径应有 V1 到 V6 六个脚本");
 
         try (Connection connection = POSTGRES.createConnection("")) {
             try (PreparedStatement constraint = connection.prepareStatement(
@@ -80,6 +80,17 @@ class WebhookMigrationPostgresIT {
                 try (ResultSet rows = lockTable.executeQuery()) {
                     rows.next();
                     assertEquals(1, rows.getInt(1), "缺少定时任务锁表");
+                }
+            }
+            try (PreparedStatement secretColumn = connection.prepareStatement(
+                    "select character_maximum_length from information_schema.columns "
+                            + "where table_schema = ? and table_name = 'webhook_endpoints' "
+                            + "and column_name = 'secret'")) {
+                secretColumn.setString(1, "webhook_migration");
+                try (ResultSet rows = secretColumn.executeQuery()) {
+                    rows.next();
+                    assertTrue(rows.getInt(1) >= 512,
+                            "端点密钥列需容纳 AES-GCM 密文");
                 }
             }
         }

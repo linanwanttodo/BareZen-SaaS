@@ -11,6 +11,10 @@ import com.barezen.saas.contracts.event.EventEnvelope;
 import com.barezen.saas.webhook.delivery.DeliveryResult;
 import com.barezen.saas.webhook.delivery.EndpointTarget;
 import com.barezen.saas.webhook.delivery.WebhookSender;
+import com.barezen.saas.webhook.endpoint.WebhookEndpointEntity;
+import com.barezen.saas.webhook.endpoint.WebhookEndpointRepository;
+import com.barezen.saas.webhook.service.WebhookSecretBackfill;
+import com.barezen.saas.webhook.service.WebhookSecretCipher;
 import com.barezen.saas.webhook.service.WebhookService;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -61,7 +65,8 @@ import tools.jackson.databind.json.JsonMapper;
                 "barezen.security.trust-incoming-trace-parent=false",
                 "barezen.webhook.events-enabled=false",
                 "spring.rabbitmq.listener.simple.auto-startup=false",
-                "barezen.webhook.allow-private-targets=false"
+                "barezen.webhook.allow-private-targets=false",
+                "barezen.webhook.secret-encryption-key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
         })
 class WebhookApiTest {
 
@@ -81,6 +86,15 @@ class WebhookApiTest {
 
     @Autowired
     private FakeWebhookSender fakeSender;
+
+    @Autowired
+    private WebhookEndpointRepository endpointRepository;
+
+    @Autowired
+    private WebhookSecretCipher secretCipher;
+
+    @Autowired
+    private WebhookSecretBackfill secretBackfill;
 
     @BeforeEach
     void resetSender() {
@@ -104,6 +118,40 @@ class WebhookApiTest {
         assertTrue(String.valueOf(data.get("secret")).contains("*"));
         assertFalse(response.body().contains(SECRET));
         assertEquals(List.of("order.created"), data.get("events"));
+    }
+
+    @Test
+    void storesEndpointSecretEncryptedAndBackfillsLegacyPlaintext() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        HttpResponse<String> response = post(BASE + "/endpoints",
+                endpointBody(tenantId, "https://example.com/hooks/" + UUID.randomUUID(),
+                        SECRET, List.of("order.created")));
+        assertEquals(200, response.statusCode(), response.body());
+        UUID endpointId = UUID.fromString(String.valueOf(dataOf(response.body()).get("id")));
+
+        WebhookEndpointEntity stored = endpointRepository.findById(endpointId).orElseThrow();
+        assertTrue(stored.getSecret().startsWith("enc:v1:"), "数据库中应保存密文");
+        assertNotEquals(SECRET, stored.getSecret());
+        assertFalse(stored.getSecret().contains(SECRET));
+        assertEquals(SECRET, secretCipher.decrypt(stored.getSecret()));
+
+        UUID legacyId = UUID.randomUUID();
+        Instant now = Instant.now();
+        WebhookEndpointEntity legacy = new WebhookEndpointEntity();
+        legacy.setId(legacyId);
+        legacy.setTenantId(tenantId);
+        legacy.setUrl("https://example.com/hooks/legacy");
+        legacy.setSecret("legacy-plaintext-secret");
+        legacy.setEvents("order.created");
+        legacy.setStatus("ACTIVE");
+        legacy.setCreatedAt(now);
+        legacy.setUpdatedAt(now);
+        endpointRepository.saveAndFlush(legacy);
+
+        assertTrue(secretBackfill.backfillLegacySecrets() >= 1);
+        WebhookEndpointEntity migrated = endpointRepository.findById(legacyId).orElseThrow();
+        assertTrue(migrated.getSecret().startsWith("enc:v1:"));
+        assertEquals("legacy-plaintext-secret", secretCipher.decrypt(migrated.getSecret()));
     }
 
     @Test

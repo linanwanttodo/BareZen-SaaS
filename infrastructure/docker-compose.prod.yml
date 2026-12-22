@@ -91,6 +91,7 @@ services:
   webhook-service:
     environment:
       <<: *prod-env
+      BAREZEN_WEBHOOK_SECRET_ENCRYPTION_KEY: ${BAREZEN_WEBHOOK_SECRET_ENCRYPTION_KEY:?set in .env}
 
   notification-service:
     environment:

@@ -393,3 +393,4 @@
 | 197 | 197-gateway-rate-limit-fallback.md | fix: Redis 限流故障时退回内存限流 | 已提交 |
 | 198 | 198-multicurrency-stats-trends.md | feat: 统计与趋势按币种拆分 | 已提交 |
 | 199 | 199-billing-subscription-tenant-guards.md | fix: 账单与订阅资源补租户归属校验 | 已提交 |
+| 200 | 200-webhook-secret-encryption.md | feat: Webhook 端点密钥静态加密 | 已提交 |

@@ -47,15 +47,18 @@ public class WebhookService {
     private final WebhookDeliveryRepository deliveryRepository;
     private final WebhookDeliveryAttemptRepository attemptRepository;
     private final WebhookSender sender;
+    private final WebhookSecretCipher secretCipher;
 
     public WebhookService(WebhookEndpointRepository endpointRepository,
                           WebhookDeliveryRepository deliveryRepository,
                           WebhookDeliveryAttemptRepository attemptRepository,
-                          WebhookSender sender) {
+                          WebhookSender sender,
+                          WebhookSecretCipher secretCipher) {
         this.endpointRepository = endpointRepository;
         this.deliveryRepository = deliveryRepository;
         this.attemptRepository = attemptRepository;
         this.sender = sender;
+        this.secretCipher = secretCipher;
     }
 
     /**
@@ -76,7 +79,7 @@ public class WebhookService {
         endpoint.setId(UUID.randomUUID());
         endpoint.setTenantId(tenantId);
         endpoint.setUrl(url);
-        endpoint.setSecret(secret);
+        endpoint.setSecret(secretCipher.encrypt(secret));
         endpoint.setEvents(events);
         endpoint.setStatus(WebhookRules.ENDPOINT_ACTIVE);
         endpoint.setCreatedAt(now);
@@ -92,7 +95,7 @@ public class WebhookService {
     public List<EndpointView> listEndpoints(UUID tenantId) {
         UUID requiredTenantId = WebhookRules.requireId(tenantId, "tenantId", "租户 ID");
         return endpointRepository.findByTenantIdOrderByCreatedAtDesc(requiredTenantId).stream()
-                .map(WebhookService::toView)
+                .map(this::toView)
                 .toList();
     }
 
@@ -106,7 +109,7 @@ public class WebhookService {
         String secret = request == null || request.secret() == null || request.secret().isBlank()
                 ? generateSecret()
                 : WebhookRules.requireSecret(request.secret());
-        endpoint.setSecret(secret);
+        endpoint.setSecret(secretCipher.encrypt(secret));
         endpoint.setUpdatedAt(Instant.now());
         try {
             endpointRepository.saveAndFlush(endpoint);
@@ -258,7 +261,8 @@ public class WebhookService {
             throw deliveryConflict(requireDelivery(deliveryId).getStatus());
         }
 
-        EndpointTarget target = new EndpointTarget(endpoint.getUrl(), endpoint.getSecret(),
+        EndpointTarget target = new EndpointTarget(endpoint.getUrl(),
+                secretCipher.decrypt(endpoint.getSecret()),
                 delivery.getEventId(), delivery.getEventType(), delivery.getPayload());
         DeliveryResult result = sender.send(target);
 
@@ -427,9 +431,9 @@ public class WebhookService {
                 attempt.getError(), attempt.getCreatedAt());
     }
 
-    private static EndpointView toView(WebhookEndpointEntity endpoint) {
+    private EndpointView toView(WebhookEndpointEntity endpoint) {
         return new EndpointView(endpoint.getId(), endpoint.getTenantId(), endpoint.getUrl(),
-                WebhookRules.maskSecret(endpoint.getSecret()),
+                WebhookRules.maskSecret(secretCipher.decrypt(endpoint.getSecret())),
                 WebhookRules.splitEvents(endpoint.getEvents()), endpoint.getStatus(),
                 endpoint.getCreatedAt(), endpoint.getUpdatedAt());
     }

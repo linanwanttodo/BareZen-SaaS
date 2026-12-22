@@ -27,7 +27,7 @@ public class WebhookEndpointEntity {
     @Column(name = "url", nullable = false, length = 500)
     private String url;
 
-    @Column(name = "secret", nullable = false, length = 100)
+    @Column(name = "secret", nullable = false, length = 512)
     private String secret;
 
     @Column(name = "events", nullable = false, length = 500)
