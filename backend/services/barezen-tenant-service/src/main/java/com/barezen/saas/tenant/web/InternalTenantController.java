@@ -102,9 +102,13 @@ public class InternalTenantController {
 
     @PostMapping("/{id}/members")
     @RequiresPermission("TENANT.WRITE")
-    public ApiResponse<MemberView> addMember(@PathVariable String id,
-                                             @Valid @RequestBody AddMemberRequest request) {
-        return ApiResponse.ok(tenantService.addMember(parseTenantId(id), request));
+    public ApiResponse<MemberView> addMember(
+            @PathVariable String id,
+            @Valid @RequestBody AddMemberRequest request,
+            @RequestHeader(value = "X-BareZen-User-Id", required = false) String userId,
+            @RequestHeader(value = "X-BareZen-Roles", required = false) String roles) {
+        return ApiResponse.ok(tenantService.addMember(parseTenantId(id), request,
+                caller(userId, roles)));
     }
 
     @GetMapping("/{id}/members/{memberId}/membership")
@@ -124,19 +128,26 @@ public class InternalTenantController {
 
     @PatchMapping("/{id}/members/{memberId}/role")
     @RequiresPermission("TENANT.WRITE")
-    public ApiResponse<MemberView> changeMemberRole(@PathVariable String id,
-                                                   @PathVariable String memberId,
-                                                   @Valid @RequestBody
-                                                   ChangeMemberRoleRequest request) {
+    public ApiResponse<MemberView> changeMemberRole(
+            @PathVariable String id,
+            @PathVariable String memberId,
+            @Valid @RequestBody ChangeMemberRoleRequest request,
+            @RequestHeader(value = "X-BareZen-User-Id", required = false) String userId,
+            @RequestHeader(value = "X-BareZen-Roles", required = false) String roles) {
         return ApiResponse.ok(tenantService.changeMemberRole(parseTenantId(id),
-                parseTenantId(memberId), TenantRules.parseRole(request.role())));
+                parseTenantId(memberId), TenantRules.parseRole(request.role()),
+                caller(userId, roles)));
     }
 
     @DeleteMapping("/{id}/members/{memberId}")
     @RequiresPermission("TENANT.WRITE")
-    public ResponseEntity<Void> removeMember(@PathVariable String id,
-                                             @PathVariable String memberId) {
-        tenantService.removeMember(parseTenantId(id), parseTenantId(memberId));
+    public ResponseEntity<Void> removeMember(
+            @PathVariable String id,
+            @PathVariable String memberId,
+            @RequestHeader(value = "X-BareZen-User-Id", required = false) String userId,
+            @RequestHeader(value = "X-BareZen-Roles", required = false) String roles) {
+        tenantService.removeMember(parseTenantId(id), parseTenantId(memberId),
+                caller(userId, roles));
         return ResponseEntity.noContent().build();
     }
 
@@ -206,6 +217,25 @@ public class InternalTenantController {
             throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
                     "请求参数不合法", Map.of(field, "标识格式不正确"));
         }
+    }
+
+    private static com.barezen.saas.tenant.tenant.TenantCaller caller(String userId,
+                                                                     String roles) {
+        return new com.barezen.saas.tenant.tenant.TenantCaller(
+                parseUserId(userId), hasPlatformAdminRole(roles));
+    }
+
+    private static boolean hasPlatformAdminRole(String roles) {
+        if (roles == null || roles.isBlank()) {
+            return false;
+        }
+        for (String role : roles.split(",")) {
+            String normalized = role.trim().toUpperCase(java.util.Locale.ROOT);
+            if ("ADMIN".equals(normalized) || "PLATFORM_ADMIN".equals(normalized)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static UUID parseUserId(String rawId) {

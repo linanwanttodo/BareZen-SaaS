@@ -1,6 +1,7 @@
 package com.barezen.saas.tenant.member;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -10,6 +11,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface TenantMemberRepository extends JpaRepository<TenantMemberEntity, UUID> {
 
     List<TenantMemberEntity> findByTenantIdOrderByCreatedAtAsc(UUID tenantId);
+
+    Optional<TenantMemberEntity> findByTenantIdAndUserId(UUID tenantId, UUID userId);
 
     boolean existsByTenantIdAndUserId(UUID tenantId, UUID userId);
 

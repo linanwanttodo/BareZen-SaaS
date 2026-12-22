@@ -137,15 +137,22 @@ public class TenantService {
 
     /**
      * 添加租户成员。同一租户下重复用户返回冲突。
+     *
+     * <p>只有平台管理员或本租户 ACTIVE 的 OWNER/ADMIN 可以添加成员；
+     * 添加 OWNER 只允许平台管理员或 OWNER 操作。</p>
      */
     @Transactional
-    public MemberView addMember(UUID tenantId, AddMemberRequest request) {
+    public MemberView addMember(UUID tenantId, AddMemberRequest request, TenantCaller caller) {
         requireTenant(tenantId);
+        TenantMemberEntity actor = requireMemberManager(tenantId, caller);
         if (request.userId() == null) {
             throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
                     INVALID_ARGUMENT_MESSAGE, Map.of("userId", "用户 ID 不能为空"));
         }
         MemberRole role = TenantRules.parseRole(request.role());
+        if (role == MemberRole.OWNER && !isOwnerActor(actor, caller)) {
+            throw memberForbidden();
+        }
         if (!identityUserClient.exists(request.userId())) {
             throw new BareZenException(CommonErrorCode.NOT_FOUND,
                     "用户不存在", Map.of("userId", "身份服务中不存在该用户"));
@@ -171,11 +178,19 @@ public class TenantService {
     }
 
     /**
-     * 调整成员角色。
+     * 调整成员角色。只有平台管理员或本租户 OWNER/ADMIN 可以操作；
+     * 授予 OWNER 或降级现有 OWNER 只允许平台管理员或 OWNER。
      */
     @Transactional
-    public MemberView changeMemberRole(UUID tenantId, UUID memberId, MemberRole role) {
+    public MemberView changeMemberRole(UUID tenantId, UUID memberId, MemberRole role,
+                                       TenantCaller caller) {
+        TenantMemberEntity actor = requireMemberManager(tenantId, caller);
         TenantMemberEntity member = requireMember(tenantId, memberId);
+        boolean ownerActor = isOwnerActor(actor, caller);
+        if ((role == MemberRole.OWNER || member.getRole() == MemberRole.OWNER)
+                && !ownerActor) {
+            throw memberForbidden();
+        }
         if (member.getRole() == MemberRole.OWNER && role != MemberRole.OWNER) {
             if (countOwners(tenantId) <= 1) {
                 throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
@@ -188,17 +203,51 @@ public class TenantService {
     }
 
     /**
-     * 移除成员。
+     * 移除成员。只有平台管理员或本租户 OWNER/ADMIN 可以操作；
+     * 移除 OWNER 只允许平台管理员或 OWNER。
      */
     @Transactional
-    public void removeMember(UUID tenantId, UUID memberId) {
+    public void removeMember(UUID tenantId, UUID memberId, TenantCaller caller) {
+        TenantMemberEntity actor = requireMemberManager(tenantId, caller);
         TenantMemberEntity member = requireMember(tenantId, memberId);
+        if (member.getRole() == MemberRole.OWNER && !isOwnerActor(actor, caller)) {
+            throw memberForbidden();
+        }
         if (member.getRole() == MemberRole.OWNER && countOwners(tenantId) <= 1) {
             throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
                     INVALID_ARGUMENT_MESSAGE,
                     Map.of("memberId", "租户必须保留一名 OWNER"));
         }
         memberRepository.delete(member);
+    }
+
+    private TenantMemberEntity requireMemberManager(UUID tenantId, TenantCaller caller) {
+        if (caller == null || caller.userId() == null) {
+            throw new BareZenException(CommonErrorCode.UNAUTHORIZED,
+                    "未认证或认证已失效", Map.of("userId", "缺少有效的调用者身份"));
+        }
+        if (caller.platformAdmin()) {
+            return null;
+        }
+        TenantMemberEntity actor = memberRepository
+                .findByTenantIdAndUserId(tenantId, caller.userId())
+                .orElseThrow(TenantService::memberForbidden);
+        if (actor.getStatus() != MemberStatus.ACTIVE
+                || (actor.getRole() != MemberRole.OWNER
+                        && actor.getRole() != MemberRole.ADMIN)) {
+            throw memberForbidden();
+        }
+        return actor;
+    }
+
+    private static boolean isOwnerActor(TenantMemberEntity actor, TenantCaller caller) {
+        return caller.platformAdmin()
+                || (actor != null && actor.getRole() == MemberRole.OWNER);
+    }
+
+    private static BareZenException memberForbidden() {
+        return new BareZenException(CommonErrorCode.FORBIDDEN,
+                "无权管理租户成员", Map.of("role", "只有 OWNER 或 ADMIN 可以管理租户成员"));
     }
 
     private TenantMemberEntity requireMember(UUID tenantId, UUID memberId) {

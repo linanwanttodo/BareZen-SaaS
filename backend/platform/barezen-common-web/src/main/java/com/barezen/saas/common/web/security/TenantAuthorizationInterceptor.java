@@ -18,9 +18,11 @@ import org.springframework.web.util.UriTemplate;
 /**
  * 租户级授权拦截器。
  *
- * <p>平台管理员角色（ADMIN / PLATFORM_ADMIN）可以访问任意租户；其他调用者只能
- * 访问自己所属的租户。租户标识按优先级取自查询参数 {@code tenantId}、请求体中的
- * {@code tenantId} 字段与路径变量 {@code id}（仅租户服务自身路径）。</p>
+ * <p>平台管理员角色（全局角色 ADMIN / PLATFORM_ADMIN）可以访问任意租户；
+ * 租户成员角色 OWNER / ADMIN 只在租户服务内部用于成员管理，不等同于全局 ADMIN，
+ * 也不赋予跨租户访问权。其他调用者只能访问自己所属的租户。租户标识按优先级取自
+ * 查询参数 {@code tenantId}、请求体中的 {@code tenantId} 字段与路径变量
+ * {@code id}（仅租户服务自身路径）。</p>
  *
  * <p>租户归属由调用方通过 {@link TenantMembershipResolver} 提供：实现方可以调用
  * 租户服务的成员接口，也可以在本地库直接查询。没有实现方时按禁用处理，

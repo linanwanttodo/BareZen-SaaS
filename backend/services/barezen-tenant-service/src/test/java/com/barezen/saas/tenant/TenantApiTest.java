@@ -229,7 +229,8 @@ class TenantApiTest {
         String tenantId = createTenant("Members Tenant");
         String userId = UUID.randomUUID().toString();
 
-        HttpResponse<String> response = post("/internal-api/v1/tenants/" + tenantId + "/members",
+        HttpResponse<String> response = postAsPlatformAdmin(
+                "/internal-api/v1/tenants/" + tenantId + "/members",
                 MAPPER.writeValueAsString(Map.of("userId", userId, "role", "ADMIN")));
 
         assertEquals(200, response.statusCode(), response.body());
@@ -252,7 +253,8 @@ class TenantApiTest {
         String tenantId = createTenant("Missing Member Tenant");
         String userId = MISSING_USER_ID;
 
-        HttpResponse<String> response = post("/internal-api/v1/tenants/" + tenantId + "/members",
+        HttpResponse<String> response = postAsPlatformAdmin(
+                "/internal-api/v1/tenants/" + tenantId + "/members",
                 MAPPER.writeValueAsString(Map.of("userId", userId, "role", "MEMBER")));
 
         assertEquals(404, response.statusCode(), response.body());
@@ -265,7 +267,8 @@ class TenantApiTest {
     void addMemberWithUnreachableIdentityServiceReturnsServiceUnavailable() throws Exception {
         String tenantId = createTenant("Identity Down Tenant");
 
-        HttpResponse<String> response = post("/internal-api/v1/tenants/" + tenantId + "/members",
+        HttpResponse<String> response = postAsPlatformAdmin(
+                "/internal-api/v1/tenants/" + tenantId + "/members",
                 MAPPER.writeValueAsString(Map.of("userId", FAIL_USER_ID, "role", "MEMBER")));
 
         assertEquals(503, response.statusCode(), response.body());
@@ -278,10 +281,10 @@ class TenantApiTest {
         String demotedUser = UUID.randomUUID().toString();
         String keptOwner = UUID.randomUUID().toString();
 
-        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/members",
+        assertEquals(200, postAsPlatformAdmin("/internal-api/v1/tenants/" + tenantId + "/members",
                 MAPPER.writeValueAsString(Map.of("userId", keptOwner, "role", "OWNER")))
                 .statusCode());
-        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/members",
+        assertEquals(200, postAsPlatformAdmin("/internal-api/v1/tenants/" + tenantId + "/members",
                 MAPPER.writeValueAsString(Map.of("userId", demotedUser, "role", "OWNER")))
                 .statusCode());
 
@@ -291,14 +294,16 @@ class TenantApiTest {
                 .findFirst().orElseThrow();
         String memberId = (String) member.get("id");
 
-        HttpResponse<String> changed = patch(
+        HttpResponse<String> changed = patchAs(
                 "/internal-api/v1/tenants/" + tenantId + "/members/" + memberId + "/role",
-                MAPPER.writeValueAsString(Map.of("role", "MEMBER")));
+                MAPPER.writeValueAsString(Map.of("role", "MEMBER")),
+                UUID.fromString(keptOwner));
         assertEquals(200, changed.statusCode(), changed.body());
         assertEquals("MEMBER", dataOf(changed.body()).get("role"));
 
-        HttpResponse<String> removed = delete(
-                "/internal-api/v1/tenants/" + tenantId + "/members/" + memberId);
+        HttpResponse<String> removed = deleteAs(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + memberId,
+                UUID.fromString(keptOwner));
         assertEquals(204, removed.statusCode(), removed.body());
 
         List<Map<String, Object>> remaining = dataListOf(
@@ -312,7 +317,7 @@ class TenantApiTest {
     void keepsAtLeastOneOwner() throws Exception {
         String tenantId = createTenant("Last Owner Tenant");
         String ownerUser = UUID.randomUUID().toString();
-        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/members",
+        assertEquals(200, postAsPlatformAdmin("/internal-api/v1/tenants/" + tenantId + "/members",
                 MAPPER.writeValueAsString(Map.of("userId", ownerUser, "role", "OWNER")))
                 .statusCode());
 
@@ -320,23 +325,106 @@ class TenantApiTest {
                 get("/internal-api/v1/tenants/" + tenantId + "/members").body()).get(0);
         String memberId = (String) member.get("id");
 
-        HttpResponse<String> changed = patch(
+        HttpResponse<String> changed = patchAs(
                 "/internal-api/v1/tenants/" + tenantId + "/members/" + memberId + "/role",
-                MAPPER.writeValueAsString(Map.of("role", "MEMBER")));
+                MAPPER.writeValueAsString(Map.of("role", "MEMBER")),
+                UUID.fromString(ownerUser));
         assertEquals(400, changed.statusCode(), changed.body());
         assertEquals("COMMON_INVALID_ARGUMENT", errorOf(changed.body()).get("code"));
 
-        HttpResponse<String> removed = delete(
-                "/internal-api/v1/tenants/" + tenantId + "/members/" + memberId);
+        HttpResponse<String> removed = deleteAs(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + memberId,
+                UUID.fromString(ownerUser));
         assertEquals(400, removed.statusCode(), removed.body());
         assertEquals("COMMON_INVALID_ARGUMENT", errorOf(removed.body()).get("code"));
+    }
+
+    @Test
+    void memberRoleIsRequiredForMemberManagement() throws Exception {
+        String tenantId = createTenant("Role Enforced Tenant");
+        UUID ownerUser = UUID.randomUUID();
+        UUID memberUser = UUID.randomUUID();
+        UUID adminUser = UUID.randomUUID();
+        assertEquals(200, postAsPlatformAdmin("/internal-api/v1/tenants/" + tenantId + "/members",
+                MAPPER.writeValueAsString(Map.of(
+                        "userId", ownerUser.toString(), "role", "OWNER"))).statusCode());
+        assertEquals(200, postAsPlatformAdmin("/internal-api/v1/tenants/" + tenantId + "/members",
+                MAPPER.writeValueAsString(Map.of(
+                        "userId", memberUser.toString(), "role", "MEMBER"))).statusCode());
+        assertEquals(200, postAsPlatformAdmin("/internal-api/v1/tenants/" + tenantId + "/members",
+                MAPPER.writeValueAsString(Map.of(
+                        "userId", adminUser.toString(), "role", "ADMIN"))).statusCode());
+        Map<String, Object> ownerMember = dataListOf(
+                get("/internal-api/v1/tenants/" + tenantId + "/members").body()).stream()
+                .filter(item -> ownerUser.toString().equals(item.get("userId")))
+                .findFirst().orElseThrow();
+        String ownerMemberId = (String) ownerMember.get("id");
+        Map<String, Object> plainMember = dataListOf(
+                get("/internal-api/v1/tenants/" + tenantId + "/members").body()).stream()
+                .filter(item -> memberUser.toString().equals(item.get("userId")))
+                .findFirst().orElseThrow();
+        String plainMemberId = (String) plainMember.get("id");
+
+        HttpResponse<String> demoteByMember = patchAs(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + ownerMemberId + "/role",
+                MAPPER.writeValueAsString(Map.of("role", "MEMBER")), memberUser);
+        HttpResponse<String> removeByMember = deleteAs(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + ownerMemberId,
+                memberUser);
+        HttpResponse<String> promoteByMember = patchAs(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + plainMemberId + "/role",
+                MAPPER.writeValueAsString(Map.of("role", "OWNER")), memberUser);
+        HttpResponse<String> demoteOwnerByAdmin = patchAs(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + ownerMemberId + "/role",
+                MAPPER.writeValueAsString(Map.of("role", "MEMBER")), adminUser);
+        HttpResponse<String> removeOwnerByAdmin = deleteAs(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + ownerMemberId,
+                adminUser);
+
+        assertEquals(403, demoteByMember.statusCode(), demoteByMember.body());
+        assertEquals("COMMON_FORBIDDEN", errorOf(demoteByMember.body()).get("code"));
+        assertEquals(403, removeByMember.statusCode(), removeByMember.body());
+        assertEquals(403, promoteByMember.statusCode(), promoteByMember.body());
+        assertEquals(403, demoteOwnerByAdmin.statusCode(), demoteOwnerByAdmin.body());
+        assertEquals(403, removeOwnerByAdmin.statusCode(), removeOwnerByAdmin.body());
+
+        HttpResponse<String> promoteByAdmin = patchAs(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + plainMemberId + "/role",
+                MAPPER.writeValueAsString(Map.of("role", "ADMIN")), adminUser);
+        assertEquals(200, promoteByAdmin.statusCode(), promoteByAdmin.body());
+        assertEquals("ADMIN", dataOf(promoteByAdmin.body()).get("role"));
+    }
+
+    @Test
+    void memberManagementRequiresCallerIdentity() throws Exception {
+        String tenantId = createTenant("Missing Caller Tenant");
+        UUID ownerUser = UUID.randomUUID();
+        assertEquals(200, postAsPlatformAdmin("/internal-api/v1/tenants/" + tenantId + "/members",
+                MAPPER.writeValueAsString(Map.of(
+                        "userId", ownerUser.toString(), "role", "OWNER"))).statusCode());
+        String ownerMemberId = (String) dataListOf(
+                get("/internal-api/v1/tenants/" + tenantId + "/members").body())
+                .get(0).get("id");
+
+        HttpResponse<String> add = post("/internal-api/v1/tenants/" + tenantId + "/members",
+                MAPPER.writeValueAsString(Map.of(
+                        "userId", UUID.randomUUID().toString(), "role", "MEMBER")));
+        HttpResponse<String> change = patch(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + ownerMemberId + "/role",
+                MAPPER.writeValueAsString(Map.of("role", "MEMBER")));
+        HttpResponse<String> remove = delete(
+                "/internal-api/v1/tenants/" + tenantId + "/members/" + ownerMemberId);
+
+        assertEquals(401, add.statusCode(), add.body());
+        assertEquals(401, change.statusCode(), change.body());
+        assertEquals(401, remove.statusCode(), remove.body());
     }
 
     @Test
     void listsTenantsForCurrentUser() throws Exception {
         UUID userId = UUID.randomUUID();
         String tenantId = createTenant("My Tenant");
-        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/members",
+        assertEquals(200, postAsPlatformAdmin("/internal-api/v1/tenants/" + tenantId + "/members",
                 MAPPER.writeValueAsString(Map.of("userId", userId.toString(), "role", "MEMBER")))
                 .statusCode());
         String otherTenant = createTenant("Other Tenant");
@@ -368,10 +456,11 @@ class TenantApiTest {
         String tenantId = createTenant("Duplicate Member Tenant");
         String userId = UUID.randomUUID().toString();
         String body = MAPPER.writeValueAsString(Map.of("userId", userId, "role", "MEMBER"));
-        assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/members",
+        assertEquals(200, postAsPlatformAdmin("/internal-api/v1/tenants/" + tenantId + "/members",
                 body).statusCode());
 
-        HttpResponse<String> second = post("/internal-api/v1/tenants/" + tenantId + "/members", body);
+        HttpResponse<String> second = postAsPlatformAdmin(
+                "/internal-api/v1/tenants/" + tenantId + "/members", body);
 
         assertEquals(409, second.statusCode(), second.body());
         Map<String, Object> error = errorOf(second.body());
@@ -383,7 +472,8 @@ class TenantApiTest {
     void invalidRoleReturnsInvalidArgument() throws Exception {
         String tenantId = createTenant("Invalid Role Tenant");
 
-        HttpResponse<String> response = post("/internal-api/v1/tenants/" + tenantId + "/members",
+        HttpResponse<String> response = postAsPlatformAdmin(
+                "/internal-api/v1/tenants/" + tenantId + "/members",
                 MAPPER.writeValueAsString(Map.of(
                         "userId", UUID.randomUUID().toString(), "role", "SUPERADMIN")));
 
@@ -457,7 +547,7 @@ class TenantApiTest {
         String missingTenantId = UUID.randomUUID().toString();
 
         HttpResponse<String> byId = get("/internal-api/v1/tenants/" + missingTenantId);
-        HttpResponse<String> addMember = post(
+        HttpResponse<String> addMember = postAsPlatformAdmin(
                 "/internal-api/v1/tenants/" + missingTenantId + "/members",
                 MAPPER.writeValueAsString(Map.of(
                         "userId", UUID.randomUUID().toString(), "role", "MEMBER")));
@@ -543,12 +633,37 @@ class TenantApiTest {
 
     private HttpResponse<String> request(String method, String path, String body)
             throws Exception {
+        return request(method, path, body, null, null);
+    }
+
+    private HttpResponse<String> request(String method, String path, String body,
+                                         UUID userId, String roles) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create("http://127.0.0.1:" + serverPort + path))
                 .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json");
+        if (userId != null) {
+            builder.header("X-BareZen-User-Id", userId.toString());
+        }
+        if (roles != null) {
+            builder.header("X-BareZen-Roles", roles);
+        }
         builder.method(method, HttpRequest.BodyPublishers.ofString(body));
         return httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> postAsPlatformAdmin(String path, String body)
+            throws Exception {
+        return request("POST", path, body, UUID.randomUUID(), "ADMIN");
+    }
+
+    private HttpResponse<String> patchAs(String path, String body, UUID userId)
+            throws Exception {
+        return request("PATCH", path, body, userId, null);
+    }
+
+    private HttpResponse<String> deleteAs(String path, UUID userId) throws Exception {
+        return request("DELETE", path, "", userId, null);
     }
 
     private HttpResponse<String> patch(String path, String body) throws Exception {
