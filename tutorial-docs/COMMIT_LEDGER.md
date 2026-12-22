@@ -381,3 +381,4 @@
 | 185 | 185-migration-postgres-its.md | test: 账单支付订阅补 PostgreSQL 迁移集成测试 | 已提交 |
 | 186 | 186-refund-concurrency-it.md | test: 退款预占补 PostgreSQL 并发集成测试 | 已提交 |
 | 187 | 187-billing-finalize-concurrency-it.md | test: 账单定稿补 PostgreSQL 并发集成测试 | 已提交 |
+| 188 | 188-outbox-claim-concurrency-it.md | test: Outbox 认领补 PostgreSQL 并发集成测试 | 已提交 |

@@ -224,6 +224,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 185 | [185-migration-postgres-its.md](185-migration-postgres-its.md) | 账单支付订阅补 PostgreSQL 迁移集成测试 | 已提交 |
 | 186 | [186-refund-concurrency-it.md](186-refund-concurrency-it.md) | 退款预占补 PostgreSQL 并发集成测试 | 已提交 |
 | 187 | [187-billing-finalize-concurrency-it.md](187-billing-finalize-concurrency-it.md) | 账单定稿补 PostgreSQL 并发集成测试 | 已提交 |
+| 188 | [188-outbox-claim-concurrency-it.md](188-outbox-claim-concurrency-it.md) | Outbox 认领补 PostgreSQL 并发集成测试 | 已提交 |
 
 ## 4. 教程结构
 
