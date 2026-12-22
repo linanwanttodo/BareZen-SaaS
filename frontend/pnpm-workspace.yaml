@@ -2,6 +2,10 @@ packages:
   - "apps/*"
   - "packages/*"
 
+# 统一 Vite 版本，避免 vitepress 内嵌旧版命中漏洞通告
+overrides:
+  vite: 6.4.6
+
 # 允许构建脚本：Vite 依赖 esbuild，Scalar 依赖 vue-demi
 allowBuilds:
   esbuild: true
