@@ -207,26 +207,37 @@ public class CheckoutService {
     /**
      * 补偿对账：渠道回调已把支付记为成功、但买家没有回到结账页完成会话时补建订阅。
      *
-     * <p>只扫描已过期且仍为 OPEN 的会话，避免与正在进行的结账竞争；
-     * 单条失败只记录日志，留给下一轮或人工处理。</p>
+     * <p>先把超出 7 天对账窗口的过期 OPEN 会话关闭为 EXPIRED，再按
+     * (expiresAt, id) 游标逐批扫描窗口内的过期 OPEN 会话，旧弃单不会阻塞后续
+     * 可补会话；单条失败只记录日志，留给下一轮或人工处理。</p>
      */
     public int reconcilePaidSessions() {
-        List<CheckoutSessionView> sessions = subscriptionService
-                .findExpiredOpenCheckoutSessions(Instant.now().minus(RECONCILE_WINDOW),
-                        RECONCILE_BATCH_SIZE);
+        Instant windowStart = Instant.now().minus(RECONCILE_WINDOW);
+        subscriptionService.expireOldOpenCheckoutSessions(windowStart);
         int completed = 0;
-        for (CheckoutSessionView session : sessions) {
-            try {
-                if (reconcileSession(session)) {
-                    completed++;
-                }
-            } catch (RuntimeException exception) {
-                log.warn("结账会话补偿对账失败: sessionId={}", session.id(), exception);
+        Instant cursorExpiresAt = Instant.EPOCH;
+        UUID cursorId = new UUID(0L, 0L);
+        while (true) {
+            List<CheckoutSessionView> sessions = subscriptionService
+                    .findExpiredOpenCheckoutSessions(windowStart, cursorExpiresAt, cursorId,
+                            RECONCILE_BATCH_SIZE);
+            if (sessions.isEmpty()) {
+                break;
             }
-        }
-        if (completed > 0 && sessions.size() >= RECONCILE_BATCH_SIZE) {
-            // 本轮有会话完成且扫描窗口已满，可能有后续可补会话还没轮到：继续下一轮
-            completed += reconcilePaidSessions();
+            for (CheckoutSessionView session : sessions) {
+                cursorExpiresAt = session.expiresAt();
+                cursorId = session.id();
+                try {
+                    if (reconcileSession(session)) {
+                        completed++;
+                    }
+                } catch (RuntimeException exception) {
+                    log.warn("结账会话补偿对账失败: sessionId={}", session.id(), exception);
+                }
+            }
+            if (sessions.size() < RECONCILE_BATCH_SIZE) {
+                break;
+            }
         }
         return completed;
     }

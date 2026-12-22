@@ -242,18 +242,31 @@ public class SubscriptionService {
     }
 
     /**
-     * 已过期但未完成的结账会话，供支付成功后的补偿对账。
+     * 已过期但未完成的结账会话，按 (expiresAt, id) 游标分批读取，供支付成功后的补偿对账。
      */
     @Transactional(readOnly = true)
-    public List<CheckoutSessionView> findExpiredOpenCheckoutSessions(Instant createdAfter, int limit) {
+    public List<CheckoutSessionView> findExpiredOpenCheckoutSessions(
+            Instant createdAfter, Instant afterExpiresAt, UUID afterId, int limit) {
         Instant threshold = createdAfter == null ? Instant.EPOCH : createdAfter;
+        Instant cursorExpiresAt = afterExpiresAt == null ? Instant.EPOCH : afterExpiresAt;
+        UUID cursorId = afterId == null ? new UUID(0L, 0L) : afterId;
         int size = limit < 1 ? 20 : Math.min(limit, 200);
         return checkoutSessionRepository
-                .findExpiredOpenSessions(CheckoutSessionStatus.OPEN, Instant.now(), threshold,
-                        PageRequest.of(0, size))
+                .findExpiredOpenSessionsAfter(CheckoutSessionStatus.OPEN, Instant.now(), threshold,
+                        cursorExpiresAt, cursorId, PageRequest.of(0, size))
                 .stream()
                 .map(SubscriptionService::toView)
                 .toList();
+    }
+
+    /**
+     * 关闭超出对账窗口的过期 OPEN 结账会话。
+     */
+    @Transactional
+    public int expireOldOpenCheckoutSessions(Instant expiresBefore) {
+        Instant cutoff = expiresBefore == null ? Instant.now() : expiresBefore;
+        return checkoutSessionRepository.expireOpenSessionsBefore(
+                CheckoutSessionStatus.OPEN, CheckoutSessionStatus.EXPIRED, cutoff);
     }
 
     /**

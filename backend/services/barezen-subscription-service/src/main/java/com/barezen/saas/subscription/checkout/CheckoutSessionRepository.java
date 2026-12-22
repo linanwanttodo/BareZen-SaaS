@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -24,13 +25,28 @@ public interface CheckoutSessionRepository extends JpaRepository<CheckoutSession
     Optional<CheckoutSessionEntity> findByIdForUpdate(@Param("id") UUID id);
 
     /**
-     * 已过期且未完成的结账会话，供支付成功后的补偿对账。
+     * 已过期且未完成的结账会话，按 (expires_at, id) 有序游标分批读取。
      */
     @Query("select s from CheckoutSessionEntity s "
             + "where s.status = :status and s.expiresAt < :now and s.createdAt > :createdAfter "
-            + "order by s.expiresAt asc")
-    List<CheckoutSessionEntity> findExpiredOpenSessions(@Param("status") CheckoutSessionStatus status,
-                                                        @Param("now") Instant now,
-                                                        @Param("createdAfter") Instant createdAfter,
-                                                        Pageable pageable);
+            + "and (s.expiresAt > :afterExpiresAt "
+            + "or (s.expiresAt = :afterExpiresAt and s.id > :afterId)) "
+            + "order by s.expiresAt asc, s.id asc")
+    List<CheckoutSessionEntity> findExpiredOpenSessionsAfter(
+            @Param("status") CheckoutSessionStatus status,
+            @Param("now") Instant now,
+            @Param("createdAfter") Instant createdAfter,
+            @Param("afterExpiresAt") Instant afterExpiresAt,
+            @Param("afterId") UUID afterId,
+            Pageable pageable);
+
+    /**
+     * 把超出对账窗口的过期 OPEN 会话关闭为 EXPIRED，避免弃单长期占用扫描。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update CheckoutSessionEntity s set s.status = :expired "
+            + "where s.status = :open and s.expiresAt < :cutoff")
+    int expireOpenSessionsBefore(@Param("open") CheckoutSessionStatus open,
+                                 @Param("expired") CheckoutSessionStatus expired,
+                                 @Param("cutoff") Instant cutoff);
 }

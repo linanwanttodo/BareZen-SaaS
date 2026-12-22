@@ -368,3 +368,4 @@
 | 172 | 172-scheduling-pool.md | fix: 业务服务配置独立调度线程池 | 已提交 |
 | 173 | 173-task-lock-flyway.md | fix: 任务锁表迁入 Flyway 并上报故障 | 已提交 |
 | 174 | 174-task-lock-renewal.md | fix: 定时任务锁执行期间续租 | 已提交 |
+| 175 | 175-checkout-reconcile-cursor.md | fix: 结账对账改为游标分页并关闭超窗弃单 | 已提交 |

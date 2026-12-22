@@ -22,6 +22,7 @@ import com.barezen.saas.subscription.web.CheckoutSessionView;
 import com.barezen.saas.subscription.web.CompleteCheckoutSessionRequest;
 import com.barezen.saas.subscription.web.SubscriptionView;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,7 +52,7 @@ class CheckoutReconciliationTest {
     void completesExpiredSessionWhenPaymentSucceeded() {
         CheckoutSessionView session = session();
         UUID paymentIntentId = UUID.randomUUID();
-        when(subscriptionService.findExpiredOpenCheckoutSessions(any(), anyInt()))
+        when(subscriptionService.findExpiredOpenCheckoutSessions(any(), any(), any(), anyInt()))
                 .thenReturn(List.of(session));
         when(paymentClient.findByIdempotencyKey(eq(session.tenantId()), eq("checkout-" + session.id())))
                 .thenReturn(Optional.of(intent(paymentIntentId, "SUCCEEDED")));
@@ -73,7 +74,7 @@ class CheckoutReconciliationTest {
     @Test
     void skipsSessionWithoutSuccessfulPayment() {
         CheckoutSessionView session = session();
-        when(subscriptionService.findExpiredOpenCheckoutSessions(any(), anyInt()))
+        when(subscriptionService.findExpiredOpenCheckoutSessions(any(), any(), any(), anyInt()))
                 .thenReturn(List.of(session));
         when(paymentClient.findByIdempotencyKey(any(), anyString()))
                 .thenReturn(Optional.of(intent(UUID.randomUUID(), "REQUIRES_CONFIRMATION")));
@@ -87,7 +88,7 @@ class CheckoutReconciliationTest {
     @Test
     void skipsSessionThatAlreadyHasSubscription() {
         CheckoutSessionView session = session();
-        when(subscriptionService.findExpiredOpenCheckoutSessions(any(), anyInt()))
+        when(subscriptionService.findExpiredOpenCheckoutSessions(any(), any(), any(), anyInt()))
                 .thenReturn(List.of(session));
         when(paymentClient.findByIdempotencyKey(any(), anyString()))
                 .thenReturn(Optional.of(intent(UUID.randomUUID(), "SUCCEEDED")));
@@ -104,7 +105,7 @@ class CheckoutReconciliationTest {
     void keepsOtherSessionsRunningWhenCatalogUnavailable() {
         CheckoutSessionView first = session();
         CheckoutSessionView second = session();
-        when(subscriptionService.findExpiredOpenCheckoutSessions(any(), anyInt()))
+        when(subscriptionService.findExpiredOpenCheckoutSessions(any(), any(), any(), anyInt()))
                 .thenReturn(List.of(first, second));
         when(paymentClient.findByIdempotencyKey(any(), anyString()))
                 .thenReturn(Optional.of(intent(UUID.randomUUID(), "SUCCEEDED")));
@@ -126,8 +127,43 @@ class CheckoutReconciliationTest {
     }
 
     @Test
+    void scansBeyondFirstFullBatchOfAbandonedSessions() {
+        Instant base = Instant.now().minusSeconds(3600);
+        List<CheckoutSessionView> abandoned = new ArrayList<>();
+        for (int index = 0; index < 50; index++) {
+            abandoned.add(sessionAt(base.plusSeconds(index)));
+        }
+        CheckoutSessionView paid = sessionAt(base.plusSeconds(100));
+        UUID paymentIntentId = UUID.randomUUID();
+        CheckoutSessionView lastAbandoned = abandoned.get(49);
+
+        when(subscriptionService.findExpiredOpenCheckoutSessions(any(), eq(Instant.EPOCH),
+                eq(new UUID(0L, 0L)), eq(50))).thenReturn(abandoned);
+        when(subscriptionService.findExpiredOpenCheckoutSessions(any(),
+                eq(lastAbandoned.expiresAt()), eq(lastAbandoned.id()), eq(50)))
+                .thenReturn(List.of(paid));
+        when(paymentClient.findByIdempotencyKey(any(), anyString())).thenReturn(Optional.empty());
+        when(paymentClient.findByIdempotencyKey(eq(paid.tenantId()),
+                eq("checkout-" + paid.id())))
+                .thenReturn(Optional.of(intent(paymentIntentId, "SUCCEEDED")));
+        when(subscriptionService.findSubscriptionByCheckoutSessionId(paid.id()))
+                .thenReturn(Optional.empty());
+        when(catalogClient.findCheckoutDetail(any(), any(), any())).thenReturn(detail(paid));
+        SubscriptionView created = subscription(paid);
+        when(subscriptionService.completePaidCheckoutSession(eq(paid.id()),
+                any(CompleteCheckoutSessionRequest.class))).thenReturn(created);
+
+        assertEquals(1, checkoutService.reconcilePaidSessions());
+
+        verify(subscriptionService).expireOldOpenCheckoutSessions(any());
+        verify(subscriptionService).completePaidCheckoutSession(eq(paid.id()),
+                any(CompleteCheckoutSessionRequest.class));
+        verify(paymentClient).linkSubscription(paymentIntentId, created.id());
+    }
+
+    @Test
     void reportsZeroWhenNoExpiredSessions() {
-        when(subscriptionService.findExpiredOpenCheckoutSessions(any(), anyInt()))
+        when(subscriptionService.findExpiredOpenCheckoutSessions(any(), any(), any(), anyInt()))
                 .thenReturn(List.of());
 
         assertEquals(0, checkoutService.reconcilePaidSessions());
@@ -136,11 +172,15 @@ class CheckoutReconciliationTest {
     }
 
     private static CheckoutSessionView session() {
-        Instant now = Instant.now();
+        return sessionAt(Instant.now().minusSeconds(60));
+    }
+
+    private static CheckoutSessionView sessionAt(Instant expiresAt) {
+        Instant createdAt = expiresAt.minusSeconds(1800);
         return new CheckoutSessionView(UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "OPEN",
                 "https://example.com/success", "https://example.com/cancel",
-                now.minusSeconds(60), now.minusSeconds(1800), null, null);
+                expiresAt, createdAt, null, null);
     }
 
     private static PaymentIntent intent(UUID id, String status) {
