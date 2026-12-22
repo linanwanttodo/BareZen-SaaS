@@ -95,7 +95,7 @@ function refreshWithCoordination(apiBase: string): Promise<void> {
     if (adoptSharedRefresh(staleRefreshToken, startedAt)) {
       return;
     }
-    let outcome: "done" | "invalid" = "done";
+    let outcome: "done" | "invalid";
     try {
       outcome = await withTabLock(REFRESH_LOCK, async () => {
         if (generation !== startedAt) {

@@ -178,7 +178,7 @@ async function extractEnvelopeData<T>(
   response: Response,
   options: { allowNullData?: boolean } = {},
 ): Promise<T> {
-  let payload: ApiEnvelope<T> | null = null;
+  let payload: ApiEnvelope<T> | null;
   try {
     payload = (await response.json()) as ApiEnvelope<T>;
   } catch {

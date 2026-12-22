@@ -386,3 +386,4 @@
 | 190 | 190-webhook-exhausted-metrics-replay.md | feat: Webhook 耗尽投递增加指标告警与自动重放 | 已提交 |
 | 191 | 191-notification-dlq-replay.md | feat: 通知死信队列自动重放并增加积压告警 | 已提交 |
 | 192 | 192-frontend-multitab-refresh.md | fix: 前端多标签页续期协调并更新 401 重试令牌 | 已提交 |
+| 193 | 193-frontend-lint-ci.md | ci: 前端接入 ESLint 并纳入持续集成 | 已提交 |

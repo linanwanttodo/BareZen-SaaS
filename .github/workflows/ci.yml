@@ -84,6 +84,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: 依赖漏洞审计
         run: pnpm audit --audit-level=high
+      - name: 代码规范检查
+        run: pnpm lint
       - name: 类型检查
         run: pnpm typecheck
       - name: 构建

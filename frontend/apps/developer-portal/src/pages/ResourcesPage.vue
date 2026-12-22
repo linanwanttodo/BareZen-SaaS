@@ -8,7 +8,6 @@ import { computed, onMounted, ref } from "vue";
 import {
   getCustomers,
   getMeters,
-  getPlatformEnvironment,
   getSubscriptions,
   getUsageAggregate,
 } from "@barezen/api-client";
@@ -19,7 +18,7 @@ import type {
   TenantView,
 } from "@barezen/shared-types";
 import { StateBlock, StatusLabel } from "@barezen/ui";
-import { PlatformApiError, formatMinorAmount } from "@barezen/shared-utils";
+import { PlatformApiError } from "@barezen/shared-utils";
 import { readSession } from "@/auth";
 import { getMyTenants } from "@barezen/api-client";
 
