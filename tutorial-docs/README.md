@@ -217,6 +217,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 178 | [178-entitlement-consume-selection.md](178-entitlement-consume-selection.md) | 权益扣减明确订阅选择规则 | 已提交 |
 | 179 | [179-invoice-counter-race.md](179-invoice-counter-race.md) | 账单编号计数器并发初始化冲突 | 已提交 |
 | 180 | [180-gateway-throwable-redaction.md](180-gateway-throwable-redaction.md) | 网关日志异常堆栈同样脱敏 | 已提交 |
+| 181 | [181-membership-client-trace.md](181-membership-client-trace.md) | 租户成员校验客户端透传 traceparent | 已提交 |
 
 ## 4. 教程结构
 

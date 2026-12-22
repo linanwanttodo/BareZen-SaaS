@@ -374,3 +374,4 @@
 | 178 | 178-entitlement-consume-selection.md | fix: 权益扣减明确订阅选择规则 | 已提交 |
 | 179 | 179-invoice-counter-race.md | fix: 账单编号计数器并发初始化冲突 | 已提交 |
 | 180 | 180-gateway-throwable-redaction.md | fix: 网关日志异常堆栈同样脱敏 | 已提交 |
+| 181 | 181-membership-client-trace.md | fix: 租户成员校验客户端透传 traceparent | 已提交 |

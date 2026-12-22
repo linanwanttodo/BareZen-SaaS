@@ -2,6 +2,7 @@ package com.barezen.saas.common.web.security;
 
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
+import com.barezen.saas.common.web.TracePropagationInterceptor;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
@@ -31,7 +32,8 @@ public class TenantMembershipHttpClient implements TenantMembershipResolver {
         requestFactory.setReadTimeout(TIMEOUT);
         RestClient.Builder builder = RestClient.builder()
                 .baseUrl(baseUrl)
-                .requestFactory(requestFactory);
+                .requestFactory(requestFactory)
+                .requestInterceptor(new TracePropagationInterceptor());
         if (internalToken != null && !internalToken.isBlank()) {
             builder.defaultHeader(PermissionInterceptor.INTERNAL_TOKEN_HEADER,
                     internalToken.trim());

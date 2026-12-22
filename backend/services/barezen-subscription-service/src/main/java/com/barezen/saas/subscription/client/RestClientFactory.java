@@ -1,6 +1,6 @@
 package com.barezen.saas.subscription.client;
 
-import com.barezen.saas.common.web.MdcKeys;
+import com.barezen.saas.common.web.TracePropagationInterceptor;
 import com.barezen.saas.common.web.security.PermissionInterceptor;
 import java.time.Duration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -29,20 +29,7 @@ final class RestClientFactory {
         RestClient.Builder builder = RestClient.builder()
                 .baseUrl(baseUrl)
                 .requestFactory(requestFactory)
-                .requestInterceptor((request, body, execution) -> {
-                    // 透传当前请求的 trace 上下文，跨服务链路保持连续
-                    String traceId = org.slf4j.MDC.get(MdcKeys.TRACE_ID);
-                    String spanId = org.slf4j.MDC.get(MdcKeys.SPAN_ID);
-                    if (traceId != null && spanId != null) {
-                        request.getHeaders().set("traceparent",
-                                "00-" + traceId + "-" + spanId + "-01");
-                    }
-                    String requestId = org.slf4j.MDC.get(MdcKeys.REQUEST_ID);
-                    if (requestId != null) {
-                        request.getHeaders().set("X-Request-Id", requestId);
-                    }
-                    return execution.execute(request, body);
-                });
+                .requestInterceptor(new TracePropagationInterceptor());
         if (internalToken != null && !internalToken.isBlank()) {
             builder.defaultHeader(PermissionInterceptor.INTERNAL_TOKEN_HEADER,
                     internalToken.trim());
