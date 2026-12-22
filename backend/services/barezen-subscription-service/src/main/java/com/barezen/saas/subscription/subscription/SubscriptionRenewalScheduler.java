@@ -41,30 +41,27 @@ public class SubscriptionRenewalScheduler {
     @Scheduled(fixedDelayString = "${barezen.subscription.due-check-interval-ms:60000}",
             initialDelayString = "${barezen.subscription.due-check-initial-delay-ms:30000}")
     public void processDueSubscriptions() {
-        if (!taskLock.tryAcquire(TASK_NAME)) {
-            return;
-        }
-        try {
-            List<UUID> due = subscriptionService.findDueSubscriptionIds();
-            for (UUID subscriptionId : due) {
-                try {
-                    subscriptionService.processDueSubscription(subscriptionId);
-                } catch (RuntimeException exception) {
-                    log.error("订阅到期处理失败: subscriptionId={}", subscriptionId, exception);
+        taskLock.runIfAcquired(TASK_NAME, () -> {
+            try {
+                List<UUID> due = subscriptionService.findDueSubscriptionIds();
+                for (UUID subscriptionId : due) {
+                    try {
+                        subscriptionService.processDueSubscription(subscriptionId);
+                    } catch (RuntimeException exception) {
+                        log.error("订阅到期处理失败: subscriptionId={}", subscriptionId, exception);
+                    }
                 }
-            }
-            List<UUID> expirable = subscriptionService.findExpirableSubscriptionIds(gracePeriod);
-            for (UUID subscriptionId : expirable) {
-                try {
-                    subscriptionService.expireSubscription(subscriptionId);
-                } catch (RuntimeException exception) {
-                    log.error("订阅过期处理失败: subscriptionId={}", subscriptionId, exception);
+                List<UUID> expirable = subscriptionService.findExpirableSubscriptionIds(gracePeriod);
+                for (UUID subscriptionId : expirable) {
+                    try {
+                        subscriptionService.expireSubscription(subscriptionId);
+                    } catch (RuntimeException exception) {
+                        log.error("订阅过期处理失败: subscriptionId={}", subscriptionId, exception);
+                    }
                 }
+            } catch (RuntimeException exception) {
+                log.error("订阅到期扫描失败，等待下一轮", exception);
             }
-        } catch (RuntimeException exception) {
-            log.error("订阅到期扫描失败，等待下一轮", exception);
-        } finally {
-            taskLock.release(TASK_NAME);
-        }
+        });
     }
 }

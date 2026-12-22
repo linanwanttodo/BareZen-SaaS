@@ -25,7 +25,7 @@ import org.springframework.context.annotation.Bean;
 @ConditionalOnBean(DataSource.class)
 public class TaskLockConfiguration {
 
-    @Bean
+    @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
     public DatabaseTaskLock databaseTaskLock(
             DataSource dataSource,

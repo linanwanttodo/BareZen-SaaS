@@ -29,18 +29,15 @@ public class PaymentIntentExpiryScheduler {
     @Scheduled(fixedDelayString = "${barezen.payment.intent-expiry-interval-ms:300000}",
             initialDelayString = "${barezen.payment.intent-expiry-initial-delay-ms:60000}")
     public void expireDueIntents() {
-        if (!taskLock.tryAcquire(TASK_NAME)) {
-            return;
-        }
-        try {
-            int expired = paymentService.expireDueIntents();
-            if (expired > 0) {
-                log.info("已取消过期支付意图 {} 条", expired);
+        taskLock.runIfAcquired(TASK_NAME, () -> {
+            try {
+                int expired = paymentService.expireDueIntents();
+                if (expired > 0) {
+                    log.info("已取消过期支付意图 {} 条", expired);
+                }
+            } catch (RuntimeException exception) {
+                log.error("支付意图过期扫描失败，等待下一轮", exception);
             }
-        } catch (RuntimeException exception) {
-            log.error("支付意图过期扫描失败，等待下一轮", exception);
-        } finally {
-            taskLock.release(TASK_NAME);
-        }
+        });
     }
 }

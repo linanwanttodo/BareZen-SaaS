@@ -210,6 +210,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 171 | [171-event-cursor-transaction.md](171-event-cursor-transaction.md) | 订阅事件游标与业务处理同事务 | 已提交 |
 | 172 | [172-scheduling-pool.md](172-scheduling-pool.md) | 业务服务配置独立调度线程池 | 已提交 |
 | 173 | [173-task-lock-flyway.md](173-task-lock-flyway.md) | 任务锁表迁入 Flyway 并上报故障 | 已提交 |
+| 174 | [174-task-lock-renewal.md](174-task-lock-renewal.md) | 定时任务锁执行期间续租 | 已提交 |
 
 ## 4. 教程结构
 

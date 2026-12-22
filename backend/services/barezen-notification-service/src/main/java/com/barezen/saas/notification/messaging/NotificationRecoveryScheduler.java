@@ -32,22 +32,19 @@ public class NotificationRecoveryScheduler {
     @Scheduled(fixedDelayString = "${barezen.notification.recovery-interval-ms:60000}",
             initialDelayString = "${barezen.notification.recovery-initial-delay-ms:30000}")
     public void recoverStaleSending() {
-        if (!taskLock.tryAcquire(TASK_NAME)) {
-            return;
-        }
-        try {
-            int recovered = notificationService.recoverStaleSending();
-            if (recovered > 0) {
-                log.warn("回收超时的发送中通知 {} 条", recovered);
+        taskLock.runIfAcquired(TASK_NAME, () -> {
+            try {
+                int recovered = notificationService.recoverStaleSending();
+                if (recovered > 0) {
+                    log.warn("回收超时的发送中通知 {} 条", recovered);
+                }
+                int retried = notificationService.retryFailed();
+                if (retried > 0) {
+                    log.info("重试失败通知 {} 条", retried);
+                }
+            } catch (RuntimeException exception) {
+                log.error("通知状态回收失败，等待下一轮", exception);
             }
-            int retried = notificationService.retryFailed();
-            if (retried > 0) {
-                log.info("重试失败通知 {} 条", retried);
-            }
-        } catch (RuntimeException exception) {
-            log.error("通知状态回收失败，等待下一轮", exception);
-        } finally {
-            taskLock.release(TASK_NAME);
-        }
+        });
     }
 }

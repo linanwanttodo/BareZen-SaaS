@@ -33,22 +33,19 @@ public class WebhookRetryScheduler {
     @Scheduled(fixedDelayString = "${barezen.webhook.retry-interval-ms:5000}",
             initialDelayString = "${barezen.webhook.retry-initial-delay-ms:10000}")
     public void retryDueDeliveries() {
-        if (!taskLock.tryAcquire(TASK_NAME)) {
-            return;
-        }
-        try {
-            int recovered = webhookService.recoverStaleDeliveries();
-            if (recovered > 0) {
-                log.warn("回收超时的发送中投递 {} 条", recovered);
+        taskLock.runIfAcquired(TASK_NAME, () -> {
+            try {
+                int recovered = webhookService.recoverStaleDeliveries();
+                if (recovered > 0) {
+                    log.warn("回收超时的发送中投递 {} 条", recovered);
+                }
+                int attempted = webhookService.retryDueDeliveries();
+                if (attempted > 0) {
+                    log.info("本轮重试投递 {} 条", attempted);
+                }
+            } catch (RuntimeException exception) {
+                log.error("重试扫描失败，等待下一轮", exception);
             }
-            int attempted = webhookService.retryDueDeliveries();
-            if (attempted > 0) {
-                log.info("本轮重试投递 {} 条", attempted);
-            }
-        } catch (RuntimeException exception) {
-            log.error("重试扫描失败，等待下一轮", exception);
-        } finally {
-            taskLock.release(TASK_NAME);
-        }
+        });
     }
 }

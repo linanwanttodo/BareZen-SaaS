@@ -32,19 +32,16 @@ public class RefundRetryScheduler {
     @Scheduled(fixedDelayString = "${barezen.payment.refund-retry-interval-ms:60000}",
             initialDelayString = "${barezen.payment.refund-retry-initial-delay-ms:30000}")
     public void retryDueRefunds() {
-        if (!taskLock.tryAcquire(TASK_NAME)) {
-            return;
-        }
-        try {
-            int retried = refundRetryService.retryDueRefunds();
-            int reconciled = reconciliationService.reconcilePending();
-            if (retried > 0 || reconciled > 0) {
-                log.info("本轮退款处理: 重试 {} 条, 对账 {} 条", retried, reconciled);
+        taskLock.runIfAcquired(TASK_NAME, () -> {
+            try {
+                int retried = refundRetryService.retryDueRefunds();
+                int reconciled = reconciliationService.reconcilePending();
+                if (retried > 0 || reconciled > 0) {
+                    log.info("本轮退款处理: 重试 {} 条, 对账 {} 条", retried, reconciled);
+                }
+            } catch (RuntimeException exception) {
+                log.error("退款自动重试扫描失败，等待下一轮", exception);
             }
-        } catch (RuntimeException exception) {
-            log.error("退款自动重试扫描失败，等待下一轮", exception);
-        } finally {
-            taskLock.release(TASK_NAME);
-        }
+        });
     }
 }

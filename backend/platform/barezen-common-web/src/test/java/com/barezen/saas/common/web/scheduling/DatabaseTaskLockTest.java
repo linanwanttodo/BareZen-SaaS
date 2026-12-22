@@ -8,6 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.health.contributor.Status;
@@ -61,6 +67,61 @@ class DatabaseTaskLockTest {
         assertTrue(first.tryAcquire("webhook-retry"));
         Thread.sleep(80);
         assertTrue(second.tryAcquire("webhook-retry"));
+    }
+
+    @Test
+    void renewalKeepsLockForLongRunningTask() throws Exception {
+        DataSource dataSource = dataSource();
+        createTable(dataSource);
+        DatabaseTaskLock first = new DatabaseTaskLock(
+                dataSource, "instance-a", Duration.ofMillis(300), meterRegistry);
+        DatabaseTaskLock second = new DatabaseTaskLock(
+                dataSource, "instance-b", Duration.ofMillis(300), meterRegistry);
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch finish = new CountDownLatch(1);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<Boolean> running = executor.submit(() -> first.runIfAcquired(
+                    "renewal", () -> {
+                        started.countDown();
+                        try {
+                            finish.await(5, TimeUnit.SECONDS);
+                        } catch (InterruptedException exception) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }));
+            assertTrue(started.await(2, TimeUnit.SECONDS));
+
+            Thread.sleep(700);
+            AtomicBoolean executed = new AtomicBoolean();
+            assertFalse(second.runIfAcquired("renewal", () -> executed.set(true)));
+            assertFalse(executed.get());
+
+            finish.countDown();
+            assertTrue(running.get(5, TimeUnit.SECONDS));
+            Thread.sleep(50);
+            assertTrue(second.tryAcquire("renewal"));
+        } finally {
+            executor.shutdownNow();
+            first.close();
+            second.close();
+        }
+    }
+
+    @Test
+    void actionFailureReleasesLock() {
+        DataSource dataSource = dataSource();
+        createTable(dataSource);
+        DatabaseTaskLock first = new DatabaseTaskLock(
+                dataSource, "instance-a", Duration.ofMinutes(5), meterRegistry);
+        DatabaseTaskLock second = new DatabaseTaskLock(
+                dataSource, "instance-b", Duration.ofMinutes(5), meterRegistry);
+
+        assertThrows(IllegalStateException.class, () -> first.runIfAcquired(
+                "refund-retry", () -> {
+                    throw new IllegalStateException("boom");
+                }));
+        assertTrue(second.tryAcquire("refund-retry"));
     }
 
     @Test
