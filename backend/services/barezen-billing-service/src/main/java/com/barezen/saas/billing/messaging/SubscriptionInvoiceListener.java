@@ -58,24 +58,28 @@ public class SubscriptionInvoiceListener {
         }
         UUID orderingSubscriptionId = parseUuid(envelope.data().get("subscriptionId"));
         Instant eventUpdatedAt = parseInstant(envelope.data().get("updatedAt"));
-        if (!eventOrdering.accept(orderingSubscriptionId, eventUpdatedAt)) {
-            log.info("丢弃过期的订阅账单事件: eventId={}, subscriptionId={}",
-                    envelope.eventId(), orderingSubscriptionId);
-            return;
-        }
         SubscriptionInvoiceCommand command = toCommand(envelope);
         if (command == null) {
             log.warn("订阅事件字段不完整，跳过账单: eventId={}", envelope.eventId());
             return;
         }
         try {
-            subscriptionInvoiceService.createForSubscription(command)
-                    .ifPresent(invoice -> log.info("已生成订阅账单: subscriptionId={}, number={}",
-                            command.subscriptionId(), invoice.number()));
+            // 游标推进与账单生成在同一事务内完成：业务失败时游标回滚，
+            // 消息重试仍会被接受，不会被误判为过期事件丢弃。
+            boolean accepted = eventOrdering.acceptAndRun(orderingSubscriptionId, eventUpdatedAt,
+                    () -> subscriptionInvoiceService.createForSubscription(command)
+                            .ifPresent(invoice -> log.info(
+                                    "已生成订阅账单: subscriptionId={}, number={}",
+                                    command.subscriptionId(), invoice.number())));
+            if (!accepted) {
+                log.info("丢弃过期的订阅账单事件: eventId={}, subscriptionId={}",
+                        envelope.eventId(), orderingSubscriptionId);
+            }
         } catch (DataIntegrityViolationException exception) {
             // 仅当订阅周期唯一索引 uk_invoices_subscription_period 对应的账单确实存在时，
             // 才说明这是重复事件；编号冲突、计数器并发插入等真实失败必须重新抛出。
             if (isDuplicateEvent(command, exception)) {
+                eventOrdering.markProcessed(orderingSubscriptionId, eventUpdatedAt);
                 log.info("订阅账单已存在，按幂等成功处理: eventId={}", envelope.eventId());
                 return;
             }

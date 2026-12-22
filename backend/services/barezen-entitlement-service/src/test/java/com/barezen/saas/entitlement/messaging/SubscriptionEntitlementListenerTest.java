@@ -42,12 +42,16 @@ class SubscriptionEntitlementListenerTest {
 
     @org.junit.jupiter.api.BeforeEach
     void acceptEventsByDefault() {
-        when(ordering.accept(any(), any())).thenReturn(true);
+        when(ordering.acceptAndRun(any(), any(), any())).thenAnswer(invocation -> {
+            Runnable action = invocation.getArgument(2, Runnable.class);
+            action.run();
+            return true;
+        });
     }
 
     @Test
     void staleEventIsDropped() {
-        when(ordering.accept(any(), any())).thenReturn(false);
+        org.mockito.Mockito.doReturn(false).when(ordering).acceptAndRun(any(), any(), any());
         java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
         data.put("tenantId", UUID.randomUUID().toString());
         data.put("customerId", UUID.randomUUID().toString());

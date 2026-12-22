@@ -56,18 +56,14 @@ public class SubscriptionEntitlementListener {
             throw new AmqpRejectAndDontRequeueException("事件格式不合法", exception);
         }
         String eventType = envelope.eventType();
-        // 顺序控制：比已处理事件更旧的事件直接丢弃，避免迟到的 CREATED 复活已终止订阅
+        // 顺序控制：比已处理事件更旧的事件直接丢弃，避免迟到的 CREATED 复活已终止订阅。
+        // 游标推进与业务处理在同一事务内完成，业务失败时游标回滚，重试仍会被接受。
         UUID orderingSubscriptionId = parseUuid(envelope.data().get("subscriptionId"));
         Instant eventUpdatedAt = parseInstant(envelope.data().get("updatedAt"));
-        if (!eventOrdering.accept(orderingSubscriptionId, eventUpdatedAt)) {
-            log.info("丢弃过期的订阅事件: eventId={}, subscriptionId={}",
-                    envelope.eventId(), orderingSubscriptionId);
-            return;
-        }
         if (EVENT_CANCELED.equals(eventType)
                 || EVENT_EXPIRED.equals(eventType)
                 || EVENT_PAUSED.equals(eventType)) {
-            UUID subscriptionId = parseUuid(envelope.data().get("subscriptionId"));
+            UUID subscriptionId = orderingSubscriptionId;
             if (subscriptionId == null) {
                 // 终止事件的撤销范围必须精确到订阅：按客户全量撤销会把该客户无关
                 // 订阅的权益一并清掉。缺 subscriptionId 按消息缺陷处理，进死信告警，
@@ -77,7 +73,14 @@ public class SubscriptionEntitlementListener {
                 throw new AmqpRejectAndDontRequeueException("订阅终止事件缺少 subscriptionId");
             }
             try {
-                revocationService.revokeActiveEntitlementsBySubscription(subscriptionId);
+                boolean accepted = eventOrdering.acceptAndRun(orderingSubscriptionId,
+                        eventUpdatedAt,
+                        () -> revocationService.revokeActiveEntitlementsBySubscription(
+                                subscriptionId));
+                if (!accepted) {
+                    log.info("丢弃过期的订阅事件: eventId={}, subscriptionId={}",
+                            envelope.eventId(), orderingSubscriptionId);
+                }
             } catch (RuntimeException exception) {
                 log.error("订阅权益撤销失败: eventId={}", envelope.eventId(), exception);
                 throw exception;
@@ -102,19 +105,29 @@ public class SubscriptionEntitlementListener {
         }
         boolean fromPause = EVENT_RESUMED.equals(eventType)
                 && String.valueOf(envelope.data().get("detail")).contains("fromPause");
-        Instant prePausePeriodStart = parseInstant(
+        Instant pauseAnchor = parseInstant(
                 detailValue(envelope.data().get("detail"), "periodStartBeforePause"));
+        Instant prePausePeriodStart = pauseAnchor == null ? periodStart : pauseAnchor;
         try {
-            if (fromPause) {
-                subscriptionEntitlementService.resumeForSubscription(
-                        tenantId, customerId, subscriptionId, planId, periodStart, periodEnd,
-                        prePausePeriodStart == null ? periodStart : prePausePeriodStart);
-            } else {
-                subscriptionEntitlementService.grantForSubscription(
-                        tenantId, customerId, subscriptionId, planId, periodStart, periodEnd);
+            boolean accepted = eventOrdering.acceptAndRun(orderingSubscriptionId, eventUpdatedAt,
+                    () -> {
+                        if (fromPause) {
+                            subscriptionEntitlementService.resumeForSubscription(
+                                    tenantId, customerId, subscriptionId, planId, periodStart,
+                                    periodEnd, prePausePeriodStart);
+                        } else {
+                            subscriptionEntitlementService.grantForSubscription(
+                                    tenantId, customerId, subscriptionId, planId, periodStart,
+                                    periodEnd);
+                        }
+                    });
+            if (!accepted) {
+                log.info("丢弃过期的订阅事件: eventId={}, subscriptionId={}",
+                        envelope.eventId(), orderingSubscriptionId);
             }
         } catch (DataIntegrityViolationException exception) {
             if (isDuplicateGrant(subscriptionId, periodStart, envelope)) {
+                eventOrdering.markProcessed(orderingSubscriptionId, eventUpdatedAt);
                 log.info("重复投递的订阅事件按幂等成功处理: eventId={}", envelope.eventId());
                 return;
             }

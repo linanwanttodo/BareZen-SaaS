@@ -41,14 +41,18 @@ class SubscriptionInvoiceListenerTest {
     void setUp() {
         service = mock(SubscriptionInvoiceService.class);
         ordering = mock(com.barezen.saas.billing.messaging.SubscriptionEventOrdering.class);
-        when(ordering.accept(any(), any())).thenReturn(true);
+        when(ordering.acceptAndRun(any(), any(), any())).thenAnswer(invocation -> {
+            Runnable action = invocation.getArgument(2, Runnable.class);
+            action.run();
+            return true;
+        });
         listener = new SubscriptionInvoiceListener(service, ordering);
         subscriptionId = UUID.randomUUID();
     }
 
     @Test
     void staleSubscriptionEventIsDropped() {
-        when(ordering.accept(any(), any())).thenReturn(false);
+        org.mockito.Mockito.doReturn(false).when(ordering).acceptAndRun(any(), any(), any());
         listener.onMessage(message(com.barezen.saas.billing.messaging.SubscriptionInvoiceListener.EVENT_CREATED));
 
         org.mockito.Mockito.verifyNoInteractions(service);

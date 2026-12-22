@@ -207,6 +207,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 168 | [168-load-baseline.md](168-load-baseline.md) | 网关压测基线 | 已提交 |
 | 169 | [169-trace-shared-client.md](169-trace-shared-client.md) | traceparent 透传抽成公共组件 | 已提交 |
 | 170 | [170-redis-rate-limit-lua.md](170-redis-rate-limit-lua.md) | Redis 限流计数改为原子脚本 | 已提交 |
+| 171 | [171-event-cursor-transaction.md](171-event-cursor-transaction.md) | 订阅事件游标与业务处理同事务 | 已提交 |
 
 ## 4. 教程结构
 
