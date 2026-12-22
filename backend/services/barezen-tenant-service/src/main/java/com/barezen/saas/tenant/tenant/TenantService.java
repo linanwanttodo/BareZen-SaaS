@@ -2,6 +2,7 @@ package com.barezen.saas.tenant.tenant;
 
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
+import com.barezen.saas.tenant.application.ApiSecretCipher;
 import com.barezen.saas.tenant.application.ApplicationStatus;
 import com.barezen.saas.tenant.application.TenantApplicationEntity;
 import com.barezen.saas.tenant.application.TenantApplicationRepository;
@@ -46,18 +47,21 @@ public class TenantService {
     private final TenantApplicationRepository applicationRepository;
     private final com.barezen.saas.tenant.application.ApplicationAuditRepository auditRepository;
     private final IdentityUserClient identityUserClient;
+    private final ApiSecretCipher secretCipher;
 
     public TenantService(TenantRepository tenantRepository,
                          TenantMemberRepository memberRepository,
                          TenantApplicationRepository applicationRepository,
                          com.barezen.saas.tenant.application.ApplicationAuditRepository
                                  auditRepository,
-                         IdentityUserClient identityUserClient) {
+                         IdentityUserClient identityUserClient,
+                         ApiSecretCipher secretCipher) {
         this.tenantRepository = tenantRepository;
         this.memberRepository = memberRepository;
         this.applicationRepository = applicationRepository;
         this.auditRepository = auditRepository;
         this.identityUserClient = identityUserClient;
+        this.secretCipher = secretCipher;
     }
 
     /**
@@ -339,7 +343,7 @@ public class TenantService {
         String apiSecret = newApiSecret();
         application.setApiKeyPrefix(apiKey.substring(0, 12));
         application.setApiKeyHash(hash(apiKey));
-        application.setApiSecret(apiSecret);
+        application.setApiSecret(secretCipher.encrypt(apiSecret));
         application.setStatus(ApplicationStatus.ACTIVE);
         application.setCreatedAt(Instant.now());
 
@@ -366,7 +370,7 @@ public class TenantService {
         String apiSecret = newApiSecret();
         application.setApiKeyPrefix(apiKey.substring(0, 12));
         application.setApiKeyHash(hash(apiKey));
-        application.setApiSecret(apiSecret);
+        application.setApiSecret(secretCipher.encrypt(apiSecret));
         applicationRepository.save(application);
         recordAudit(tenantId, applicationId, "KEY_ROTATED", actor, null);
         return toView(application, apiKey, apiSecret);
@@ -453,7 +457,7 @@ public class TenantService {
                 .filter(application -> application.getStatus() == ApplicationStatus.ACTIVE)
                 .map(application -> new com.barezen.saas.tenant.web.ApplicationCredentialsView(
                         application.getId(), application.getTenantId(),
-                        application.getApiSecret()));
+                        secretCipher.decrypt(application.getApiSecret())));
     }
 
     /**

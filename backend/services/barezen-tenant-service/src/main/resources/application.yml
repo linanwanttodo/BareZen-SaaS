@@ -59,6 +59,9 @@ info:
     version: 1.0.0-SNAPSHOT
 
 barezen:
+  tenant:
+    # 开放 API 应用签名密钥静态加密主密钥（Base64 32 字节）；非 dev 环境必填
+    api-secret-encryption-key: ${BAREZEN_TENANT_API_SECRET_ENCRYPTION_KEY:}
   tenant-scope:
     # 开启后按调用者租户成员关系校验目录、订阅、账单等接口的目标租户
     enforcement-enabled: ${BAREZEN_TENANT_SCOPE_ENFORCEMENT:false}

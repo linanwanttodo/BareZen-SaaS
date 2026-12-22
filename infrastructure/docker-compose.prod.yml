@@ -50,6 +50,7 @@ services:
   tenant-service:
     environment:
       <<: *prod-env
+      BAREZEN_TENANT_API_SECRET_ENCRYPTION_KEY: ${BAREZEN_TENANT_API_SECRET_ENCRYPTION_KEY:?set in .env}
 
   catalog-service:
     environment:

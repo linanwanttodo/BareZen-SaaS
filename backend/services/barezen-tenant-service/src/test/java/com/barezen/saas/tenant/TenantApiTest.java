@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.barezen.saas.tenant.application.ApiSecretBackfill;
+import com.barezen.saas.tenant.application.ApiSecretCipher;
+import com.barezen.saas.tenant.application.TenantApplicationEntity;
+import com.barezen.saas.tenant.application.TenantApplicationRepository;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -21,6 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -49,7 +54,8 @@ import tools.jackson.databind.json.JsonMapper;
                 "spring.datasource.username=sa",
                 "spring.datasource.password=",
                 "management.server.port=0",
-                "barezen.security.trust-incoming-trace-parent=false"
+                "barezen.security.trust-incoming-trace-parent=false",
+                "barezen.tenant.api-secret-encryption-key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
         })
 class TenantApiTest {
 
@@ -121,6 +127,15 @@ class TenantApiTest {
 
     @LocalServerPort
     private int serverPort;
+
+    @Autowired
+    private TenantApplicationRepository applicationRepository;
+
+    @Autowired
+    private ApiSecretCipher secretCipher;
+
+    @Autowired
+    private ApiSecretBackfill secretBackfill;
 
     @Test
     void createsTenantAndReturnsSafeView() throws Exception {
@@ -533,6 +548,37 @@ class TenantApiTest {
         assertEquals(tenantId, dataOf(signatureVerify.body()).get("tenantId"));
         assertEquals(data.get("id"), dataOf(signatureVerify.body()).get("id"));
         assertEquals(apiSecret, dataOf(signatureVerify.body()).get("apiSecret"));
+    }
+
+    @Test
+    void storesApiSecretEncryptedAndBackfillsLegacyPlaintext() throws Exception {
+        String tenantId = createTenant("Encrypted Secret Tenant");
+        HttpResponse<String> created = post("/internal-api/v1/tenants/" + tenantId
+                        + "/applications",
+                MAPPER.writeValueAsString(Map.of("name", "Encrypted App")));
+        assertEquals(200, created.statusCode(), created.body());
+        Map<String, Object> data = dataOf(created.body());
+        String applicationId = String.valueOf(data.get("id"));
+        String apiKey = String.valueOf(data.get("apiKey"));
+        String apiSecret = String.valueOf(data.get("apiSecret"));
+
+        TenantApplicationEntity stored = applicationRepository.findById(UUID.fromString(applicationId))
+                .orElseThrow();
+        assertTrue(stored.getApiSecret().startsWith("enc:v1:"), "数据库中应保存密文");
+        assertFalse(stored.getApiSecret().contains(apiSecret));
+        assertEquals(apiSecret, secretCipher.decrypt(stored.getApiSecret()));
+
+        String legacySecret = "bz_sk_legacy-plaintext-secret";
+        stored.setApiSecret(legacySecret);
+        applicationRepository.saveAndFlush(stored);
+
+        assertTrue(secretBackfill.backfillLegacySecrets() >= 1);
+        TenantApplicationEntity migrated = applicationRepository.findById(UUID.fromString(applicationId))
+                .orElseThrow();
+        assertTrue(migrated.getApiSecret().startsWith("enc:v1:"));
+        HttpResponse<String> verify = verifySignatureKey(apiKey);
+        assertEquals(200, verify.statusCode(), verify.body());
+        assertEquals(legacySecret, dataOf(verify.body()).get("apiSecret"));
     }
 
     @Test

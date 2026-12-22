@@ -41,9 +41,9 @@ public class TenantApplicationEntity {
     private String apiKeyHash;
 
     /**
-     * 开放 API 请求签名密钥。只在创建或轮换时返回一次，验签需要原文。
+     * 开放 API 请求签名密钥。只在创建或轮换时返回一次，数据库保存 AES-GCM 密文。
      */
-    @Column(name = "api_secret", length = 64)
+    @Column(name = "api_secret", length = 512)
     private String apiSecret;
 
     @Enumerated(EnumType.STRING)
