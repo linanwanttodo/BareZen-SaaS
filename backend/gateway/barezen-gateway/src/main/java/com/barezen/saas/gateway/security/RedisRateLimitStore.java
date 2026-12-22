@@ -11,7 +11,8 @@ import reactor.core.publisher.Mono;
 /**
  * Redis 共享固定窗口限流：INCR 后首键设置过期，多网关实例共用配额。
  *
- * <p>Redis 不可用时放行并记录告警，避免存储故障放大为开放 API 整体不可用。</p>
+ * <p>Redis 不可用时退回单实例内存限流并记录告警：不会因存储故障整体放行，
+ * 也不会完全阻断开放 API。</p>
  */
 public class RedisRateLimitStore implements RateLimitStore {
 
@@ -25,6 +26,7 @@ public class RedisRateLimitStore implements RateLimitStore {
                     + "return c", Long.class);
 
     private final ReactiveStringRedisTemplate redis;
+    private final RateLimitStore fallback = new InMemoryRateLimitStore();
 
     public RedisRateLimitStore(ReactiveStringRedisTemplate redis) {
         this.redis = redis;
@@ -39,8 +41,8 @@ public class RedisRateLimitStore implements RateLimitStore {
                 .map(count -> count <= limit)
                 .defaultIfEmpty(Boolean.TRUE)
                 .onErrorResume(error -> {
-                    log.warn("Redis 限流计数失败，按放行处理", error);
-                    return Mono.just(Boolean.TRUE);
+                    log.warn("Redis 限流计数失败，退回内存限流", error);
+                    return fallback.tryAcquire(bucket, limit, windowMillis);
                 });
     }
 }

@@ -118,7 +118,8 @@ class RedisSharedStoreIT {
             RedisRateLimitStore limitStore = new RedisRateLimitStore(badTemplate);
             String bucket = "fallback-" + UUID.randomUUID();
             assertTrue(limitStore.tryAcquire(bucket, 1, 60_000L).block(Duration.ofSeconds(5)));
-            assertTrue(limitStore.tryAcquire(bucket, 1, 60_000L).block(Duration.ofSeconds(5)));
+            assertFalse(limitStore.tryAcquire(bucket, 1, 60_000L).block(Duration.ofSeconds(5)),
+                    "Redis 故障时应退回内存限流，超过配额仍拒绝");
         } finally {
             badFactory.destroy();
         }
