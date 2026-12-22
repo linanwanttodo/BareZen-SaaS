@@ -805,6 +805,45 @@ class SubscriptionApiTest {
     }
 
     @Test
+    void paymentReferenceCannotBeUsedByTwoSubscriptions() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "支付唯一占用");
+        String reference = UUID.randomUUID().toString();
+
+        String firstSession = createCheckoutSession(tenantId, customerId);
+        HttpResponse<String> firstCompleted = post(BASE + "/checkout-sessions/"
+                + firstSession + "/complete", completeBody(reference, "MONTH", 1));
+        assertEquals(200, firstCompleted.statusCode(), firstCompleted.body());
+        String firstSubscriptionId = (String) dataOf(firstCompleted.body()).get("id");
+
+        String secondSession = createCheckoutSession(tenantId, customerId);
+        HttpResponse<String> reused = post(BASE + "/checkout-sessions/"
+                + secondSession + "/complete", completeBody(reference, "MONTH", 1));
+        assertEquals(409, reused.statusCode(), reused.body());
+        assertEquals("COMMON_CONFLICT", errorOf(reused.body()).get("code"));
+        assertEquals("OPEN", dataOf(get(BASE + "/checkout-sessions/" + secondSession).body())
+                .get("status"), "支付引用冲突时应回滚会话状态");
+
+        String thirdSession = createCheckoutSession(tenantId, customerId);
+        String secondReference = UUID.randomUUID().toString();
+        HttpResponse<String> secondCompleted = post(BASE + "/checkout-sessions/"
+                + thirdSession + "/complete", completeBody(secondReference, "MONTH", 1));
+        assertEquals(200, secondCompleted.statusCode(), secondCompleted.body());
+        String secondSubscriptionId = (String) dataOf(secondCompleted.body()).get("id");
+
+        HttpResponse<String> renewedOther = post(BASE + "/subscriptions/"
+                        + secondSubscriptionId + "/renew",
+                MAPPER.writeValueAsString(Map.of("paymentReference", reference)));
+        assertEquals(409, renewedOther.statusCode(), renewedOther.body());
+        assertEquals("COMMON_CONFLICT", errorOf(renewedOther.body()).get("code"));
+
+        HttpResponse<String> renewOwn = post(BASE + "/subscriptions/"
+                        + firstSubscriptionId + "/renew",
+                MAPPER.writeValueAsString(Map.of("paymentReference", reference)));
+        assertEquals(200, renewOwn.statusCode(), renewOwn.body());
+    }
+
+    @Test
     void renewingWithSameReferenceIsIdempotent() throws Exception {
         Fixture fixture = newSubscription();
         String reference = UUID.randomUUID().toString();

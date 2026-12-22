@@ -14,6 +14,8 @@ import com.barezen.saas.subscription.subscription.SubscriptionEntity;
 import com.barezen.saas.subscription.subscription.SubscriptionEventEntity;
 import com.barezen.saas.subscription.subscription.SubscriptionEventRepository;
 import com.barezen.saas.subscription.subscription.SubscriptionEventType;
+import com.barezen.saas.subscription.subscription.SubscriptionPaymentReferenceEntity;
+import com.barezen.saas.subscription.subscription.SubscriptionPaymentReferenceRepository;
 import com.barezen.saas.subscription.subscription.SubscriptionRepository;
 import com.barezen.saas.subscription.subscription.SubscriptionStatus;
 import com.barezen.saas.subscription.web.CancelSubscriptionRequest;
@@ -52,17 +54,20 @@ public class SubscriptionService {
     private final SubscriptionRepository subscriptionRepository;
     private final SubscriptionEventRepository subscriptionEventRepository;
     private final SubscriptionEventPublisher subscriptionEventPublisher;
+    private final SubscriptionPaymentReferenceRepository paymentReferenceRepository;
 
     public SubscriptionService(CustomerRepository customerRepository,
                                CheckoutSessionRepository checkoutSessionRepository,
                                SubscriptionRepository subscriptionRepository,
                                SubscriptionEventRepository subscriptionEventRepository,
-                               SubscriptionEventPublisher subscriptionEventPublisher) {
+                               SubscriptionEventPublisher subscriptionEventPublisher,
+                               SubscriptionPaymentReferenceRepository paymentReferenceRepository) {
         this.customerRepository = customerRepository;
         this.checkoutSessionRepository = checkoutSessionRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.subscriptionEventRepository = subscriptionEventRepository;
         this.subscriptionEventPublisher = subscriptionEventPublisher;
+        this.paymentReferenceRepository = paymentReferenceRepository;
     }
 
     /**
@@ -340,6 +345,8 @@ public class SubscriptionService {
         subscription.setCreatedAt(now);
         subscription.setUpdatedAt(now);
         subscriptionRepository.saveAndFlush(subscription);
+        claimPaymentReference(paymentReference, subscription.getTenantId(), subscription.getId(),
+                now);
 
         session.setStatus(CheckoutSessionStatus.COMPLETED);
         session.setCompletedAt(now);
@@ -603,6 +610,8 @@ public class SubscriptionService {
             subscription.setBillingAnchorDay(anchorDay);
         }
 
+        claimPaymentReference(paymentReference, subscription.getTenantId(),
+                subscription.getId(), now);
         subscription.setStatus(SubscriptionStatus.ACTIVE);
         subscription.setCancelAtPeriodEnd(false);
         subscription.setCanceledAt(null);
@@ -617,6 +626,31 @@ public class SubscriptionService {
         subscriptionEventPublisher.publish(SubscriptionEventPublisher.EVENT_RENEWED,
                 subscription, "paymentReference=" + paymentReference);
         return toView(subscription);
+    }
+
+    /**
+     * 占用支付引用：同一引用只能对应一个订阅，结账与续费共用全局唯一约束。
+     */
+    private void claimPaymentReference(String paymentReference, UUID tenantId,
+                                       UUID subscriptionId, Instant now) {
+        if (paymentReferenceRepository.existsById(paymentReference)) {
+            throw usedPaymentReference();
+        }
+        SubscriptionPaymentReferenceEntity usage = new SubscriptionPaymentReferenceEntity();
+        usage.setPaymentReference(paymentReference);
+        usage.setTenantId(tenantId);
+        usage.setSubscriptionId(subscriptionId);
+        usage.setCreatedAt(now);
+        try {
+            paymentReferenceRepository.saveAndFlush(usage);
+        } catch (org.springframework.dao.DataIntegrityViolationException exception) {
+            throw usedPaymentReference();
+        }
+    }
+
+    private static BareZenException usedPaymentReference() {
+        return new BareZenException(CommonErrorCode.CONFLICT,
+                "支付引用已被使用", Map.of("paymentReference", "该支付意图已用于其他订阅或结账"));
     }
 
     /**

@@ -389,3 +389,4 @@
 | 193 | 193-frontend-lint-ci.md | ci: 前端接入 ESLint 并纳入持续集成 | 已提交 |
 | 194 | 194-tenant-body-scope.md | fix: 租户拦截器解析 JSON 请求体 tenantId | 已提交 |
 | 195 | 195-payment-tenant-resource-guard.md | fix: 支付意图与退款按资源归属校验租户 | 已提交 |
+| 196 | 196-subscription-payment-reference.md | fix: 订阅侧全局占用支付引用防止重复使用 | 已提交 |

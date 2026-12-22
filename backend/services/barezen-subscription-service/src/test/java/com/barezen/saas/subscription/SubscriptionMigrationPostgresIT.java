@@ -48,8 +48,8 @@ class SubscriptionMigrationPostgresIT {
     @Test
     void migrationScriptsApplyAndCreateKeyConstraints() throws Exception {
         MigrateResult first = flyway("subscription_migration").migrate();
-        assertEquals(12, first.migrationsExecuted,
-                "生产迁移路径应有 12 个脚本（V1、V3-V13）");
+        assertEquals(13, first.migrationsExecuted,
+                "生产迁移路径应有 13 个脚本（V1、V3-V14）");
 
         try (Connection connection = POSTGRES.createConnection("")) {
             String reconcile = indexDefinition(connection,
@@ -63,6 +63,18 @@ class SubscriptionMigrationPostgresIT {
                     "idx_subscriptions_status_updated");
             indexDefinition(connection, "subscription_migration",
                     "idx_subscription_events_type_detail");
+            indexDefinition(connection, "subscription_migration",
+                    "idx_subscription_payment_references_subscription");
+            try (PreparedStatement refTable = connection.prepareStatement(
+                    "select count(*) from information_schema.tables "
+                            + "where table_schema = ? "
+                            + "and table_name = 'subscription_payment_references'")) {
+                refTable.setString(1, "subscription_migration");
+                try (ResultSet rows = refTable.executeQuery()) {
+                    rows.next();
+                    assertEquals(1, rows.getInt(1), "缺少支付引用占用表");
+                }
+            }
 
             try (PreparedStatement lockTable = connection.prepareStatement(
                     "select count(*) from information_schema.tables "
