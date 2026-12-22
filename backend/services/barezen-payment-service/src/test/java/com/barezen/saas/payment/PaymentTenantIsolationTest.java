@@ -200,6 +200,29 @@ class PaymentTenantIsolationTest {
     }
 
     @Test
+    void nonMemberCannotReadTenantPaymentStatsOrTrends() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+
+        assertEquals(404, get(BASE + "/tenants/" + tenantId + "/stats",
+                userId.toString()).statusCode());
+        assertEquals(404, get(BASE + "/tenants/" + tenantId + "/trends",
+                userId.toString()).statusCode());
+    }
+
+    @Test
+    void memberCanReadTenantPaymentStatsAndTrends() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        MEMBERSHIPS.put(tenantId.toString(), Set.of(userId.toString()));
+
+        assertEquals(200, get(BASE + "/tenants/" + tenantId + "/stats",
+                userId.toString()).statusCode());
+        assertEquals(200, get(BASE + "/tenants/" + tenantId + "/trends",
+                userId.toString()).statusCode());
+    }
+
+    @Test
     void platformAdminCanAccessOtherTenant() throws Exception {
         UUID tenantId = UUID.randomUUID();
         PaymentIntentEntity intent = seedIntent(tenantId, PaymentIntentStatus.SUCCEEDED, 1000);

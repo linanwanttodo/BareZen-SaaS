@@ -63,7 +63,9 @@ public class InternalPaymentController {
     @GetMapping("/tenants/{tenantId}/stats")
     @RequiresPermission("PAYMENT.READ")
     public ApiResponse<java.util.Map<String, Long>> tenantStats(@PathVariable String tenantId) {
-        return ApiResponse.ok(paymentService.tenantStats(parseUuid(tenantId, "租户 ID")));
+        UUID requiredTenantId = parseUuid(tenantId, "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        return ApiResponse.ok(paymentService.tenantStats(requiredTenantId));
     }
 
     @GetMapping("/tenants/{tenantId}/trends")
@@ -71,7 +73,9 @@ public class InternalPaymentController {
     public ApiResponse<List<PaymentTrendPoint>> tenantTrends(
             @PathVariable String tenantId,
             @RequestParam(defaultValue = "14") int days) {
-        return ApiResponse.ok(paymentService.trends(parseUuid(tenantId, "租户 ID"), days));
+        UUID requiredTenantId = parseUuid(tenantId, "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        return ApiResponse.ok(paymentService.trends(requiredTenantId, days));
     }
 
     @PostMapping("/intents")
