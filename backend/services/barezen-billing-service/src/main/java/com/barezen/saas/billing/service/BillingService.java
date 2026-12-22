@@ -1,6 +1,7 @@
 package com.barezen.saas.billing.service;
 
 import com.barezen.saas.billing.counter.InvoiceCounterEntity;
+import com.barezen.saas.billing.counter.InvoiceCounterInitializer;
 import com.barezen.saas.billing.counter.InvoiceCounterRepository;
 import com.barezen.saas.billing.invoice.InvoiceEntity;
 import com.barezen.saas.billing.invoice.InvoiceLineEntity;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,13 +37,16 @@ public class BillingService {
     private final InvoiceRepository invoiceRepository;
     private final InvoiceLineRepository invoiceLineRepository;
     private final InvoiceCounterRepository invoiceCounterRepository;
+    private final InvoiceCounterInitializer invoiceCounterInitializer;
 
     public BillingService(InvoiceRepository invoiceRepository,
                           InvoiceLineRepository invoiceLineRepository,
-                          InvoiceCounterRepository invoiceCounterRepository) {
+                          InvoiceCounterRepository invoiceCounterRepository,
+                          InvoiceCounterInitializer invoiceCounterInitializer) {
         this.invoiceRepository = invoiceRepository;
         this.invoiceLineRepository = invoiceLineRepository;
         this.invoiceCounterRepository = invoiceCounterRepository;
+        this.invoiceCounterInitializer = invoiceCounterInitializer;
     }
 
     /**
@@ -333,11 +338,14 @@ public class BillingService {
                 .findByPeriodForUpdate(period)
                 .orElse(null);
         if (counter == null) {
-            counter = new InvoiceCounterEntity();
-            counter.setPeriod(period);
-            counter.setNextValue(1L);
-            invoiceCounterRepository.saveAndFlush(counter);
-            return BillingRules.invoiceNumber(period, 1L);
+            try {
+                invoiceCounterInitializer.ensureExists(period);
+            } catch (DataIntegrityViolationException ignored) {
+                // 并发初始化时另一个事务已插入，下面重新加锁读取
+            }
+            counter = invoiceCounterRepository.findByPeriodForUpdate(period)
+                    .orElseThrow(() -> new BareZenException(CommonErrorCode.INTERNAL_ERROR,
+                            "账单编号计数器初始化失败", Map.of("period", period)));
         }
         counter.setNextValue(counter.getNextValue() + 1);
         invoiceCounterRepository.saveAndFlush(counter);

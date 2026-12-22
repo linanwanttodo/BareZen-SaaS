@@ -13,10 +13,18 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -221,6 +229,46 @@ class BillingApiTest {
         HttpResponse<String> fetched = get(BASE + "/invoices/" + invoiceId);
         assertEquals(number, dataOf(fetched.body()).get("number"));
         assertEquals("OPEN", dataOf(fetched.body()).get("status"));
+    }
+
+    @Test
+    void concurrentFinalizeAllocatesUniqueNumbersForNewPeriod() throws Exception {
+        String periodStart = "2037-07-01T00:00:00Z";
+        String periodEnd = "2037-08-01T00:00:00Z";
+        String dueAt = "2037-07-15T00:00:00Z";
+        int count = 4;
+        List<String> invoiceIds = new ArrayList<>();
+        for (int index = 0; index < count; index++) {
+            HttpResponse<String> created = post(BASE + "/invoices",
+                    invoiceBody(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "USD",
+                            periodStart, periodEnd, dueAt));
+            assertEquals(200, created.statusCode(), created.body());
+            String invoiceId = (String) dataOf(created.body()).get("id");
+            assertEquals(200, post(BASE + "/invoices/" + invoiceId + "/lines",
+                    lineBody("并发定稿", 1, 100L)).statusCode());
+            invoiceIds.add(invoiceId);
+        }
+        ExecutorService executor = Executors.newFixedThreadPool(count);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<HttpResponse<String>>> futures = new ArrayList<>();
+            for (String invoiceId : invoiceIds) {
+                futures.add(executor.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    return post(BASE + "/invoices/" + invoiceId + "/finalize", "");
+                }));
+            }
+            start.countDown();
+            Set<String> numbers = new HashSet<>();
+            for (Future<HttpResponse<String>> future : futures) {
+                HttpResponse<String> response = future.get(20, TimeUnit.SECONDS);
+                assertEquals(200, response.statusCode(), response.body());
+                numbers.add((String) dataOf(response.body()).get("number"));
+            }
+            assertEquals(count, numbers.size(), "并发定稿必须生成互不重复的账单编号");
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     @Test
