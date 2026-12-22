@@ -180,7 +180,7 @@ SMTP 与支付渠道密钥显式注入：
 6. 关闭或替换日志通知渠道与手工支付渠道。生产 SMTP 必须启用 STARTTLS
    或 SSL：`BAREZEN_SMTP_STARTTLS=true`（默认）或显式开启 SSL；两者都关闭时
    通知服务在 prod 启动失败，不允许明文投递。
-7. 运行 `./mvnw verify`、前端构建与端到端冒烟。
+7. 运行 `./mvnw verify`、`pnpm lint`、`pnpm typecheck`、前端构建与端到端冒烟。
 
 ## 8. 反向代理与 TLS
 
