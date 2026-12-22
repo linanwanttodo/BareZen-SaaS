@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -54,7 +55,7 @@ class RefundStateServiceTest {
         unknown.setPaymentIntentId(intentId);
         unknown.setAmount(400L);
         unknown.setStatus(RefundStatus.UNKNOWN);
-        when(refundRepository.findByIdempotencyKey("key-unknown"))
+        when(refundRepository.findByTenantIdAndIdempotencyKey(any(), eq("key-unknown")))
                 .thenReturn(Optional.of(unknown));
 
         RefundStateService.Reservation reservation =
@@ -69,7 +70,7 @@ class RefundStateServiceTest {
     void reservesNewRefundAndIncludesPendingInLimit() {
         when(intentRepository.findByIdForUpdate(intentId))
                 .thenReturn(Optional.of(intent(1000, PaymentIntentStatus.SUCCEEDED)));
-        when(refundRepository.findByIdempotencyKey("key-1")).thenReturn(Optional.empty());
+        when(refundRepository.findByTenantIdAndIdempotencyKey(any(), eq("key-1"))).thenReturn(Optional.empty());
         when(refundRepository.sumAmountByPaymentIntentIdAndStatusIn(
                 intentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING, RefundStatus.UNKNOWN)))
                 .thenReturn(600L);
@@ -86,7 +87,7 @@ class RefundStateServiceTest {
     void rejectsWhenPendingReservationsExceedRemaining() {
         when(intentRepository.findByIdForUpdate(intentId))
                 .thenReturn(Optional.of(intent(1000, PaymentIntentStatus.SUCCEEDED)));
-        when(refundRepository.findByIdempotencyKey("key-2")).thenReturn(Optional.empty());
+        when(refundRepository.findByTenantIdAndIdempotencyKey(any(), eq("key-2"))).thenReturn(Optional.empty());
         when(refundRepository.sumAmountByPaymentIntentIdAndStatusIn(
                 intentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING, RefundStatus.UNKNOWN)))
                 .thenReturn(900L);
@@ -101,7 +102,7 @@ class RefundStateServiceTest {
         RefundEntity existing = refund(RefundStatus.SUCCEEDED, 400);
         when(intentRepository.findByIdForUpdate(intentId))
                 .thenReturn(Optional.of(intent(1000, PaymentIntentStatus.PARTIALLY_REFUNDED)));
-        when(refundRepository.findByIdempotencyKey("key-3")).thenReturn(Optional.of(existing));
+        when(refundRepository.findByTenantIdAndIdempotencyKey(any(), eq("key-3"))).thenReturn(Optional.of(existing));
 
         RefundStateService.Reservation reservation =
                 service.reserve(intentId, 400, "reason", "key-3");
@@ -116,7 +117,7 @@ class RefundStateServiceTest {
         RefundEntity existing = refund(RefundStatus.FAILED, 600);
         when(intentRepository.findByIdForUpdate(intentId))
                 .thenReturn(Optional.of(intent(1000, PaymentIntentStatus.PARTIALLY_REFUNDED)));
-        when(refundRepository.findByIdempotencyKey("key-retry"))
+        when(refundRepository.findByTenantIdAndIdempotencyKey(any(), eq("key-retry")))
                 .thenReturn(Optional.of(existing));
         when(refundRepository.sumAmountByPaymentIntentIdAndStatusIn(
                 intentId, List.of(RefundStatus.SUCCEEDED, RefundStatus.PENDING, RefundStatus.UNKNOWN)))
@@ -192,6 +193,7 @@ class RefundStateServiceTest {
     private PaymentIntentEntity intent(long amount, PaymentIntentStatus status) {
         PaymentIntentEntity intent = new PaymentIntentEntity();
         intent.setId(intentId);
+        intent.setTenantId(UUID.randomUUID());
         intent.setAmount(amount);
         intent.setCurrency("CNY");
         intent.setStatus(status);

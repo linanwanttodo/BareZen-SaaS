@@ -15,7 +15,7 @@ import jakarta.persistence.LockModeType;
  */
 public interface RefundRepository extends JpaRepository<RefundEntity, UUID> {
 
-    Optional<RefundEntity> findByIdempotencyKey(String idempotencyKey);
+    Optional<RefundEntity> findByTenantIdAndIdempotencyKey(UUID tenantId, String idempotencyKey);
 
     java.util.List<RefundEntity>
             findTop20ByStatusAndNextRetryAtLessThanEqualOrderByNextRetryAtAsc(

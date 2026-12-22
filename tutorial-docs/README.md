@@ -213,6 +213,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 174 | [174-task-lock-renewal.md](174-task-lock-renewal.md) | 定时任务锁执行期间续租 | 已提交 |
 | 175 | [175-checkout-reconcile-cursor.md](175-checkout-reconcile-cursor.md) | 结账对账改为游标分页并关闭超窗弃单 | 已提交 |
 | 176 | [176-disabled-customer-and-trial-resume.md](176-disabled-customer-and-trial-resume.md) | 停用客户禁止续费并允许试用订阅恢复 | 已提交 |
+| 177 | [177-refund-tenant-idempotency.md](177-refund-tenant-idempotency.md) | 退款幂等键改为租户内唯一 | 已提交 |
 
 ## 4. 教程结构
 

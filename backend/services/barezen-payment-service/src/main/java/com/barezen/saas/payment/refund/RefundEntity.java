@@ -6,6 +6,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -15,12 +16,17 @@ import java.util.UUID;
  * <p>只保存支付意图的 ID，不保存渠道内部报文。</p>
  */
 @Entity
-@Table(name = "refunds")
+@Table(name = "refunds", uniqueConstraints = @UniqueConstraint(
+        name = "uk_refunds_tenant_idempotency",
+        columnNames = {"tenant_id", "idempotency_key"}))
 public class RefundEntity {
 
     @Id
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
+
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
 
     @Column(name = "payment_intent_id", nullable = false)
     private UUID paymentIntentId;
@@ -35,7 +41,7 @@ public class RefundEntity {
     @Column(name = "reason", length = 200)
     private String reason;
 
-    @Column(name = "idempotency_key", nullable = false, unique = true, length = 100)
+    @Column(name = "idempotency_key", nullable = false, length = 100)
     private String idempotencyKey;
 
     @Column(name = "provider_reference", length = 100)
@@ -59,6 +65,14 @@ public class RefundEntity {
 
     public void setId(UUID id) {
         this.id = id;
+    }
+
+    public UUID getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(UUID tenantId) {
+        this.tenantId = tenantId;
     }
 
     public UUID getPaymentIntentId() {

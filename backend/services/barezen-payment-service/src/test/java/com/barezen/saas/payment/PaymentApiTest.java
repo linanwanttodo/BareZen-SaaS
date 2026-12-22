@@ -621,6 +621,28 @@ class PaymentApiTest {
     }
 
     @Test
+    void sameRefundIdempotencyKeyIsScopedByTenant() throws Exception {
+        String intentA = createConfirmedIntent(1000L);
+        String intentB = createConfirmedIntent(1000L);
+        UUID tenantA = paymentIntentRepository.findById(UUID.fromString(intentA))
+                .orElseThrow().getTenantId();
+        UUID tenantB = paymentIntentRepository.findById(UUID.fromString(intentB))
+                .orElseThrow().getTenantId();
+        assertFalse(tenantA.equals(tenantB), "两个意图应属于不同租户");
+        String key = uniqueKey();
+
+        HttpResponse<String> first = post(BASE + "/intents/" + intentA + "/refunds",
+                refundBody(400L, "tenant-a", key));
+        HttpResponse<String> second = post(BASE + "/intents/" + intentB + "/refunds",
+                refundBody(400L, "tenant-b", key));
+
+        assertEquals(200, first.statusCode(), first.body());
+        assertEquals(200, second.statusCode(), second.body());
+        assertFalse(dataOf(first.body()).get("id").equals(dataOf(second.body()).get("id")),
+                "不同租户使用相同幂等键应各自创建退款");
+    }
+
+    @Test
     void replaysSucceededRefundIdempotently() throws Exception {
         String intentId = createConfirmedIntent(1000L);
         String key = uniqueKey();
@@ -737,9 +759,12 @@ class PaymentApiTest {
 
     private String insertRefund(String intentId, long amount, RefundStatus status,
                                 int retryCount) {
+        UUID intentUuid = UUID.fromString(intentId);
         RefundEntity refund = new RefundEntity();
         refund.setId(UUID.randomUUID());
-        refund.setPaymentIntentId(UUID.fromString(intentId));
+        refund.setTenantId(paymentIntentRepository.findById(intentUuid)
+                .map(intent -> intent.getTenantId()).orElse(UUID.randomUUID()));
+        refund.setPaymentIntentId(intentUuid);
         refund.setAmount(amount);
         refund.setReason("test-" + status.name().toLowerCase());
         refund.setIdempotencyKey(uniqueKey());

@@ -58,7 +58,8 @@ public class RefundStateService {
                                String idempotencyKey) {
         PaymentIntentEntity intent = intentRepository.findByIdForUpdate(paymentIntentId)
                 .orElseThrow(RefundStateService::intentNotFound);
-        RefundEntity existing = refundRepository.findByIdempotencyKey(idempotencyKey)
+        RefundEntity existing = refundRepository
+                .findByTenantIdAndIdempotencyKey(intent.getTenantId(), idempotencyKey)
                 .orElse(null);
         if (existing != null) {
             if (!existing.getPaymentIntentId().equals(paymentIntentId)
@@ -118,6 +119,7 @@ public class RefundStateService {
         Instant now = Instant.now();
         RefundEntity refund = new RefundEntity();
         refund.setId(UUID.randomUUID());
+        refund.setTenantId(intent.getTenantId());
         refund.setPaymentIntentId(paymentIntentId);
         refund.setAmount(amount);
         refund.setReason(reason);
