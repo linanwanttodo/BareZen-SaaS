@@ -3,7 +3,9 @@ package com.barezen.saas.gateway.security;
 import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.util.List;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import reactor.core.publisher.Mono;
 
 /**
@@ -16,6 +18,12 @@ public class RedisRateLimitStore implements RateLimitStore {
     private static final Logger log = LoggerFactory.getLogger(RedisRateLimitStore.class);
     private static final String PREFIX = "barezen:openapi:limit:";
 
+    /** INCR 与首次 EXPIRE 在同一脚本内执行，避免并发下窗口永不过期。 */
+    private static final RedisScript<Long> INCREMENT_WITH_TTL = RedisScript.of(
+            "local c = redis.call('INCR', KEYS[1]) "
+                    + "if c == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end "
+                    + "return c", Long.class);
+
     private final ReactiveStringRedisTemplate redis;
 
     public RedisRateLimitStore(ReactiveStringRedisTemplate redis) {
@@ -25,11 +33,9 @@ public class RedisRateLimitStore implements RateLimitStore {
     @Override
     public Mono<Boolean> tryAcquire(String bucket, int limit, long windowMillis) {
         String key = PREFIX + bucket;
-        return redis.opsForValue()
-                .increment(key)
-                .flatMap(count -> count == 1
-                        ? redis.expire(key, Duration.ofMillis(windowMillis)).thenReturn(count)
-                        : Mono.just(count))
+        long seconds = Math.max(1L, windowMillis / 1000L);
+        return redis.execute(INCREMENT_WITH_TTL, List.of(key), List.of(seconds))
+                .next()
                 .map(count -> count <= limit)
                 .defaultIfEmpty(Boolean.TRUE)
                 .onErrorResume(error -> {
