@@ -1,43 +1,23 @@
 import type { LoginResponse } from "@barezen/shared-types";
 import { refreshLogin } from "@barezen/api-client";
+import {
+  clearSharedRefreshResult,
+  readSharedRefreshResult,
+  subscribeSharedRefreshResult,
+  withTabLock,
+  writeSharedRefreshResult,
+} from "@barezen/shared-utils";
 
 const STORAGE_KEY = "barezen.admin.session";
+const REFRESH_LOCK = "barezen.admin.refresh";
+const REFRESH_RESULT_KEY = "barezen.admin.refresh.result";
+const REFRESH_THRESHOLD_MS = 120_000;
+const SHARED_RESULT_TTL_MS = 10_000;
 
-// 全局唯一的续期 Promise：路由守卫与外壳定时器共享，
-// 避免两个调用方并发用同一个单次刷新令牌，导致其中一方 401 被登出。
+// 全局唯一的续期 Promise：路由守卫、外壳定时器与 401 重试共享，
+// 避免同一标签页并发使用同一个单次刷新令牌。
 let refreshPromise: Promise<void> | null = null;
 let generation = 0;
-
-/**
- * 需要续期时发起全局唯一的一次刷新。
- * 已有进行中的续期直接复用；完成或失败后 Promise 清空。
- */
-export function ensureRefreshed(
-  apiBase: string,
-  onInvalid: () => void,
-): Promise<void> {
-  const session = readSession();
-  if (!session || session.expiresAt - Date.now() > 120_000) {
-    return Promise.resolve();
-  }
-  if (!refreshPromise) {
-    const startedAt = generation;
-    refreshPromise = refreshLogin(apiBase, session.refreshToken)
-      .then((response) => {
-        if (generation === startedAt) {
-          saveSession(response);
-        }
-      })
-      .catch(() => {
-        clearSession();
-        onInvalid();
-      })
-      .finally(() => {
-        refreshPromise = null;
-      });
-  }
-  return refreshPromise;
-}
 
 export interface AdminSession {
   accessToken: string;
@@ -48,13 +28,8 @@ export interface AdminSession {
   refreshExpiresAt: number;
 }
 
-/**
- * 会话只存在当前标签页，关闭浏览器即失效。
- * 不把令牌写入 localStorage，避免长期驻留。
- */
-export function saveSession(login: LoginResponse): AdminSession {
-  generation += 1;
-  const session: AdminSession = {
+function toSession(login: LoginResponse): AdminSession {
+  return {
     accessToken: login.accessToken,
     refreshToken: login.refreshToken,
     displayName: login.displayName,
@@ -62,7 +37,120 @@ export function saveSession(login: LoginResponse): AdminSession {
     expiresAt: Date.now() + login.expiresIn * 1000,
     refreshExpiresAt: Date.now() + login.refreshExpiresIn * 1000,
   };
+}
+
+function storeSession(session: AdminSession): void {
+  generation += 1;
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+}
+
+function adoptSharedRefresh(staleRefreshToken: string, startedAt: number): boolean {
+  if (generation !== startedAt) {
+    return false;
+  }
+  const shared = readSharedRefreshResult<AdminSession>(REFRESH_RESULT_KEY);
+  if (!shared || shared.fromRefreshToken !== staleRefreshToken) {
+    return false;
+  }
+  storeSession(shared.session);
+  return true;
+}
+
+/**
+ * 需要续期时发起全局唯一的一次刷新，多标签页通过跨标签页锁与短期结果共享协调。
+ */
+export async function ensureRefreshed(
+  apiBase: string,
+  onInvalid: () => void,
+): Promise<void> {
+  const session = readSession();
+  if (!session || session.expiresAt - Date.now() > REFRESH_THRESHOLD_MS) {
+    return;
+  }
+  try {
+    await refreshWithCoordination(apiBase);
+  } catch {
+    onInvalid();
+  }
+}
+
+/**
+ * 强制协调一次刷新（401 重试路径使用）；失败时抛出，由调用方决定是否清会话。
+ */
+export function refreshSession(apiBase: string): Promise<void> {
+  return refreshWithCoordination(apiBase);
+}
+
+function refreshWithCoordination(apiBase: string): Promise<void> {
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+  const session = readSession();
+  if (!session) {
+    return Promise.reject(new Error("登录状态已失效"));
+  }
+  const startedAt = generation;
+  const staleRefreshToken = session.refreshToken;
+  const run = (async () => {
+    if (adoptSharedRefresh(staleRefreshToken, startedAt)) {
+      return;
+    }
+    let outcome: "done" | "invalid" = "done";
+    try {
+      outcome = await withTabLock(REFRESH_LOCK, async () => {
+        if (generation !== startedAt) {
+          return "done";
+        }
+        const latest = readSession();
+        if (!latest) {
+          return "invalid";
+        }
+        if (latest.refreshToken !== staleRefreshToken) {
+          return "done";
+        }
+        if (adoptSharedRefresh(staleRefreshToken, startedAt)) {
+          return "done";
+        }
+        try {
+          const response = await refreshLogin(apiBase, latest.refreshToken);
+          if (generation !== startedAt) {
+            return "done";
+          }
+          const next = toSession(response);
+          storeSession(next);
+          writeSharedRefreshResult(REFRESH_RESULT_KEY, {
+            fromRefreshToken: staleRefreshToken,
+            session: next,
+            expiresAt: Date.now() + SHARED_RESULT_TTL_MS,
+          });
+          return "done";
+        } catch {
+          return "invalid";
+        }
+      });
+    } catch {
+      outcome = "invalid";
+    }
+    if (outcome === "invalid") {
+      if (generation === startedAt) {
+        clearSession();
+      }
+      throw new Error("刷新登录状态失败");
+    }
+  })();
+  refreshPromise = run.finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
+}
+
+/**
+ * 会话只存在当前标签页，关闭浏览器即失效；跨标签页只短暂共享续期结果。
+ */
+export function saveSession(login: LoginResponse): AdminSession {
+  clearSharedRefreshResult(REFRESH_RESULT_KEY);
+  const session = toSession(login);
+  storeSession(session);
   return session;
 }
 
@@ -90,3 +178,10 @@ export function clearSession(): void {
   generation += 1;
   sessionStorage.removeItem(STORAGE_KEY);
 }
+
+subscribeSharedRefreshResult<AdminSession>(REFRESH_RESULT_KEY, (shared) => {
+  const current = readSession();
+  if (current && current.refreshToken === shared.fromRefreshToken) {
+    storeSession(shared.session);
+  }
+});

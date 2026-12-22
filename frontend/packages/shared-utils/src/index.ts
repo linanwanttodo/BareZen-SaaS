@@ -1,3 +1,5 @@
+export * from "./tabRefresh";
+
 /**
  * 平台 API 客户端。
  *
@@ -20,6 +22,14 @@ interface ApiEnvelope<T> {
 
 let unauthorizedHandler: (() => void) | null = null;
 let unauthorizedRefresher: (() => Promise<boolean>) | null = null;
+let accessTokenProvider: (() => string | null) | null = null;
+
+/**
+ * 注册当前访问令牌提供器：续期后重试请求时用新令牌替换旧 Authorization 头。
+ */
+export function setAccessTokenProvider(provider: (() => string | null) | null): void {
+  accessTokenProvider = provider;
+}
 
 /**
  * 注册全局未认证处理。触发一次后由调用方决定清理会话并跳转登录。
@@ -149,6 +159,12 @@ async function fetchPlatformEnvelope(
   headers.set("Accept", "application/json");
   if (init.body !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
+  }
+  if (headers.has("Authorization") && accessTokenProvider) {
+    const token = accessTokenProvider();
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
   }
 
   return fetch(baseURL + path, {
