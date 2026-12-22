@@ -137,8 +137,12 @@
    投递语义为至少一次，消费端按事件 ID 去重。
 7. 死信现场依赖 broker 自动追加的 `x-death`（来源队列、exchange、路由键、原因、
    次数、时间）与发布时写入的 `x-event-id`、`x-event-type`、`x-trace-id` 定位与重放；
-   消息头不再包含 `x-failure-code` 等自定义失败字段。`scripts/replay-dlq.py`
-   重放时保留这些头并剔除 `x-death`。
+   消息头不再包含 `x-failure-code` 等自定义失败字段。
+8. 通知服务的死信队列由 `NotificationDlqReplayScheduler` 自动重放：默认每 5 分钟
+   按 `x-event-type`（缺失时回退 `x-death.routing-keys`）发回 `barezen.events`，
+   保留 `x-death` 累计次数；累计达到 24 次的消息留在 DLQ 并轮转到队尾，由
+   DLQ 深度指标告警。人工重放使用 `scripts/replay-dlq.py`，保留元数据头并
+   剔除 `x-death`。
 
 ## 7. 未发布的事件
 

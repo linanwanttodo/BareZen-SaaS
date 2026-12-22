@@ -165,8 +165,8 @@ SMTP 与支付渠道密钥显式注入：
    的消息数、消费者数与死信标记；管理接口不可用时页面标记为不可用，不影响服务状态。
 4. Prometheus 加载 `prometheus/alerts.yml`：服务不可用、5xx 比例超过 5%、
    P95 延迟超过 1 秒、JVM 堆使用超过 90%；支付与订阅服务的 Outbox 未发布数
-   超过 100 条或最老未发布事件超过 10 分钟，以及 Webhook 投递持续处于
-   EXHAUSTED 时也会告警。
+   超过 100 条或最老未发布事件超过 10 分钟，Webhook 投递持续处于
+   EXHAUSTED，以及通知死信队列持续积压时也会告警。
 5. Grafana 预置「BareZen 概览」仪表盘：请求速率、5xx 速率、P95 延迟与堆使用。
 6. 容器健康检查失败时 `docker compose up --wait` 会返回非零。
 
@@ -232,6 +232,10 @@ SMTP 与支付渠道密钥显式注入：
 6. Webhook 投递耗尽后保留 EXHAUSTED 记录，默认 24 小时后由重试调度器自动
    重排重试（停用端点不自动重放），也可通过重试接口立即重放；
    `barezen.webhook.exhausted-replay-after-seconds` 可调整等待时长。
-7. 订阅与支付 Outbox 派发、结账补偿对账不使用 `scheduler_locks`：Outbox
+7. 通知死信队列由 `notification-dlq-replay` 调度任务自动重放：默认每 5 分钟
+   按 `x-event-type` 发回业务交换机，`x-death` 累计达到 24 次后留在 DLQ 等待
+   人工处理；可用 `scripts/replay-dlq.py` 重放死信。通知死信队列深度指标
+   `barezen.notification.dlq.messages` 持续大于 0 时触发告警。
+8. 订阅与支付 Outbox 派发、结账补偿对账不使用 `scheduler_locks`：Outbox
    通过条件更新原子认领（认领超时 2 分钟后可被其他实例接管），结账对账依赖
    会话与订阅的幂等路径补偿；多实例并发由各自的状态机与唯一约束兜底。
