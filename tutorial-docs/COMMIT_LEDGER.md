@@ -362,3 +362,4 @@
 | 166 | 166-nonce-fallback.md | fix: Redis 故障时 nonce 退回内存去重 | 已提交 |
 | 167 | 167-cny-aggregates.md | fix: 仪表盘金额聚合限定 CNY | 已提交 |
 | 168 | 168-load-baseline.md | perf: 增加网关压测脚本与基线 | 已提交 |
+| 169 | 169-trace-shared-client.md | fix: traceparent 透传抽成公共组件 | 已提交 |
