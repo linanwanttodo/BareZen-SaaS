@@ -227,6 +227,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 188 | [188-outbox-claim-concurrency-it.md](188-outbox-claim-concurrency-it.md) | Outbox 认领补 PostgreSQL 并发集成测试 | 已提交 |
 | 189 | [189-outbox-backlog-metrics-alerts.md](189-outbox-backlog-metrics-alerts.md) | Outbox 增加积压与最老未发布年龄指标告警 | 已提交 |
 | 190 | [190-webhook-exhausted-metrics-replay.md](190-webhook-exhausted-metrics-replay.md) | Webhook 耗尽投递增加指标告警与自动重放 | 已提交 |
+| 191 | [191-notification-dlq-replay.md](191-notification-dlq-replay.md) | 通知死信队列自动重放并增加积压告警 | 已提交 |
 
 ## 4. 教程结构
 

@@ -113,6 +113,10 @@ barezen:
   notification:
     # 关闭后不声明事件队列、不注册消费者，用于离线测试
     events-enabled: ${BAREZEN_NOTIFICATION_EVENTS_ENABLED:true}
+    # 死信队列自动重放：默认每 5 分钟检查一次，x-death 累计 24 次后留在 DLQ 等待人工处理
+    dlq-replay-interval-ms: ${BAREZEN_NOTIFICATION_DLQ_REPLAY_INTERVAL_MS:300000}
+    dlq-replay-initial-delay-ms: ${BAREZEN_NOTIFICATION_DLQ_REPLAY_INITIAL_DELAY_MS:60000}
+    dlq-max-replay-deaths: ${BAREZEN_NOTIFICATION_DLQ_MAX_REPLAY_DEATHS:24}
     # logging 只记录日志；smtp 使用 spring.mail.* 配置真实发送
     provider: ${BAREZEN_NOTIFICATION_PROVIDER:logging}
     from: ${BAREZEN_NOTIFICATION_FROM:no-reply@barezen.local}

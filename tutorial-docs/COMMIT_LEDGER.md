@@ -384,3 +384,4 @@
 | 188 | 188-outbox-claim-concurrency-it.md | test: Outbox 认领补 PostgreSQL 并发集成测试 | 已提交 |
 | 189 | 189-outbox-backlog-metrics-alerts.md | feat: Outbox 增加积压与最老未发布年龄指标告警 | 已提交 |
 | 190 | 190-webhook-exhausted-metrics-replay.md | feat: Webhook 耗尽投递增加指标告警与自动重放 | 已提交 |
+| 191 | 191-notification-dlq-replay.md | feat: 通知死信队列自动重放并增加积压告警 | 已提交 |
