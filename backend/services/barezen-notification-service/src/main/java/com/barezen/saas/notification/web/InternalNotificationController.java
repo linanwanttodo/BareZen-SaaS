@@ -4,6 +4,7 @@ import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.common.web.security.ResourceTenantGuard;
 import com.barezen.saas.notification.service.NotificationService;
 import java.util.List;
 import java.util.Map;
@@ -28,9 +29,13 @@ public class InternalNotificationController {
     private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
 
     private final NotificationService notificationService;
+    private final org.springframework.beans.factory.ObjectProvider<ResourceTenantGuard> tenantGuard;
 
-    public InternalNotificationController(NotificationService notificationService) {
+    public InternalNotificationController(
+            NotificationService notificationService,
+            org.springframework.beans.factory.ObjectProvider<ResourceTenantGuard> tenantGuard) {
         this.notificationService = notificationService;
+        this.tenantGuard = tenantGuard;
     }
 
     @PostMapping("/templates")
@@ -64,6 +69,9 @@ public class InternalNotificationController {
     @RequiresPermission("NOTIFICATION.WRITE")
     public ApiResponse<MessageView> createMessage(
             @RequestBody(required = false) CreateMessageRequest request) {
+        if (request != null) {
+            requireTenantAccess(request.tenantId());
+        }
         return ApiResponse.ok(notificationService.createMessage(request));
     }
 
@@ -73,9 +81,10 @@ public class InternalNotificationController {
             @RequestParam(required = false) String tenantId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        UUID requiredTenantId = parseUuid(tenantId, "tenantId", "租户 ID");
+        requireTenantAccess(requiredTenantId);
         org.springframework.data.domain.Page<MessageView> result =
-                notificationService.listMessages(parseUuid(tenantId, "tenantId", "租户 ID"),
-                        page, size);
+                notificationService.listMessages(requiredTenantId, page, size);
         return org.springframework.http.ResponseEntity.ok()
                 .header("X-Total-Count", String.valueOf(result.getTotalElements()))
                 .header("X-Page", String.valueOf(result.getNumber()))
@@ -86,15 +95,23 @@ public class InternalNotificationController {
     @GetMapping("/messages/{id}")
     @RequiresPermission("NOTIFICATION.READ")
     public ApiResponse<MessageView> findMessage(@PathVariable String id) {
-        return ApiResponse.ok(notificationService.findMessage(
-                parseUuid(id, "messageId", "消息 ID")));
+        MessageView view = notificationService.findMessage(
+                parseUuid(id, "messageId", "消息 ID"));
+        requireTenantAccess(view.tenantId());
+        return ApiResponse.ok(view);
     }
 
     @PostMapping("/messages/{id}/send")
     @RequiresPermission("NOTIFICATION.WRITE")
     public ApiResponse<MessageView> sendMessage(@PathVariable String id) {
-        return ApiResponse.ok(notificationService.sendMessage(
-                parseUuid(id, "messageId", "消息 ID")));
+        UUID messageId = parseUuid(id, "messageId", "消息 ID");
+        MessageView existing = notificationService.findMessage(messageId);
+        requireTenantAccess(existing.tenantId());
+        return ApiResponse.ok(notificationService.sendMessage(messageId));
+    }
+
+    private void requireTenantAccess(UUID tenantId) {
+        tenantGuard.ifAvailable(guard -> guard.requireAccess(tenantId));
     }
 
     private static UUID parseUuid(String rawId, String field, String fieldLabel) {

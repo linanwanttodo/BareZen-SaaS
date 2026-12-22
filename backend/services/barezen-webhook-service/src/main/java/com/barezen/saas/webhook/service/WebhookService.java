@@ -89,6 +89,15 @@ public class WebhookService {
     }
 
     /**
+     * 按 ID 查询端点，返回脱敏视图。
+     */
+    @Transactional(readOnly = true)
+    public EndpointView findEndpoint(UUID endpointId) {
+        UUID requiredId = WebhookRules.requireId(endpointId, "endpointId", "端点 ID");
+        return toView(requireEndpoint(requiredId));
+    }
+
+    /**
      * 按租户列出端点，按创建时间倒序。
      */
     @Transactional(readOnly = true)

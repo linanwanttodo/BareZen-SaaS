@@ -4,6 +4,7 @@ import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
 import com.barezen.saas.common.web.security.RequiresPermission;
+import com.barezen.saas.common.web.security.ResourceTenantGuard;
 import com.barezen.saas.webhook.service.DeliveryRegistration;
 import com.barezen.saas.webhook.service.WebhookService;
 import java.util.List;
@@ -30,15 +31,22 @@ public class InternalWebhookController {
     private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
 
     private final WebhookService webhookService;
+    private final org.springframework.beans.factory.ObjectProvider<ResourceTenantGuard> tenantGuard;
 
-    public InternalWebhookController(WebhookService webhookService) {
+    public InternalWebhookController(
+            WebhookService webhookService,
+            org.springframework.beans.factory.ObjectProvider<ResourceTenantGuard> tenantGuard) {
         this.webhookService = webhookService;
+        this.tenantGuard = tenantGuard;
     }
 
     @PostMapping("/endpoints")
     @RequiresPermission("WEBHOOK.WRITE")
     public ApiResponse<EndpointView> createEndpoint(
             @RequestBody(required = false) CreateEndpointRequest request) {
+        if (request != null) {
+            requireTenantAccess(request.tenantId());
+        }
         return ApiResponse.ok(webhookService.createEndpoint(request));
     }
 
@@ -46,8 +54,9 @@ public class InternalWebhookController {
     @RequiresPermission("WEBHOOK.READ")
     public ApiResponse<List<EndpointView>> listEndpoints(
             @RequestParam(required = false) String tenantId) {
-        return ApiResponse.ok(webhookService.listEndpoints(
-                parseUuid(tenantId, "tenantId", "租户 ID")));
+        UUID requiredTenantId = parseUuid(tenantId, "tenantId", "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        return ApiResponse.ok(webhookService.listEndpoints(requiredTenantId));
     }
 
     @PostMapping("/endpoints/{id}/rotate-secret")
@@ -55,21 +64,26 @@ public class InternalWebhookController {
     public ApiResponse<RotatedSecretView> rotateSecret(
             @PathVariable String id,
             @RequestBody(required = false) RotateSecretRequest request) {
-        return ApiResponse.ok(webhookService.rotateSecret(
-                parseUuid(id, "endpointId", "端点 ID"), request));
+        UUID endpointId = parseUuid(id, "endpointId", "端点 ID");
+        requireEndpointAccess(endpointId);
+        return ApiResponse.ok(webhookService.rotateSecret(endpointId, request));
     }
 
     @PostMapping("/endpoints/{id}/disable")
     @RequiresPermission("WEBHOOK.WRITE")
     public ApiResponse<EndpointView> disableEndpoint(@PathVariable String id) {
-        return ApiResponse.ok(webhookService.disableEndpoint(
-                parseUuid(id, "endpointId", "端点 ID")));
+        UUID endpointId = parseUuid(id, "endpointId", "端点 ID");
+        requireEndpointAccess(endpointId);
+        return ApiResponse.ok(webhookService.disableEndpoint(endpointId));
     }
 
     @PostMapping("/deliveries")
     @RequiresPermission("WEBHOOK.WRITE")
     public ApiResponse<DeliveryView> createDelivery(
             @RequestBody(required = false) CreateDeliveryRequest request) {
+        if (request != null && request.endpointId() != null) {
+            requireEndpointAccess(request.endpointId());
+        }
         DeliveryRegistration registration = webhookService.registerDelivery(request);
         if (registration.created()) {
             webhookService.attemptDelivery(registration.delivery().id());
@@ -83,8 +97,10 @@ public class InternalWebhookController {
             listDeliveries(@RequestParam(required = false) String endpointId,
                            @RequestParam(defaultValue = "0") int page,
                            @RequestParam(defaultValue = "20") int size) {
+        UUID requiredEndpointId = parseUuid(endpointId, "endpointId", "端点 ID");
+        requireEndpointAccess(requiredEndpointId);
         org.springframework.data.domain.Page<DeliveryView> result = webhookService
-                .listDeliveries(parseUuid(endpointId, "endpointId", "端点 ID"), page, size);
+                .listDeliveries(requiredEndpointId, page, size);
         return org.springframework.http.ResponseEntity.ok()
                 .header("X-Total-Count", String.valueOf(result.getTotalElements()))
                 .header("X-Page", String.valueOf(result.getNumber()))
@@ -95,22 +111,40 @@ public class InternalWebhookController {
     @GetMapping("/deliveries/{id}")
     @RequiresPermission("WEBHOOK.READ")
     public ApiResponse<DeliveryView> findDelivery(@PathVariable String id) {
-        return ApiResponse.ok(webhookService.findDelivery(
-                parseUuid(id, "deliveryId", "投递记录 ID")));
+        DeliveryView view = webhookService.findDelivery(
+                parseUuid(id, "deliveryId", "投递记录 ID"));
+        requireEndpointAccess(view.endpointId());
+        return ApiResponse.ok(view);
     }
 
     @GetMapping("/deliveries/{id}/attempts")
     @RequiresPermission("WEBHOOK.READ")
     public ApiResponse<List<DeliveryAttemptView>> listAttempts(@PathVariable String id) {
-        return ApiResponse.ok(webhookService.listAttempts(
-                parseUuid(id, "deliveryId", "投递 ID")));
+        UUID deliveryId = parseUuid(id, "deliveryId", "投递 ID");
+        requireDeliveryAccess(deliveryId);
+        return ApiResponse.ok(webhookService.listAttempts(deliveryId));
     }
 
     @PostMapping("/deliveries/{id}/retry")
     @RequiresPermission("WEBHOOK.WRITE")
     public ApiResponse<DeliveryView> retryDelivery(@PathVariable String id) {
-        return ApiResponse.ok(webhookService.retryDelivery(
-                parseUuid(id, "deliveryId", "投递记录 ID")));
+        UUID deliveryId = parseUuid(id, "deliveryId", "投递记录 ID");
+        requireDeliveryAccess(deliveryId);
+        return ApiResponse.ok(webhookService.retryDelivery(deliveryId));
+    }
+
+    private void requireDeliveryAccess(UUID deliveryId) {
+        DeliveryView delivery = webhookService.findDelivery(deliveryId);
+        requireEndpointAccess(delivery.endpointId());
+    }
+
+    private void requireEndpointAccess(UUID endpointId) {
+        EndpointView endpoint = webhookService.findEndpoint(endpointId);
+        requireTenantAccess(endpoint.tenantId());
+    }
+
+    private void requireTenantAccess(UUID tenantId) {
+        tenantGuard.ifAvailable(guard -> guard.requireAccess(tenantId));
     }
 
     private static UUID parseUuid(String rawId, String field, String fieldLabel) {
