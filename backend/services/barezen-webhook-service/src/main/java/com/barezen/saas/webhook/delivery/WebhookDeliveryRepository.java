@@ -27,6 +27,25 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
                     String status, Instant now);
 
     /**
+     * 统计指定状态的投递数量，供积压与耗尽指标使用。
+     */
+    long countByStatus(String status);
+
+    /**
+     * 查询超过指定时间仍处于 EXHAUSTED 且端点仍活跃的投递，供自动重放。
+     */
+    @Query("""
+            select d from WebhookDeliveryEntity d
+            where d.status = 'EXHAUSTED'
+              and d.updatedAt <= :cutoff
+              and exists (select 1 from WebhookEndpointEntity e
+                          where e.id = d.endpointId and e.status = 'ACTIVE')
+            order by d.updatedAt asc
+            """)
+    List<WebhookDeliveryEntity> findReplayableExhausted(@Param("cutoff") Instant cutoff,
+                                                        Pageable pageable);
+
+    /**
      * 原子抢占一次投递，只有待投递或待重试的记录能进入发送中。
      */
     @Modifying
@@ -58,6 +77,23 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
               and d.status = 'EXHAUSTED'
             """)
     int resetExhausted(@Param("id") UUID id, @Param("now") Instant now);
+
+    /**
+     * 把已耗尽的投递重新排入待重试，重置尝试次数与错误，保留历史尝试记录。
+     */
+    @Modifying
+    @Transactional
+    @Query("""
+            update WebhookDeliveryEntity d
+            set d.status = 'RETRYING',
+                d.attempts = 0,
+                d.lastError = null,
+                d.nextAttemptAt = :now,
+                d.updatedAt = :now
+            where d.id = :id
+              and d.status = 'EXHAUSTED'
+            """)
+    int scheduleReplay(@Param("id") UUID id, @Param("now") Instant now);
 
     /**
      * 回收超时的 SENDING 记录，避免进程崩溃后投递永久卡住。

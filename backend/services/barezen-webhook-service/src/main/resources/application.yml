@@ -92,5 +92,7 @@ barezen:
     trust-incoming-trace-parent: ${BAREZEN_SECURITY_TRUST_INCOMING_TRACE:false}
   webhook:
     allow-private-targets: ${BAREZEN_WEBHOOK_ALLOW_PRIVATE_TARGETS:false}
+    # EXHAUSTED 投递超过该秒数后自动重排重试，默认 24 小时
+    exhausted-replay-after-seconds: ${BAREZEN_WEBHOOK_EXHAUSTED_REPLAY_AFTER_SECONDS:86400}
     # 关闭后不声明事件队列、不注册消费者，用于离线测试
     events-enabled: ${BAREZEN_WEBHOOK_EVENTS_ENABLED:true}

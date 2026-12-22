@@ -224,6 +224,53 @@ class WebhookApiTest {
     }
 
     @Test
+    void replaysExhaustedDeliveryAfterCutoff() throws Exception {
+        UUID endpointId = createEndpoint();
+        fakeSender.failNext(100);
+        String deliveryId = createDelivery(endpointId);
+        for (int attempt = 2; attempt <= 5; attempt++) {
+            assertEquals(200, post(BASE + "/deliveries/" + deliveryId + "/retry", "")
+                    .statusCode());
+        }
+        assertEquals("EXHAUSTED", dataOf(get(BASE + "/deliveries/" + deliveryId).body())
+                .get("status"));
+
+        assertEquals(0, webhookService.replayExhaustedDeliveries(
+                Instant.now().minusSeconds(60), 20), "未到截止时间的 EXHAUSTED 不应重放");
+        assertEquals("EXHAUSTED", dataOf(get(BASE + "/deliveries/" + deliveryId).body())
+                .get("status"));
+
+        int replayed = webhookService.replayExhaustedDeliveries(
+                Instant.now().plusSeconds(5), 20);
+        assertTrue(replayed >= 1, "超过截止时间的 EXHAUSTED 应被重放");
+        Map<String, Object> replayedData = dataOf(
+                get(BASE + "/deliveries/" + deliveryId).body());
+        assertEquals("RETRYING", replayedData.get("status"));
+        assertEquals(0, numberValue(replayedData.get("attempts")));
+        assertNull(replayedData.get("lastError"));
+        assertNotNull(replayedData.get("nextAttemptAt"));
+    }
+
+    @Test
+    void doesNotReplayExhaustedDeliveryOfDisabledEndpoint() throws Exception {
+        UUID endpointId = createEndpoint();
+        fakeSender.failNext(100);
+        String deliveryId = createDelivery(endpointId);
+        for (int attempt = 2; attempt <= 5; attempt++) {
+            assertEquals(200, post(BASE + "/deliveries/" + deliveryId + "/retry", "")
+                    .statusCode());
+        }
+        assertEquals("EXHAUSTED", dataOf(get(BASE + "/deliveries/" + deliveryId).body())
+                .get("status"));
+        assertEquals(200, post(BASE + "/endpoints/" + endpointId + "/disable", "").statusCode());
+
+        webhookService.replayExhaustedDeliveries(Instant.now().plusSeconds(5), 20);
+
+        assertEquals("EXHAUSTED", dataOf(get(BASE + "/deliveries/" + deliveryId).body())
+                .get("status"), "停用端点的投递不应自动重放");
+    }
+
+    @Test
     void deliveryAfterDisableReturnsConflict() throws Exception {
         UUID endpointId = createEndpoint();
 

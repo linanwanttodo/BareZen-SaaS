@@ -1,4 +1,4 @@
-# BareZen 告警规则：服务可用性、错误率、延迟、JVM 堆与 Outbox 积压。
+# BareZen 告警规则：服务可用性、错误率、延迟、JVM 堆、Outbox 积压与 Webhook 耗尽。
 groups:
   - name: barezen-service
     rules:
@@ -64,3 +64,12 @@ groups:
         annotations:
           summary: "Outbox 最老未发布事件超过 10 分钟: {{ $labels.service }}"
           description: "{{ $labels.service }} 存在超过 10 分钟仍未发布的事件，请检查消息队列与调度器"
+
+      - alert: BareZenWebhookExhausted
+        expr: max(barezen_webhook_deliveries{status="EXHAUSTED"}) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Webhook 投递耗尽重试: {{ $value }} 条"
+          description: "存在持续 10 分钟的 EXHAUSTED Webhook 投递，请检查接收方或等待自动重放"

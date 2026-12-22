@@ -360,6 +360,28 @@ public class WebhookService {
     }
 
     /**
+     * 自动重放超过截止时间仍处于 EXHAUSTED 的投递（仅活跃端点）。
+     *
+     * <p>每次最多处理 limit 条，按最近更新时间升序，避免一次占用过多时间。</p>
+     */
+    public int replayExhaustedDeliveries(Instant cutoff, int limit) {
+        if (cutoff == null) {
+            throw invalid("cutoff", "截止时间不能为空");
+        }
+        int safeLimit = Math.min(Math.max(limit, 1), 100);
+        List<WebhookDeliveryEntity> candidates = deliveryRepository
+                .findReplayableExhausted(cutoff, org.springframework.data.domain.PageRequest.of(0, safeLimit));
+        Instant now = Instant.now();
+        int replayed = 0;
+        for (WebhookDeliveryEntity delivery : candidates) {
+            if (deliveryRepository.scheduleReplay(delivery.getId(), now) == 1) {
+                replayed++;
+            }
+        }
+        return replayed;
+    }
+
+    /**
      * 按端点列出投递记录，按创建时间倒序。
      */
     @Transactional(readOnly = true)
