@@ -221,6 +221,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 182 | [182-tenant-member-role-auth.md](182-tenant-member-role-auth.md) | 租户成员管理校验调用者角色 | 已提交 |
 | 183 | [183-redis-integration-tests.md](183-redis-integration-tests.md) | Redis 限流脚本参数并补真实 Redis 测试 | 已提交 |
 | 184 | [184-ci-supply-chain.md](184-ci-supply-chain.md) | 依赖漏洞扫描改为阻断并审计前端依赖 | 已提交 |
+| 185 | [185-migration-postgres-its.md](185-migration-postgres-its.md) | 账单支付订阅补 PostgreSQL 迁移集成测试 | 已提交 |
 
 ## 4. 教程结构
 
