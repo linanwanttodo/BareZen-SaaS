@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.stereotype.Component;
 
@@ -43,6 +44,20 @@ public class SubscriptionOutboxDispatcher {
                                      MeterRegistry meterRegistry) {
         this.publishedCounter = meterRegistry.counter("barezen.outbox.published", "service", "subscription");
         this.failedCounter = meterRegistry.counter("barezen.outbox.failed", "service", "subscription");
+        Gauge.builder("barezen.outbox.pending", outboxEventRepository,
+                        OutboxEventRepository::countByPublishedAtIsNull)
+                .description("未发布 Outbox 事件数")
+                .tag("service", "subscription")
+                .register(meterRegistry);
+        Gauge.builder("barezen.outbox.oldest_pending_age_seconds", outboxEventRepository,
+                        repository -> {
+                            Instant oldest = repository.findOldestPendingCreatedAt();
+                            return oldest == null ? 0.0 : Math.max(0,
+                                    Duration.between(oldest, Instant.now()).toSeconds());
+                        })
+                .description("最老未发布 Outbox 事件的等待秒数")
+                .tag("service", "subscription")
+                .register(meterRegistry);
         this.outboxEventRepository = outboxEventRepository;
         this.rabbitTemplate = rabbitTemplate;
     }

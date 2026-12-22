@@ -1,4 +1,4 @@
-# BareZen 告警规则：服务可用性、错误率、延迟与 JVM 堆。
+# BareZen 告警规则：服务可用性、错误率、延迟、JVM 堆与 Outbox 积压。
 groups:
   - name: barezen-service
     rules:
@@ -46,3 +46,21 @@ groups:
         annotations:
           summary: "JVM 堆使用超过 90%: {{ $labels.job }}"
           description: "堆内存使用率持续 10 分钟超过 90%"
+
+      - alert: BareZenOutboxPendingHigh
+        expr: max by (service) (barezen_outbox_pending) > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox 未发布积压超过 100 条: {{ $labels.service }}"
+          description: "{{ $labels.service }} 的未发布 Outbox 事件持续 5 分钟超过 100 条"
+
+      - alert: BareZenOutboxOldestPendingHigh
+        expr: max by (service) (barezen_outbox_oldest_pending_age_seconds) > 600
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Outbox 最老未发布事件超过 10 分钟: {{ $labels.service }}"
+          description: "{{ $labels.service }} 存在超过 10 分钟仍未发布的事件，请检查消息队列与调度器"

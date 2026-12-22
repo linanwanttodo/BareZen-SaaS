@@ -31,6 +31,17 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEventEntity, 
                                     Pageable pageable);
 
     /**
+     * 未发布事件总数，用于积压指标。
+     */
+    long countByPublishedAtIsNull();
+
+    /**
+     * 最老未发布事件的创建时间，无积压时返回 null。
+     */
+    @Query("select min(e.createdAt) from OutboxEventEntity e where e.publishedAt is null")
+    Instant findOldestPendingCreatedAt();
+
+    /**
      * 原子认领：只有未发布、已到期且未被认领（或认领已超时）的记录能更新。
      * 多实例并发时只有一个返回 1，其余实例跳过本轮。
      */

@@ -124,10 +124,17 @@ class PaymentOutboxClaimConcurrencyIT {
         Instant now = Instant.now();
         List<OutboxEventEntity> events = seedDueEvents(20, now);
         RecordingRabbitTemplate rabbitTemplate = new RecordingRabbitTemplate(5);
+        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
         PaymentOutboxDispatcher first = new PaymentOutboxDispatcher(
-                outboxEventRepository, rabbitTemplate, new SimpleMeterRegistry());
+                outboxEventRepository, rabbitTemplate, meterRegistry);
         PaymentOutboxDispatcher second = new PaymentOutboxDispatcher(
-                outboxEventRepository, rabbitTemplate, new SimpleMeterRegistry());
+                outboxEventRepository, rabbitTemplate, meterRegistry);
+        assertEquals(20.0, meterRegistry.get("barezen.outbox.pending")
+                .tag("service", "payment").gauge().value(), 0.001,
+                "积压指标应反映未发布事件数");
+        assertTrue(meterRegistry.get("barezen.outbox.oldest_pending_age_seconds")
+                .tag("service", "payment").gauge().value() >= 60,
+                "最老未发布事件年龄应基于数据库创建时间计算");
 
         ExecutorService executor = Executors.newFixedThreadPool(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -162,6 +169,12 @@ class PaymentOutboxClaimConcurrencyIT {
             assertNull(stored.getClaimedAt(), "发布后应释放认领: " + eventId);
             assertEquals(0, stored.getAttempts(), "成功投递不应增加重试次数: " + eventId);
         }
+        assertEquals(0.0, meterRegistry.get("barezen.outbox.pending")
+                .tag("service", "payment").gauge().value(), 0.001,
+                "全部发布后积压指标应归零");
+        assertEquals(0.0, meterRegistry.get("barezen.outbox.oldest_pending_age_seconds")
+                .tag("service", "payment").gauge().value(), 0.001,
+                "无积压时最老未发布事件年龄应为 0");
     }
 
     @Test

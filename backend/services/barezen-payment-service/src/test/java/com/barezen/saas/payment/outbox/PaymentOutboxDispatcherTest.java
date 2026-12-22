@@ -1,5 +1,6 @@
 package com.barezen.saas.payment.outbox;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -25,6 +26,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.data.domain.Pageable;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 /**
  * Outbox 多实例认领：只有认领成功的实例投递，失败释放认领并退避。
@@ -46,8 +48,9 @@ class PaymentOutboxDispatcherTest {
 
     private final OutboxEventRepository repository = mock(OutboxEventRepository.class);
     private final RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
+    private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
     private final PaymentOutboxDispatcher dispatcher =
-            new PaymentOutboxDispatcher(repository, rabbitTemplate, new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
+            new PaymentOutboxDispatcher(repository, rabbitTemplate, meterRegistry);
 
     private OutboxEventEntity event;
 
@@ -125,5 +128,22 @@ class PaymentOutboxDispatcherTest {
         verify(repository).reschedule(eq(event.getId()), eq(1), nextAttemptAt.capture());
         assertTrue(!nextAttemptAt.getValue().isBefore(before));
         verify(repository, never()).markPublished(any(), any());
+    }
+
+    @Test
+    void reportsPendingBacklogGauges() {
+        when(repository.countByPublishedAtIsNull()).thenReturn(7L);
+        when(repository.findOldestPendingCreatedAt())
+                .thenReturn(Instant.now().minusSeconds(120));
+
+        assertEquals(7.0, meterRegistry.get("barezen.outbox.pending")
+                .tag("service", "payment").gauge().value(), 0.001);
+        double age = meterRegistry.get("barezen.outbox.oldest_pending_age_seconds")
+                .tag("service", "payment").gauge().value();
+        assertTrue(age >= 119 && age <= 125, "最老未发布事件年龄不正确: " + age);
+
+        when(repository.findOldestPendingCreatedAt()).thenReturn(null);
+        assertEquals(0.0, meterRegistry.get("barezen.outbox.oldest_pending_age_seconds")
+                .tag("service", "payment").gauge().value(), 0.001);
     }
 }
