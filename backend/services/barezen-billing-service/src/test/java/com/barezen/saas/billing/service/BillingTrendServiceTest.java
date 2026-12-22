@@ -65,6 +65,7 @@ class BillingTrendServiceTest {
         assertEquals(2, series.size());
         InvoiceTrendPoint first = series.get(0);
         assertEquals(yesterday, first.day());
+        assertEquals("CNY", first.currency());
         assertEquals(1, first.invoiceCount());
         assertEquals(2000, first.invoicedTotal());
         assertEquals(2000, first.paidTotal());
@@ -105,6 +106,30 @@ class BillingTrendServiceTest {
     }
 
     @Test
+    void separatesCurrenciesInTrendsAndStats() {
+        UUID tenantId = UUID.randomUUID();
+        LocalDate today = LocalDate.now(ZONE);
+        invoiceRepository.save(invoice(tenantId, today, 1000, 500, InvoiceStatus.PAID, "CNY"));
+        invoiceRepository.save(invoice(tenantId, today, 2000, 1500, InvoiceStatus.PAID, "USD"));
+
+        List<InvoiceTrendPoint> series = billingService.trends(tenantId, 1);
+
+        assertEquals(2, series.size());
+        assertEquals("CNY", series.get(0).currency());
+        assertEquals(1000, series.get(0).invoicedTotal());
+        assertEquals(500, series.get(0).paidTotal());
+        assertEquals("USD", series.get(1).currency());
+        assertEquals(2000, series.get(1).invoicedTotal());
+        assertEquals(1500, series.get(1).paidTotal());
+
+        var stats = billingService.tenantStats(tenantId);
+        assertEquals(2, stats.invoices());
+        assertEquals(2, stats.paidInvoices());
+        assertEquals(500L, stats.paidByCurrency().get("CNY"));
+        assertEquals(1500L, stats.paidByCurrency().get("USD"));
+    }
+
+    @Test
     void clampsRequestedWindow() {
         assertEquals(1, billingService.trends(UUID.randomUUID(), 0).size());
         assertEquals(90, billingService.trends(UUID.randomUUID(), 365).size());
@@ -112,6 +137,11 @@ class BillingTrendServiceTest {
 
     private static InvoiceEntity invoice(UUID tenantId, LocalDate day, long total,
                                          long amountPaid, InvoiceStatus status) {
+        return invoice(tenantId, day, total, amountPaid, status, "CNY");
+    }
+
+    private static InvoiceEntity invoice(UUID tenantId, LocalDate day, long total,
+                                         long amountPaid, InvoiceStatus status, String currency) {
         Instant createdAt = day.atTime(12, 0).atZone(ZONE).toInstant();
         InvoiceEntity entity = new InvoiceEntity();
         entity.setId(UUID.randomUUID());
@@ -119,7 +149,7 @@ class BillingTrendServiceTest {
         entity.setCustomerId(UUID.randomUUID());
         entity.setNumber("INV-T" + NUMBER_SEQUENCE.incrementAndGet());
         entity.setStatus(status);
-        entity.setCurrency("CNY");
+        entity.setCurrency(currency);
         entity.setSubtotal(total);
         entity.setTotal(total);
         entity.setAmountPaid(amountPaid);

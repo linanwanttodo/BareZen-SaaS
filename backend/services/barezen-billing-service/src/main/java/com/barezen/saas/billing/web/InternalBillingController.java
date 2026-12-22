@@ -42,7 +42,7 @@ public class InternalBillingController {
 
     @GetMapping("/tenants/{tenantId}/stats")
     @RequiresPermission("BILLING.READ")
-    public ApiResponse<java.util.Map<String, Long>> tenantStats(@PathVariable String tenantId) {
+    public ApiResponse<TenantBillingStats> tenantStats(@PathVariable String tenantId) {
         return ApiResponse.ok(billingService.tenantStats(parseUuid(tenantId, "租户 ID")));
     }
 

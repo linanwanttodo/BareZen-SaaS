@@ -69,9 +69,15 @@ export interface PlatformStats {
   customers: number | null;
   activeSubscriptions: number | null;
   invoices: number | null;
-  paidTotal: number | null;
+  paidByCurrency: Record<string, number> | null;
   payments: number | null;
   succeededPayments: number | null;
+}
+
+interface TenantBillingStats {
+  invoices: number;
+  paidInvoices: number;
+  paidByCurrency: Record<string, number>;
 }
 
 export async function getPlatformStats(
@@ -94,7 +100,7 @@ export async function getPlatformStats(
       apiBase,
       `/admin-api/v1/subscriptions/tenants/${encodeURIComponent(tenantId)}/stats`,
       { headers })),
-    safe(requestPlatformApi<Record<string, number>>(
+    safe(requestPlatformApi<TenantBillingStats>(
       apiBase,
       `/admin-api/v1/billing/tenants/${encodeURIComponent(tenantId)}/stats`,
       { headers })),
@@ -109,7 +115,7 @@ export async function getPlatformStats(
     customers: subscriptionStats?.customers ?? null,
     activeSubscriptions: subscriptionStats?.activeSubscriptions ?? null,
     invoices: billingStats?.invoices ?? null,
-    paidTotal: billingStats?.paidTotal ?? null,
+    paidByCurrency: billingStats?.paidByCurrency ?? null,
     payments: paymentStats?.intents ?? null,
     succeededPayments: paymentStats?.succeeded ?? null,
   };

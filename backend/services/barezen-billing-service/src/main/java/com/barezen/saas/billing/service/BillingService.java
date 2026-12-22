@@ -85,20 +85,23 @@ public class BillingService {
     }
 
     /**
-     * 租户统计：账单总数、已支付账单数与已支付金额合计。
+     * 租户统计：账单总数、已支付账单数与按币种拆分的已支付金额。
      */
     @Transactional(readOnly = true)
-    public java.util.Map<String, Long> tenantStats(UUID tenantId) {
+    public com.barezen.saas.billing.web.TenantBillingStats tenantStats(UUID tenantId) {
         if (tenantId == null) {
             throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
                     INVALID_ARGUMENT_MESSAGE, Map.of("tenantId", "租户 ID 不能为空"));
         }
-        return java.util.Map.of(
-                "invoices", invoiceRepository.countByTenantId(tenantId),
-                "paidInvoices", invoiceRepository.countByTenantIdAndStatus(
-                        tenantId, InvoiceStatus.PAID),
-                "paidTotal", invoiceRepository.sumAmountPaidByTenantIdExcludingStatusAndCurrency(
-                        tenantId, InvoiceStatus.VOID, "CNY"));
+        Map<String, Long> paidByCurrency = new java.util.LinkedHashMap<>();
+        for (Object[] row : invoiceRepository.sumAmountPaidByCurrency(tenantId,
+                InvoiceStatus.VOID)) {
+            paidByCurrency.put((String) row[0], ((Number) row[1]).longValue());
+        }
+        return new com.barezen.saas.billing.web.TenantBillingStats(
+                invoiceRepository.countByTenantId(tenantId),
+                invoiceRepository.countByTenantIdAndStatus(tenantId, InvoiceStatus.PAID),
+                paidByCurrency);
     }
 
     /**
@@ -116,20 +119,30 @@ public class BillingService {
         java.time.LocalDate firstDay = today.minusDays(safeDays - 1L);
         Instant from = firstDay.atStartOfDay(zone).toInstant();
         Instant to = today.plusDays(1).atStartOfDay(zone).toInstant();
-        Map<java.time.LocalDate, com.barezen.saas.billing.web.InvoiceTrendPoint> byDay =
-                new java.util.HashMap<>();
+        Map<String, Map<java.time.LocalDate, com.barezen.saas.billing.web.InvoiceTrendPoint>>
+                byCurrency = new java.util.TreeMap<>();
         for (Object[] row : invoiceRepository.dailyTotals(tenantId, from, to)) {
             java.time.LocalDate day = toLocalDate(row[0]);
-            byDay.put(day, new com.barezen.saas.billing.web.InvoiceTrendPoint(day,
-                    ((Number) row[1]).longValue(),
-                    ((Number) row[2]).longValue(),
-                    ((Number) row[3]).longValue()));
+            String currency = row[1] == null ? "CNY" : row[1].toString();
+            byCurrency.computeIfAbsent(currency, ignored -> new java.util.HashMap<>())
+                    .put(day, new com.barezen.saas.billing.web.InvoiceTrendPoint(day,
+                            currency,
+                            ((Number) row[2]).longValue(),
+                            ((Number) row[3]).longValue(),
+                            ((Number) row[4]).longValue()));
+        }
+        if (byCurrency.isEmpty()) {
+            byCurrency.put("CNY", Map.of());
         }
         List<com.barezen.saas.billing.web.InvoiceTrendPoint> series =
-                new java.util.ArrayList<>(safeDays);
-        for (java.time.LocalDate day = firstDay; !day.isAfter(today); day = day.plusDays(1)) {
-            series.add(byDay.getOrDefault(day,
-                    new com.barezen.saas.billing.web.InvoiceTrendPoint(day, 0, 0, 0)));
+                new java.util.ArrayList<>(safeDays * byCurrency.size());
+        for (Map.Entry<String, Map<java.time.LocalDate,
+                com.barezen.saas.billing.web.InvoiceTrendPoint>> entry : byCurrency.entrySet()) {
+            for (java.time.LocalDate day = firstDay; !day.isAfter(today); day = day.plusDays(1)) {
+                series.add(entry.getValue().getOrDefault(day,
+                        new com.barezen.saas.billing.web.InvoiceTrendPoint(day,
+                                entry.getKey(), 0, 0, 0)));
+            }
         }
         return series;
     }

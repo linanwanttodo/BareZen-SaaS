@@ -149,8 +149,8 @@ function refreshAll(): void {
   void load();
 }
 
-function money(value: number | null): string {
-  return value === null ? "—" : formatMinorAmount(value, "CNY");
+function money(value: number | null, currency: string): string {
+  return value === null ? "—" : formatMinorAmount(value, currency);
 }
 
 function count(value: number | null): string {
@@ -170,32 +170,79 @@ const servicesNote = computed(() => {
   return "服务清单与状态见「系统服务」页面。";
 });
 
-const trendDays = computed(() => invoiceTrend.value.map((point) => point.day));
-const invoiceSeries = computed(() => [
-  {
-    label: "开票金额",
-    values: invoiceTrend.value.map((point) => point.invoicedTotal),
-    tone: "muted" as const,
-  },
-  {
-    label: "已收金额",
-    values: invoiceTrend.value.map((point) => point.paidTotal),
-    tone: "ink" as const,
-  },
-]);
-const paymentDays = computed(() => paymentTrend.value.map((point) => point.day));
-const paymentValues = computed(() => paymentTrend.value.map((point) => point.succeededTotal));
-const paymentSummary = computed(() => {
-  const intents = paymentTrend.value.reduce((sum, point) => sum + point.intentCount, 0);
-  const succeeded = paymentTrend.value.reduce((sum, point) => sum + point.succeededCount, 0);
-  return { intents, succeeded };
+const invoiceCharts = computed(() => {
+  const grouped = new Map<string, InvoiceTrendPoint[]>();
+  for (const point of invoiceTrend.value) {
+    const points = grouped.get(point.currency) ?? [];
+    points.push(point);
+    grouped.set(point.currency, points);
+  }
+  return [...grouped.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([currency, points]) => {
+      const series = [
+        {
+          label: "开票金额",
+          values: points.map((point) => point.invoicedTotal),
+          tone: "muted" as const,
+        },
+        {
+          label: "已收金额",
+          values: points.map((point) => point.paidTotal),
+          tone: "ink" as const,
+        },
+      ];
+      const peak = Math.max(0, ...series.flatMap((item) => item.values));
+      return {
+        currency,
+        days: points.map((point) => point.day),
+        series,
+        empty: peak === 0,
+        format: (value: number) => money(value, currency),
+      };
+    });
 });
-const hasTrend = computed(() => invoiceTrend.value.length > 0 || paymentTrend.value.length > 0);
-const invoicePeak = computed(() => Math.max(0, ...invoiceSeries.value
-  .flatMap((item) => item.values)));
-const paymentPeak = computed(() => Math.max(0, ...paymentValues.value));
-const invoiceEmpty = computed(() => invoicePeak.value === 0);
-const paymentEmpty = computed(() => paymentPeak.value === 0);
+
+const paymentCharts = computed(() => {
+  const grouped = new Map<string, PaymentTrendPoint[]>();
+  for (const point of paymentTrend.value) {
+    const points = grouped.get(point.currency) ?? [];
+    points.push(point);
+    grouped.set(point.currency, points);
+  }
+  return [...grouped.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([currency, points]) => {
+      const values = points.map((point) => point.succeededTotal);
+      const peak = Math.max(0, ...values);
+      return {
+        currency,
+        days: points.map((point) => point.day),
+        values,
+        empty: peak === 0,
+        summary: {
+          intents: points.reduce((sum, point) => sum + point.intentCount, 0),
+          succeeded: points.reduce((sum, point) => sum + point.succeededCount, 0),
+        },
+        format: (value: number) => money(value, currency),
+      };
+    });
+});
+
+const hasTrend = computed(() => invoiceCharts.value.length > 0 || paymentCharts.value.length > 0);
+
+const paidSummary = computed(() => {
+  const paidByCurrency = stats.value?.paidByCurrency;
+  if (!paidByCurrency) {
+    return "—";
+  }
+  const entries = Object.entries(paidByCurrency).sort(([left], [right]) =>
+    left.localeCompare(right));
+  if (entries.length === 0) {
+    return "—";
+  }
+  return entries.map(([currency, amount]) => formatMinorAmount(amount, currency)).join(" / ");
+});
 
 const metricCards = computed(() => [
   { label: "租户总数", value: count(stats.value?.tenants ?? null) },
@@ -203,7 +250,7 @@ const metricCards = computed(() => [
   { label: "客户数", value: count(stats.value?.customers ?? null) },
   { label: "活跃订阅", value: count(stats.value?.activeSubscriptions ?? null) },
   { label: "账单数", value: count(stats.value?.invoices ?? null) },
-  { label: "已收金额", value: money(stats.value?.paidTotal ?? null) },
+  { label: "已收金额", value: paidSummary.value },
   {
     label: "支付成功数",
     value: `${count(stats.value?.succeededPayments ?? null)} / ${count(stats.value?.payments ?? null)}`,
@@ -277,31 +324,31 @@ onMounted(load);
       </div>
       <p v-if="trendError" class="inline-error" role="alert">{{ trendError }}</p>
       <div v-if="hasTrend" class="trend-grid" :aria-busy="trendLoading" :data-loading="trendLoading">
-        <article v-if="invoiceTrend.length > 0" class="trend-card">
+        <article v-for="chart in invoiceCharts" :key="'invoice-' + chart.currency" class="trend-card">
           <header class="trend-card__head">
-            <span class="trend-card__title">开票与收款</span>
+            <span class="trend-card__title">开票与收款（{{ chart.currency }}）</span>
             <span class="trend-card__legend">
               <span class="trend-card__swatch trend-card__swatch--muted"></span>开票
               <span class="trend-card__swatch trend-card__swatch--ink"></span>已收
             </span>
           </header>
-          <TrendBars :days="trendDays" :series="invoiceSeries" :format="money" />
-          <p v-if="invoiceEmpty" class="trend-card__empty">近 14 天没有开票或收款记录。</p>
+          <TrendBars :days="chart.days" :series="chart.series" :format="chart.format" />
+          <p v-if="chart.empty" class="trend-card__empty">近 14 天没有开票或收款记录。</p>
         </article>
-        <article v-if="paymentTrend.length > 0" class="trend-card">
+        <article v-for="chart in paymentCharts" :key="'payment-' + chart.currency" class="trend-card">
           <header class="trend-card__head">
-            <span class="trend-card__title">支付成功金额</span>
+            <span class="trend-card__title">支付成功金额（{{ chart.currency }}）</span>
             <span class="trend-card__meta">
-              成功 {{ paymentSummary.succeeded }} / {{ paymentSummary.intents }} 笔
+              成功 {{ chart.summary.succeeded }} / {{ chart.summary.intents }} 笔
             </span>
           </header>
           <TrendLine
-            :days="paymentDays"
+            :days="chart.days"
             label="支付成功金额"
-            :values="paymentValues"
-            :format="money"
+            :values="chart.values"
+            :format="chart.format"
           />
-          <p v-if="paymentEmpty" class="trend-card__empty">近 14 天没有成功支付。</p>
+          <p v-if="chart.empty" class="trend-card__empty">近 14 天没有成功支付。</p>
         </article>
       </div>
       <p v-else-if="trendLoading" class="page-note">趋势加载中…</p>

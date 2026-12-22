@@ -64,12 +64,14 @@ class PaymentTrendServiceTest {
         assertEquals(2, series.size());
         PaymentTrendPoint first = series.get(0);
         assertEquals(yesterday, first.day());
+        assertEquals("CNY", first.currency());
         assertEquals(1, first.intentCount());
         assertEquals(1, first.succeededCount());
         assertEquals(800, first.succeededTotal());
 
         PaymentTrendPoint second = series.get(1);
         assertEquals(today, second.day());
+        assertEquals("CNY", second.currency());
         assertEquals(2, second.intentCount());
         assertEquals(1, second.succeededCount());
         assertEquals(1500, second.succeededTotal());
@@ -89,6 +91,24 @@ class PaymentTrendServiceTest {
     }
 
     @Test
+    void separatesCurrenciesInTrends() {
+        UUID tenantId = UUID.randomUUID();
+        LocalDate today = LocalDate.now(ZONE);
+        paymentIntentRepository.save(intent(tenantId, today, 500, PaymentIntentStatus.SUCCEEDED,
+                "CNY"));
+        paymentIntentRepository.save(intent(tenantId, today, 1000, PaymentIntentStatus.SUCCEEDED,
+                "USD"));
+
+        List<PaymentTrendPoint> series = paymentService.trends(tenantId, 1);
+
+        assertEquals(2, series.size());
+        assertEquals("CNY", series.get(0).currency());
+        assertEquals(500, series.get(0).succeededTotal());
+        assertEquals("USD", series.get(1).currency());
+        assertEquals(1000, series.get(1).succeededTotal());
+    }
+
+    @Test
     void clampsRequestedWindow() {
         assertEquals(1, paymentService.trends(UUID.randomUUID(), 0).size());
         assertEquals(90, paymentService.trends(UUID.randomUUID(), 365).size());
@@ -96,13 +116,18 @@ class PaymentTrendServiceTest {
 
     private static PaymentIntentEntity intent(UUID tenantId, LocalDate day, long amount,
                                               PaymentIntentStatus status) {
+        return intent(tenantId, day, amount, status, "CNY");
+    }
+
+    private static PaymentIntentEntity intent(UUID tenantId, LocalDate day, long amount,
+                                              PaymentIntentStatus status, String currency) {
         Instant createdAt = day.atTime(12, 0).atZone(ZONE).toInstant();
         PaymentIntentEntity entity = new PaymentIntentEntity();
         entity.setId(UUID.randomUUID());
         entity.setTenantId(tenantId);
         entity.setCustomerId(UUID.randomUUID());
         entity.setAmount(amount);
-        entity.setCurrency("CNY");
+        entity.setCurrency(currency);
         entity.setStatus(status);
         entity.setProvider("mock");
         entity.setIdempotencyKey("idem-" + UUID.randomUUID());

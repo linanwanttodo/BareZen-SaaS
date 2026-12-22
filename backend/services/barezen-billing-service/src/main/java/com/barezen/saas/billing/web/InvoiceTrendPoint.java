@@ -9,6 +9,7 @@ import java.time.LocalDate;
  */
 public record InvoiceTrendPoint(
         LocalDate day,
+        String currency,
         long invoiceCount,
         long invoicedTotal,
         long paidTotal) {

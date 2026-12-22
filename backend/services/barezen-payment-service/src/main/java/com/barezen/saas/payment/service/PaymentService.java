@@ -196,20 +196,31 @@ public class PaymentService {
         java.time.LocalDate firstDay = today.minusDays(safeDays - 1L);
         Instant from = firstDay.atStartOfDay(zone).toInstant();
         Instant to = today.plusDays(1).atStartOfDay(zone).toInstant();
-        java.util.Map<java.time.LocalDate, com.barezen.saas.payment.web.PaymentTrendPoint> byDay =
-                new java.util.HashMap<>();
+        java.util.Map<String, java.util.Map<java.time.LocalDate,
+                com.barezen.saas.payment.web.PaymentTrendPoint>> byCurrency =
+                new java.util.TreeMap<>();
         for (Object[] row : paymentIntentRepository.dailyTotals(requiredTenantId, from, to)) {
             java.time.LocalDate day = toLocalDate(row[0]);
-            byDay.put(day, new com.barezen.saas.payment.web.PaymentTrendPoint(day,
-                    ((Number) row[1]).longValue(),
-                    ((Number) row[2]).longValue(),
-                    ((Number) row[3]).longValue()));
+            String currency = row[1] == null ? "CNY" : row[1].toString();
+            byCurrency.computeIfAbsent(currency, ignored -> new java.util.HashMap<>())
+                    .put(day, new com.barezen.saas.payment.web.PaymentTrendPoint(day,
+                            currency,
+                            ((Number) row[2]).longValue(),
+                            ((Number) row[3]).longValue(),
+                            ((Number) row[4]).longValue()));
+        }
+        if (byCurrency.isEmpty()) {
+            byCurrency.put("CNY", java.util.Map.of());
         }
         java.util.List<com.barezen.saas.payment.web.PaymentTrendPoint> series =
-                new java.util.ArrayList<>(safeDays);
-        for (java.time.LocalDate day = firstDay; !day.isAfter(today); day = day.plusDays(1)) {
-            series.add(byDay.getOrDefault(day,
-                    new com.barezen.saas.payment.web.PaymentTrendPoint(day, 0, 0, 0)));
+                new java.util.ArrayList<>(safeDays * byCurrency.size());
+        for (java.util.Map.Entry<String, java.util.Map<java.time.LocalDate,
+                com.barezen.saas.payment.web.PaymentTrendPoint>> entry : byCurrency.entrySet()) {
+            for (java.time.LocalDate day = firstDay; !day.isAfter(today); day = day.plusDays(1)) {
+                series.add(entry.getValue().getOrDefault(day,
+                        new com.barezen.saas.payment.web.PaymentTrendPoint(day,
+                                entry.getKey(), 0, 0, 0)));
+            }
         }
         return series;
     }

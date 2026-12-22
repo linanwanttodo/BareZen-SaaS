@@ -34,16 +34,17 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntentEnti
     long countByTenantIdAndStatus(UUID tenantId, PaymentIntentStatus status);
 
     /**
-     * 按天聚合支付意图数、成功数与成功金额。
-     * 返回行依次为：日期、意图数、成功数、成功金额。
+     * 按天与币种聚合支付意图数、成功数与成功金额。
+     * 返回行依次为：日期、币种、意图数、成功数、成功金额。
      */
-    @Query(value = "select cast(created_at as date) as summary_day, count(*) as intent_count, "
+    @Query(value = "select cast(created_at as date) as summary_day, currency, count(*) as intent_count, "
             + "coalesce(sum(case when status = 'SUCCEEDED' then 1 else 0 end), 0) as succeeded_count, "
             + "coalesce(sum(case when status = 'SUCCEEDED' then amount else 0 end), 0) as succeeded_total "
             + "from payment_intents "
-            + "where tenant_id = :tenantId and currency = 'CNY' "
+            + "where tenant_id = :tenantId "
             + "and created_at >= :from and created_at < :to "
-            + "group by cast(created_at as date) order by summary_day", nativeQuery = true)
+            + "group by cast(created_at as date), currency "
+            + "order by summary_day, currency", nativeQuery = true)
     List<Object[]> dailyTotals(@Param("tenantId") UUID tenantId,
                                @Param("from") Instant from,
                                @Param("to") Instant to);

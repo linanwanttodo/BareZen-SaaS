@@ -341,6 +341,7 @@ export interface InvoiceView {
  */
 export interface InvoiceTrendPoint {
   day: string;
+  currency: string;
   invoiceCount: number;
   invoicedTotal: number;
   paidTotal: number;
@@ -351,6 +352,7 @@ export interface InvoiceTrendPoint {
  */
 export interface PaymentTrendPoint {
   day: string;
+  currency: string;
   intentCount: number;
   succeededCount: number;
   succeededTotal: number;

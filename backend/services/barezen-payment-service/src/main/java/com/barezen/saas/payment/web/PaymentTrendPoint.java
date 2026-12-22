@@ -9,6 +9,7 @@ import java.time.LocalDate;
  */
 public record PaymentTrendPoint(
         LocalDate day,
+        String currency,
         long intentCount,
         long succeededCount,
         long succeededTotal) {
