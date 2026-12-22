@@ -1,5 +1,6 @@
 package com.barezen.saas.payment;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,9 +10,11 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 /**
  * 服务启动与信息接口测试。
@@ -48,6 +51,15 @@ class PaymentServiceApplicationTest {
 
     @LocalManagementPort
     private int managementPort;
+
+    @Autowired
+    private ThreadPoolTaskScheduler taskScheduler;
+
+    @Test
+    void scheduledTasksUseDedicatedPool() {
+        assertTrue(taskScheduler.getScheduledThreadPoolExecutor().getCorePoolSize() >= 4);
+        assertEquals("barezen-sched-", taskScheduler.getThreadNamePrefix());
+    }
 
     private String get(int port, String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()

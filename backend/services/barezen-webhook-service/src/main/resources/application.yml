@@ -3,6 +3,12 @@ spring:
     name: barezen-webhook-service
   main:
     web-application-type: servlet
+  task:
+    scheduling:
+      # 定时任务共用线程池：默认单线程会让重试扫描与后续定时任务互相阻塞
+      pool:
+        size: ${BAREZEN_SCHEDULER_POOL_SIZE:4}
+      thread-name-prefix: barezen-sched-
   config:
     import: ${SPRING_CONFIG_IMPORT:optional:nacos:barezen-webhook-service.yaml?group=DEFAULT_GROUP}
   cloud:

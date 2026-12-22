@@ -3,6 +3,12 @@ spring:
     name: barezen-subscription-service
   main:
     web-application-type: servlet
+  task:
+    scheduling:
+      # 定时任务共用线程池：默认单线程会让对账、续费、Outbox 派发互相阻塞
+      pool:
+        size: ${BAREZEN_SCHEDULER_POOL_SIZE:4}
+      thread-name-prefix: barezen-sched-
   config:
     import: ${SPRING_CONFIG_IMPORT:optional:nacos:barezen-subscription-service.yaml?group=DEFAULT_GROUP}
   cloud:
