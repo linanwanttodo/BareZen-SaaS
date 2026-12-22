@@ -398,3 +398,4 @@
 | 202 | 202-open-api-secret-encryption.md | feat: 开放 API 应用签名密钥静态加密 | 已提交 |
 | 203 | 203-usage-entitlement-tenant-guards.md | fix: 用量与权益接口补租户归属校验 | 已提交 |
 | 204 | 204-webhook-notification-tenant-guards.md | fix: Webhook 与通知接口补租户归属校验 | 已提交 |
+| 205 | 205-catalog-tenant-guards.md | fix: 目录接口补显式租户归属校验 | 已提交 |

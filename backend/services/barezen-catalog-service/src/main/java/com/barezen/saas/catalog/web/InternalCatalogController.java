@@ -2,6 +2,7 @@ package com.barezen.saas.catalog.web;
 
 import com.barezen.saas.catalog.catalog.CatalogService;
 import com.barezen.saas.common.web.security.RequiresPermission;
+import com.barezen.saas.common.web.security.ResourceTenantGuard;
 import com.barezen.saas.common.core.error.BareZenException;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
@@ -30,9 +31,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class InternalCatalogController {
 
     private final CatalogService catalogService;
+    private final org.springframework.beans.factory.ObjectProvider<ResourceTenantGuard> tenantGuard;
 
-    public InternalCatalogController(CatalogService catalogService) {
+    public InternalCatalogController(
+            CatalogService catalogService,
+            org.springframework.beans.factory.ObjectProvider<ResourceTenantGuard> tenantGuard) {
         this.catalogService = catalogService;
+        this.tenantGuard = tenantGuard;
     }
 
     @PostMapping("/products")
@@ -41,7 +46,7 @@ public class InternalCatalogController {
             @RequestParam String tenantId,
             @Valid @RequestBody CreateProductRequest request) {
         return ApiResponse.ok(catalogService.createProduct(
-                parseUuid(tenantId, "租户 ID"), request));
+                requireTenant(tenantId), request));
     }
 
     @GetMapping(value = "/products", params = "code")
@@ -50,7 +55,7 @@ public class InternalCatalogController {
             @RequestParam String tenantId,
             @RequestParam String code) {
         return ApiResponse.ok(catalogService.findProductByCode(
-                parseUuid(tenantId, "租户 ID"), code));
+                requireTenant(tenantId), code));
     }
 
     @GetMapping("/products")
@@ -60,7 +65,7 @@ public class InternalCatalogController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         Page<ProductView> result = catalogService.listProducts(
-                parseUuid(tenantId, "租户 ID"), page, size);
+                requireTenant(tenantId), page, size);
         return paged(result);
     }
 
@@ -70,7 +75,7 @@ public class InternalCatalogController {
             @RequestParam String tenantId,
             @PathVariable String id) {
         return ApiResponse.ok(catalogService.findProductById(
-                parseUuid(tenantId, "租户 ID"), parseUuid(id, "产品 ID")));
+                requireTenant(tenantId), parseUuid(id, "产品 ID")));
     }
 
     @GetMapping("/products/{id}/detail")
@@ -79,7 +84,7 @@ public class InternalCatalogController {
             @RequestParam String tenantId,
             @PathVariable String id) {
         return ApiResponse.ok(catalogService.productDetail(
-                parseUuid(tenantId, "租户 ID"), parseUuid(id, "产品 ID")));
+                requireTenant(tenantId), parseUuid(id, "产品 ID")));
     }
 
     @PostMapping("/products/{productId}/plans")
@@ -88,7 +93,7 @@ public class InternalCatalogController {
             @RequestParam String tenantId,
             @PathVariable String productId,
             @Valid @RequestBody CreatePlanRequest request) {
-        return ApiResponse.ok(catalogService.createPlan(parseUuid(tenantId, "租户 ID"),
+        return ApiResponse.ok(catalogService.createPlan(requireTenant(tenantId),
                 parseUuid(productId, "产品 ID"), request));
     }
 
@@ -99,7 +104,7 @@ public class InternalCatalogController {
             @PathVariable String productId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        Page<PlanView> result = catalogService.listPlans(parseUuid(tenantId, "租户 ID"),
+        Page<PlanView> result = catalogService.listPlans(requireTenant(tenantId),
                 parseUuid(productId, "产品 ID"), page, size);
         return paged(result);
     }
@@ -110,7 +115,7 @@ public class InternalCatalogController {
             @RequestParam String tenantId,
             @PathVariable String planId,
             @Valid @RequestBody CreatePriceRequest request) {
-        return ApiResponse.ok(catalogService.createPrice(parseUuid(tenantId, "租户 ID"),
+        return ApiResponse.ok(catalogService.createPrice(requireTenant(tenantId),
                 parseUuid(planId, "套餐 ID"), request));
     }
 
@@ -121,7 +126,7 @@ public class InternalCatalogController {
             @PathVariable String planId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        Page<PriceView> result = catalogService.listPrices(parseUuid(tenantId, "租户 ID"),
+        Page<PriceView> result = catalogService.listPrices(requireTenant(tenantId),
                 parseUuid(planId, "套餐 ID"), page, size);
         return paged(result);
     }
@@ -133,7 +138,7 @@ public class InternalCatalogController {
             @PathVariable String planId,
             @PathVariable String priceId) {
         return ApiResponse.ok(catalogService.archivePrice(
-                parseUuid(tenantId, "租户 ID"),
+                requireTenant(tenantId),
                 parseUuid(planId, "套餐 ID"),
                 parseUuid(priceId, "价格 ID")));
     }
@@ -146,7 +151,7 @@ public class InternalCatalogController {
             @RequestParam String currency,
             @RequestParam String type) {
         return ApiResponse.ok(catalogService.findActivePrice(
-                parseUuid(tenantId, "租户 ID"),
+                requireTenant(tenantId),
                 parseUuid(planId, "套餐 ID"), currency, type));
     }
 
@@ -157,9 +162,15 @@ public class InternalCatalogController {
             @RequestParam String planId,
             @RequestParam String priceId) {
         return ApiResponse.ok(catalogService.checkoutDetail(
-                parseUuid(tenantId, "租户 ID"),
+                requireTenant(tenantId),
                 parseUuid(planId, "套餐 ID"),
                 parseUuid(priceId, "价格 ID")));
+    }
+
+    private UUID requireTenant(String rawTenantId) {
+        UUID tenantId = parseUuid(rawTenantId, "租户 ID");
+        tenantGuard.ifAvailable(guard -> guard.requireAccess(tenantId));
+        return tenantId;
     }
 
     private static <T> ResponseEntity<ApiResponse<List<T>>> paged(Page<T> result) {
