@@ -371,3 +371,4 @@
 | 175 | 175-checkout-reconcile-cursor.md | fix: 结账对账改为游标分页并关闭超窗弃单 | 已提交 |
 | 176 | 176-disabled-customer-and-trial-resume.md | fix: 停用客户禁止续费并允许试用订阅恢复 | 已提交 |
 | 177 | 177-refund-tenant-idempotency.md | fix: 退款幂等键改为租户内唯一 | 已提交 |
+| 178 | 178-entitlement-consume-selection.md | fix: 权益扣减明确订阅选择规则 | 已提交 |

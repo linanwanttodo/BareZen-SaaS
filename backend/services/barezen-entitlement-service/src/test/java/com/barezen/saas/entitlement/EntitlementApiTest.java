@@ -18,7 +18,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.barezen.saas.entitlement.grant.CustomerEntitlementEntity;
+import com.barezen.saas.entitlement.grant.CustomerEntitlementRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import tools.jackson.core.type.TypeReference;
@@ -64,6 +67,9 @@ class EntitlementApiTest {
 
     @LocalServerPort
     private int serverPort;
+
+    @Autowired
+    private CustomerEntitlementRepository entitlementRepository;
 
     @Test
     void createsFeature() throws Exception {
@@ -381,6 +387,53 @@ class EntitlementApiTest {
     }
 
     @Test
+    void consumeUsesEarliestExpiringEntitlementByDefault() throws Exception {
+        String code = createFeature("QUOTA");
+        UUID customerId = UUID.randomUUID();
+        Instant now = Instant.now();
+        HttpResponse<String> first = grant(TEST_TENANT, customerId, code, 100L,
+                now.minus(Duration.ofHours(1)), now.plus(Duration.ofHours(1)));
+        HttpResponse<String> second = grant(TEST_TENANT, customerId, code, 100L,
+                now.minus(Duration.ofHours(2)), now.plus(Duration.ofHours(2)));
+        UUID firstId = UUID.fromString((String) dataOf(first.body()).get("id"));
+        UUID secondId = UUID.fromString((String) dataOf(second.body()).get("id"));
+
+        HttpResponse<String> response = post(BASE + "/entitlements/consume?tenantId=" + TENANT,
+                consumeBody(customerId, code, 30L));
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals(30L, entitlementRepository.findById(firstId).orElseThrow().getUsedValue());
+        assertEquals(0L, entitlementRepository.findById(secondId).orElseThrow().getUsedValue());
+    }
+
+    @Test
+    void consumeTargetsRequestedSubscription() throws Exception {
+        String code = createFeature("QUOTA");
+        UUID customerId = UUID.randomUUID();
+        Instant now = Instant.now();
+        HttpResponse<String> first = grant(TEST_TENANT, customerId, code, 100L,
+                now.minus(Duration.ofHours(1)), now.plus(Duration.ofHours(1)));
+        HttpResponse<String> second = grant(TEST_TENANT, customerId, code, 100L,
+                now.minus(Duration.ofHours(2)), now.plus(Duration.ofHours(2)));
+        UUID firstId = UUID.fromString((String) dataOf(first.body()).get("id"));
+        UUID secondId = UUID.fromString((String) dataOf(second.body()).get("id"));
+        assignSubscription(firstId, UUID.randomUUID());
+        UUID subscriptionB = UUID.randomUUID();
+        assignSubscription(secondId, subscriptionB);
+
+        HttpResponse<String> response = post(BASE + "/entitlements/consume?tenantId=" + TENANT,
+                consumeBody(customerId, code, 30L, subscriptionB));
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals(0L, entitlementRepository.findById(firstId).orElseThrow().getUsedValue());
+        assertEquals(30L, entitlementRepository.findById(secondId).orElseThrow().getUsedValue());
+
+        HttpResponse<String> missing = post(BASE + "/entitlements/consume?tenantId=" + TENANT,
+                consumeBody(customerId, code, 10L, UUID.randomUUID()));
+        assertEquals(404, missing.statusCode(), missing.body());
+    }
+
+    @Test
     void consumeOverLimitReturnsConflict() throws Exception {
         String code = createFeature("QUOTA");
         UUID customerId = UUID.randomUUID();
@@ -557,11 +610,26 @@ class EntitlementApiTest {
 
     private static String consumeBody(UUID customerId, String featureCode, Long amount)
             throws Exception {
+        return consumeBody(customerId, featureCode, amount, null);
+    }
+
+    private static String consumeBody(UUID customerId, String featureCode, Long amount,
+                                      UUID subscriptionId) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("customerId", customerId.toString());
         body.put("featureCode", featureCode);
         body.put("amount", amount);
+        if (subscriptionId != null) {
+            body.put("subscriptionId", subscriptionId.toString());
+        }
         return MAPPER.writeValueAsString(body);
+    }
+
+    private void assignSubscription(UUID entitlementId, UUID subscriptionId) {
+        CustomerEntitlementEntity entity = entitlementRepository.findById(entitlementId)
+                .orElseThrow();
+        entity.setSubscriptionId(subscriptionId);
+        entitlementRepository.saveAndFlush(entity);
     }
 
     private static long numberValue(Object value) {

@@ -260,10 +260,13 @@ public class EntitlementService {
         }
 
         Instant now = Instant.now();
-        CustomerEntitlementEntity entitlement = customerEntitlementRepository
-                .findActiveForUpdate(requiredTenantId, customerId, featureCode,
-                        EntitlementRules.STATUS_ACTIVE, now)
-                .stream()
+        List<CustomerEntitlementEntity> candidates = request.subscriptionId() == null
+                ? customerEntitlementRepository.findActiveForUpdate(requiredTenantId,
+                        customerId, featureCode, EntitlementRules.STATUS_ACTIVE, now)
+                : customerEntitlementRepository.findActiveBySubscriptionForUpdate(
+                        requiredTenantId, customerId, featureCode, request.subscriptionId(),
+                        EntitlementRules.STATUS_ACTIVE, now);
+        CustomerEntitlementEntity entitlement = candidates.stream()
                 .findFirst()
                 .orElseThrow(EntitlementService::entitlementNotFound);
         if (!EntitlementRules.isUsable(entitlement.getStatus(), entitlement.getPeriodStart(),

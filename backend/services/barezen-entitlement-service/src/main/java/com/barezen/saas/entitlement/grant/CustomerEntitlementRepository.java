@@ -129,7 +129,8 @@ public interface CustomerEntitlementRepository
             @Param("periodStart") Instant periodStart);
 
     /**
-     * 悲观锁读取当前有效的权益行，扣减时使用。
+     * 悲观锁读取当前有效的权益行，扣减时使用。按最早到期优先排序，
+     * 到期时间相同再按周期起点、ID 升序，保证多订阅同功能时选择结果确定。
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
@@ -140,12 +141,35 @@ public interface CustomerEntitlementRepository
               and e.status = :status
               and e.periodStart <= :now
               and e.periodEnd >= :now
-            order by e.periodStart desc
+            order by e.periodEnd asc, e.periodStart asc, e.id asc
             """)
     List<CustomerEntitlementEntity> findActiveForUpdate(
             @Param("tenantId") UUID tenantId,
             @Param("customerId") UUID customerId,
             @Param("featureCode") String featureCode,
+            @Param("status") String status,
+            @Param("now") Instant now);
+
+    /**
+     * 按指定订阅悲观锁读取当前有效的权益行，扣减时使用。
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select e from CustomerEntitlementEntity e
+            where e.tenantId = :tenantId
+              and e.customerId = :customerId
+              and e.featureCode = :featureCode
+              and e.subscriptionId = :subscriptionId
+              and e.status = :status
+              and e.periodStart <= :now
+              and e.periodEnd >= :now
+            order by e.periodStart desc, e.id asc
+            """)
+    List<CustomerEntitlementEntity> findActiveBySubscriptionForUpdate(
+            @Param("tenantId") UUID tenantId,
+            @Param("customerId") UUID customerId,
+            @Param("featureCode") String featureCode,
+            @Param("subscriptionId") UUID subscriptionId,
             @Param("status") String status,
             @Param("now") Instant now);
 
