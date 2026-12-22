@@ -387,3 +387,4 @@
 | 191 | 191-notification-dlq-replay.md | feat: 通知死信队列自动重放并增加积压告警 | 已提交 |
 | 192 | 192-frontend-multitab-refresh.md | fix: 前端多标签页续期协调并更新 401 重试令牌 | 已提交 |
 | 193 | 193-frontend-lint-ci.md | ci: 前端接入 ESLint 并纳入持续集成 | 已提交 |
+| 194 | 194-tenant-body-scope.md | fix: 租户拦截器解析 JSON 请求体 tenantId | 已提交 |

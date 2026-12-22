@@ -99,6 +99,52 @@ class TenantAuthorizationInterceptorTest {
     }
 
     @Test
+    void bodyTenantIsEnforced() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST",
+                "/internal-api/v1/billing/invoices");
+        request.setAttribute(TenantRequestBodyFilter.BODY_TENANT_ATTRIBUTE,
+                OTHER_TENANT.toString());
+        request.addHeader("X-BareZen-User-Id", USER.toString());
+        BareZenException error = assertThrows(BareZenException.class,
+                () -> interceptor(true, true).preHandle(request, null, handler));
+        assertTrue("COMMON_NOT_FOUND".equals(error.errorCode().code()));
+    }
+
+    @Test
+    void bodyTenantOnOwnTenantIsAllowed() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST",
+                "/internal-api/v1/billing/invoices");
+        request.setAttribute(TenantRequestBodyFilter.BODY_TENANT_ATTRIBUTE, TENANT.toString());
+        request.addHeader("X-BareZen-User-Id", USER.toString());
+        assertDoesNotThrow(() -> interceptor(true, true)
+                .preHandle(request, null, handler));
+    }
+
+    @Test
+    void bodyAndQueryTenantMismatchIsRejected() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST",
+                "/internal-api/v1/billing/invoices");
+        request.addParameter("tenantId", TENANT.toString());
+        request.setAttribute(TenantRequestBodyFilter.BODY_TENANT_ATTRIBUTE,
+                OTHER_TENANT.toString());
+        request.addHeader("X-BareZen-User-Id", USER.toString());
+        BareZenException error = assertThrows(BareZenException.class,
+                () -> interceptor(true, true).preHandle(request, null, handler));
+        assertTrue("COMMON_INVALID_ARGUMENT".equals(error.errorCode().code()));
+    }
+
+    @Test
+    void malformedBodyTenantIsRejected() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST",
+                "/internal-api/v1/billing/invoices");
+        request.setAttribute(TenantRequestBodyFilter.BODY_TENANT_ATTRIBUTE, "not-a-uuid");
+        request.addHeader("X-BareZen-User-Id", USER.toString());
+        BareZenException error = assertThrows(BareZenException.class,
+                () -> interceptor(true, true).preHandle(request, null, handler));
+        assertTrue("COMMON_INVALID_ARGUMENT".equals(error.errorCode().code()));
+    }
+
+    @Test
     void requestWithoutTenantScopeIsAllowed() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET",
                 "/internal-api/v1/catalog/products");

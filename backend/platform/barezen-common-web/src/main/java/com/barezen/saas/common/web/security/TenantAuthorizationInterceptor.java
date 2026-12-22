@@ -88,7 +88,8 @@ public class TenantAuthorizationInterceptor implements HandlerInterceptor {
     }
 
     /**
-     * 按查询参数与租户路径变量解析目标租户；两者同时出现且不一致时按 400 拒绝。
+     * 按查询参数、租户路径变量与 JSON 请求体 tenantId 解析目标租户；
+     * 同时出现且不一致时按 400 拒绝。
      *
      * <p>路径匹配任意服务下的 {@code /tenants/{id}} 段，例如
      * {@code /internal-api/v1/billing/tenants/{id}/stats}。</p>
@@ -98,11 +99,22 @@ public class TenantAuthorizationInterceptor implements HandlerInterceptor {
         UUID fromQuery = queryTenant == null || queryTenant.isBlank()
                 ? null : parseTenantId(queryTenant);
         UUID fromPath = tenantFromPath(request.getRequestURI());
-        if (fromQuery != null && fromPath != null && !fromQuery.equals(fromPath)) {
-            throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
-                    "请求参数不合法", Map.of("tenantId", "路径与查询参数的租户不一致"));
+        Object bodyAttribute = request.getAttribute(
+                TenantRequestBodyFilter.BODY_TENANT_ATTRIBUTE);
+        UUID fromBody = bodyAttribute instanceof String bodyTenant && !bodyTenant.isBlank()
+                ? parseTenantId(bodyTenant) : null;
+        UUID resolved = null;
+        for (UUID candidate : new UUID[] {fromQuery, fromPath, fromBody}) {
+            if (candidate == null) {
+                continue;
+            }
+            if (resolved != null && !resolved.equals(candidate)) {
+                throw new BareZenException(CommonErrorCode.INVALID_ARGUMENT,
+                        "请求参数不合法", Map.of("tenantId", "路径、查询参数与请求体的租户不一致"));
+            }
+            resolved = candidate;
         }
-        return fromQuery != null ? fromQuery : fromPath;
+        return resolved;
     }
 
     private static UUID tenantFromPath(String path) {

@@ -3,6 +3,7 @@ package com.barezen.saas.common.web.autoconfigure;
 import com.barezen.saas.common.web.error.GlobalExceptionHandler;
 import com.barezen.saas.common.web.security.PermissionInterceptor;
 import com.barezen.saas.common.web.security.PermissionInterceptorConfiguration;
+import com.barezen.saas.common.web.security.TenantRequestBodyFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -25,6 +26,12 @@ public class BareZenWebAutoConfiguration {
     @ConditionalOnMissingBean
     public GlobalExceptionHandler barezenGlobalExceptionHandler() {
         return new GlobalExceptionHandler();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public TenantRequestBodyFilter barezenTenantRequestBodyFilter() {
+        return new TenantRequestBodyFilter();
     }
 
     @Bean
