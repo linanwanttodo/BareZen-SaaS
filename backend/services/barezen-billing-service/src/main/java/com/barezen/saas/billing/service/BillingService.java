@@ -92,8 +92,8 @@ public class BillingService {
                 "invoices", invoiceRepository.countByTenantId(tenantId),
                 "paidInvoices", invoiceRepository.countByTenantIdAndStatus(
                         tenantId, InvoiceStatus.PAID),
-                "paidTotal", invoiceRepository.sumAmountPaidByTenantIdExcludingStatus(
-                        tenantId, InvoiceStatus.VOID));
+                "paidTotal", invoiceRepository.sumAmountPaidByTenantIdExcludingStatusAndCurrency(
+                        tenantId, InvoiceStatus.VOID, "CNY"));
     }
 
     /**

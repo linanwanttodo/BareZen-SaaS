@@ -203,6 +203,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 164 | [164-traceparent-propagation.md](164-traceparent-propagation.md) | 服务间透传 traceparent | 已提交 |
 | 165 | [165-throwable-redaction.md](165-throwable-redaction.md) | 异常堆栈同样脱敏 | 已提交 |
 | 166 | [166-nonce-fallback.md](166-nonce-fallback.md) | Redis 故障时 nonce 退回内存去重 | 已提交 |
+| 167 | [167-cny-aggregates.md](167-cny-aggregates.md) | 仪表盘金额聚合限定 CNY | 已提交 |
 
 ## 4. 教程结构
 

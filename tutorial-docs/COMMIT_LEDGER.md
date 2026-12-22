@@ -360,3 +360,4 @@
 | 164 | 164-traceparent-propagation.md | fix: 服务间透传 traceparent | 已提交 |
 | 165 | 165-throwable-redaction.md | fix: 异常堆栈同样脱敏 | 已提交 |
 | 166 | 166-nonce-fallback.md | fix: Redis 故障时 nonce 退回内存去重 | 已提交 |
+| 167 | 167-cny-aggregates.md | fix: 仪表盘金额聚合限定 CNY | 已提交 |
