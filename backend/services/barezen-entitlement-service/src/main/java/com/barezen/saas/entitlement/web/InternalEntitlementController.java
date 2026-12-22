@@ -1,9 +1,10 @@
 package com.barezen.saas.entitlement.web;
 
 import com.barezen.saas.common.core.error.BareZenException;
-import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.common.web.security.RequiresPermission;
+import com.barezen.saas.common.web.security.ResourceTenantGuard;
 import com.barezen.saas.entitlement.service.EntitlementService;
 import java.util.List;
 import java.util.Map;
@@ -31,9 +32,13 @@ public class InternalEntitlementController {
     private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
 
     private final EntitlementService entitlementService;
+    private final org.springframework.beans.factory.ObjectProvider<ResourceTenantGuard> tenantGuard;
 
-    public InternalEntitlementController(EntitlementService entitlementService) {
+    public InternalEntitlementController(
+            EntitlementService entitlementService,
+            org.springframework.beans.factory.ObjectProvider<ResourceTenantGuard> tenantGuard) {
         this.entitlementService = entitlementService;
+        this.tenantGuard = tenantGuard;
     }
 
     @PostMapping("/features")
@@ -41,15 +46,17 @@ public class InternalEntitlementController {
     public ApiResponse<FeatureView> createFeature(
             @RequestParam String tenantId,
             @RequestBody(required = false) CreateFeatureRequest request) {
-        return ApiResponse.ok(entitlementService.createFeature(
-                parseUuid(tenantId, "tenantId", "租户 ID"), request));
+        UUID requiredTenantId = parseUuid(tenantId, "tenantId", "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        return ApiResponse.ok(entitlementService.createFeature(requiredTenantId, request));
     }
 
     @GetMapping("/features")
     @RequiresPermission("ENTITLEMENT.READ")
     public ApiResponse<List<FeatureView>> listFeatures(@RequestParam String tenantId) {
-        return ApiResponse.ok(entitlementService.listFeatures(
-                parseUuid(tenantId, "tenantId", "租户 ID")));
+        UUID requiredTenantId = parseUuid(tenantId, "tenantId", "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        return ApiResponse.ok(entitlementService.listFeatures(requiredTenantId));
     }
 
     @GetMapping("/features/{code}")
@@ -57,8 +64,9 @@ public class InternalEntitlementController {
     public ApiResponse<FeatureView> findFeature(
             @RequestParam String tenantId,
             @PathVariable String code) {
-        return ApiResponse.ok(entitlementService.findFeature(
-                parseUuid(tenantId, "tenantId", "租户 ID"), code));
+        UUID requiredTenantId = parseUuid(tenantId, "tenantId", "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        return ApiResponse.ok(entitlementService.findFeature(requiredTenantId, code));
     }
 
     @PostMapping("/plans/{planId}/features")
@@ -67,9 +75,10 @@ public class InternalEntitlementController {
             @RequestParam String tenantId,
             @PathVariable String planId,
             @RequestBody(required = false) CreatePlanFeatureRequest request) {
+        UUID requiredTenantId = parseUuid(tenantId, "tenantId", "租户 ID");
+        requireTenantAccess(requiredTenantId);
         return ApiResponse.ok(entitlementService.bindPlanFeature(
-                parseUuid(tenantId, "tenantId", "租户 ID"),
-                parseUuid(planId, "planId", "套餐 ID"), request));
+                requiredTenantId, parseUuid(planId, "planId", "套餐 ID"), request));
     }
 
     @GetMapping("/plans/{planId}/features")
@@ -77,8 +86,9 @@ public class InternalEntitlementController {
     public ApiResponse<List<PlanFeatureView>> listPlanFeatures(
             @RequestParam String tenantId,
             @PathVariable String planId) {
-        return ApiResponse.ok(entitlementService.listPlanFeatures(
-                parseUuid(tenantId, "tenantId", "租户 ID"),
+        UUID requiredTenantId = parseUuid(tenantId, "tenantId", "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        return ApiResponse.ok(entitlementService.listPlanFeatures(requiredTenantId,
                 parseUuid(planId, "planId", "套餐 ID")));
     }
 
@@ -97,6 +107,7 @@ public class InternalEntitlementController {
                     "请求参数不合法",
                     java.util.Map.of("tenantId", "查询参数与请求体的租户不一致"));
         }
+        requireTenantAccess(pathTenant);
         return ApiResponse.ok(entitlementService.grant(request));
     }
 
@@ -107,8 +118,10 @@ public class InternalEntitlementController {
             @RequestParam(required = false) String customerId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        UUID requiredTenantId = parseUuid(tenantId, "tenantId", "租户 ID");
+        requireTenantAccess(requiredTenantId);
         Page<EntitlementView> result = entitlementService.listEntitlements(
-                parseUuid(tenantId, "tenantId", "租户 ID"),
+                requiredTenantId,
                 parseUuid(customerId, "customerId", "客户 ID"), page, size);
         return ResponseEntity.ok()
                 .header("X-Total-Count", String.valueOf(result.getTotalElements()))
@@ -122,8 +135,9 @@ public class InternalEntitlementController {
     public ApiResponse<EntitlementCheckView> check(
             @RequestParam String tenantId,
             @RequestBody(required = false) CheckEntitlementRequest request) {
-        return ApiResponse.ok(entitlementService.check(
-                parseUuid(tenantId, "tenantId", "租户 ID"), request));
+        UUID requiredTenantId = parseUuid(tenantId, "tenantId", "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        return ApiResponse.ok(entitlementService.check(requiredTenantId, request));
     }
 
     @PostMapping("/entitlements/consume")
@@ -131,8 +145,13 @@ public class InternalEntitlementController {
     public ApiResponse<EntitlementCheckView> consume(
             @RequestParam String tenantId,
             @RequestBody(required = false) ConsumeEntitlementRequest request) {
-        return ApiResponse.ok(entitlementService.consume(
-                parseUuid(tenantId, "tenantId", "租户 ID"), request));
+        UUID requiredTenantId = parseUuid(tenantId, "tenantId", "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        return ApiResponse.ok(entitlementService.consume(requiredTenantId, request));
+    }
+
+    private void requireTenantAccess(UUID tenantId) {
+        tenantGuard.ifAvailable(guard -> guard.requireAccess(tenantId));
     }
 
     private static UUID parseUuid(String rawId, String field, String fieldLabel) {

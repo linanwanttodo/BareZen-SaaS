@@ -155,14 +155,20 @@ public class UsageService {
     }
 
     /**
+     * 按 ID 查询用量事件。
+     */
+    @Transactional(readOnly = true)
+    public UsageEventView findEvent(UUID eventId) {
+        return toView(requireEvent(eventId));
+    }
+
+    /**
      * 作废用量事件。软作废保留原始记录，聚合排除已作废事件；
      * 重复作废幂等返回当前视图。
      */
     @Transactional
     public UsageEventView voidEvent(UUID eventId, String rawReason) {
-        UsageEventEntity event = usageEventRepository
-                .findById(requireId(eventId, "id", "事件 ID"))
-                .orElseThrow(UsageService::eventNotFound);
+        UsageEventEntity event = requireEvent(eventId);
         if (event.getVoidedAt() != null) {
             return toView(event);
         }
@@ -223,6 +229,11 @@ public class UsageService {
     private MeterEntity requireMeter(UUID meterId) {
         return meterRepository.findById(requireId(meterId, "meterId", "计量项 ID"))
                 .orElseThrow(UsageService::meterNotFound);
+    }
+
+    private UsageEventEntity requireEvent(UUID eventId) {
+        return usageEventRepository.findById(requireId(eventId, "id", "事件 ID"))
+                .orElseThrow(UsageService::eventNotFound);
     }
 
     private static MeterView toView(MeterEntity meter) {

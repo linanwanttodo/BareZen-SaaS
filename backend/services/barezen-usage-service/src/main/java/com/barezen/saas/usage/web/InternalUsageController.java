@@ -1,9 +1,10 @@
 package com.barezen.saas.usage.web;
 
 import com.barezen.saas.common.core.error.BareZenException;
-import com.barezen.saas.common.web.security.RequiresPermission;
 import com.barezen.saas.common.core.error.CommonErrorCode;
 import com.barezen.saas.common.web.api.ApiResponse;
+import com.barezen.saas.common.web.security.RequiresPermission;
+import com.barezen.saas.common.web.security.ResourceTenantGuard;
 import com.barezen.saas.usage.service.UsageService;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -33,22 +34,31 @@ public class InternalUsageController {
     private static final String INVALID_ARGUMENT_MESSAGE = "请求参数不合法";
 
     private final UsageService usageService;
+    private final org.springframework.beans.factory.ObjectProvider<ResourceTenantGuard> tenantGuard;
 
-    public InternalUsageController(UsageService usageService) {
+    public InternalUsageController(
+            UsageService usageService,
+            org.springframework.beans.factory.ObjectProvider<ResourceTenantGuard> tenantGuard) {
         this.usageService = usageService;
+        this.tenantGuard = tenantGuard;
     }
 
     @PostMapping("/meters")
     @RequiresPermission("USAGE.WRITE")
     public ApiResponse<MeterView> createMeter(
             @RequestBody(required = false) CreateMeterRequest request) {
+        if (request != null) {
+            requireTenantAccess(request.tenantId());
+        }
         return ApiResponse.ok(usageService.createMeter(request));
     }
 
     @GetMapping("/meters/{id}")
     @RequiresPermission("USAGE.READ")
     public ApiResponse<MeterView> findMeter(@PathVariable String id) {
-        return ApiResponse.ok(usageService.findMeter(parseUuid(id, "id", "计量项 ID")));
+        MeterView view = usageService.findMeter(parseUuid(id, "id", "计量项 ID"));
+        requireTenantAccess(view.tenantId());
+        return ApiResponse.ok(view);
     }
 
     @GetMapping("/meters")
@@ -57,8 +67,9 @@ public class InternalUsageController {
             @RequestParam(required = false) String tenantId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        Page<MeterView> result = usageService.listMeters(
-                parseUuid(tenantId, "tenantId", "租户 ID"), page, size);
+        UUID requiredTenantId = parseUuid(tenantId, "tenantId", "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        Page<MeterView> result = usageService.listMeters(requiredTenantId, page, size);
         return paged(result);
     }
 
@@ -66,6 +77,9 @@ public class InternalUsageController {
     @RequiresPermission("USAGE.WRITE")
     public ApiResponse<UsageEventView> recordEvent(
             @RequestBody(required = false) CreateUsageEventRequest request) {
+        if (request != null) {
+            requireMeterAccess(request.meterId());
+        }
         return ApiResponse.ok(usageService.recordEvent(request));
     }
 
@@ -74,9 +88,11 @@ public class InternalUsageController {
     public ApiResponse<UsageEventView> voidEvent(
             @PathVariable String id,
             @RequestBody(required = false) VoidUsageEventRequest request) {
+        UUID eventId = parseUuid(id, "id", "事件 ID");
+        UsageEventView existing = usageService.findEvent(eventId);
+        requireMeterAccess(existing.meterId());
         return ApiResponse.ok(usageService.voidEvent(
-                parseUuid(id, "id", "事件 ID"),
-                request == null ? null : request.reason()));
+                eventId, request == null ? null : request.reason()));
     }
 
     @GetMapping("/events")
@@ -88,12 +104,13 @@ public class InternalUsageController {
             @RequestParam(required = false) String to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        UUID requiredMeterId = parseUuid(meterId, "meterId", "计量项 ID");
+        UUID requiredCustomerId = parseUuid(customerId, "customerId", "客户 ID");
+        Instant fromInstant = parseInstant(from, "from");
+        Instant toInstant = parseInstant(to, "to");
+        requireMeterAccess(requiredMeterId);
         Page<UsageEventView> result = usageService.listEvents(
-                parseUuid(meterId, "meterId", "计量项 ID"),
-                parseUuid(customerId, "customerId", "客户 ID"),
-                parseInstant(from, "from"),
-                parseInstant(to, "to"),
-                page, size);
+                requiredMeterId, requiredCustomerId, fromInstant, toInstant, page, size);
         return paged(result);
     }
 
@@ -104,11 +121,25 @@ public class InternalUsageController {
             @RequestParam(required = false) String customerId,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to) {
+        UUID requiredMeterId = parseUuid(meterId, "meterId", "计量项 ID");
+        UUID requiredCustomerId = parseUuid(customerId, "customerId", "客户 ID");
+        Instant fromInstant = parseInstant(from, "from");
+        Instant toInstant = parseInstant(to, "to");
+        requireMeterAccess(requiredMeterId);
         return ApiResponse.ok(usageService.aggregate(
-                parseUuid(meterId, "meterId", "计量项 ID"),
-                parseUuid(customerId, "customerId", "客户 ID"),
-                parseInstant(from, "from"),
-                parseInstant(to, "to")));
+                requiredMeterId, requiredCustomerId, fromInstant, toInstant));
+    }
+
+    private void requireMeterAccess(UUID meterId) {
+        if (meterId == null) {
+            return;
+        }
+        MeterView meter = usageService.findMeter(meterId);
+        requireTenantAccess(meter.tenantId());
+    }
+
+    private void requireTenantAccess(UUID tenantId) {
+        tenantGuard.ifAvailable(guard -> guard.requireAccess(tenantId));
     }
 
     private static <T> ResponseEntity<ApiResponse<List<T>>> paged(Page<T> result) {
