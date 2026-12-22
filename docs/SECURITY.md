@@ -29,7 +29,10 @@
 ### 2.1 开放 API 签名
 
 1. 创建应用与轮换 Key 时返回一次 API Key 与签名密钥；数据库只保存 Key 的
-   SHA-256 哈希，签名密钥需要参与 HMAC，按原文保存。
+   SHA-256 哈希，签名密钥需要参与 HMAC，数据库以 AES-256-GCM 密文保存
+   （`BAREZEN_TENANT_API_SECRET_ENCRYPTION_KEY` 为主密钥，非 dev 必填，存量明文启动回填）。
+   网关验签专用内部接口挂在 `/internal-api/v1/open-api-applications/verify`，
+   不暴露在 `/admin-api/v1/tenants/**` 管理路由下，且必须携带内部令牌。
 2. 新应用的每次开放 API 请求必须携带 `X-BareZen-Timestamp`、
    `X-BareZen-Nonce`、`X-BareZen-Signature`。签名串为：
    `METHOD\nPATH\nTIMESTAMP\nNONCE\nSHA256(BODY)`，使用签名密钥做
@@ -60,8 +63,9 @@
 ## 5. 数据保护
 
 1. 日志脱敏密码、令牌、JDBC 连接串与卡号字段。
-2. Webhook 端点密钥在响应中掩码，数据库中经 AES-256-GCM 加密保存（主密钥由
-   `BAREZEN_WEBHOOK_SECRET_ENCRYPTION_KEY` 注入，非 dev 环境必填，存量明文启动时回填）；
+2. 应用签名密钥与 Webhook 端点密钥在响应中只返回一次或掩码，数据库中均经
+   AES-256-GCM 加密保存（主密钥分别由 `BAREZEN_TENANT_API_SECRET_ENCRYPTION_KEY`
+   与 `BAREZEN_WEBHOOK_SECRET_ENCRYPTION_KEY` 注入，非 dev 环境必填，存量明文启动回填）；
    通知日志只记录模板编码与掩码邮箱。
 3. 支付事件不包含卡号、CVV 或完整个人敏感信息。
 4. 演示种子只在 dev 加载，生产不会出现公开默认账号。
@@ -121,8 +125,8 @@
 6. 网关限流与 nonce 去重通过 `BAREZEN_REDIS_URL` 接入 Redis 共享存储
    （compose 默认注入，生产覆盖文件要求访问密码）；未配置时退回单实例内存实现，
    多网关实例部署必须配置 Redis 才能得到全局配额与重放防护。
-7. 开放 API 签名密钥仍明文保存在 `applications.api_secret`，需要数据库访问控制
-   与备份加密；Webhook 端点密钥已改为 AES-256-GCM 静态加密（见第 5 节）。
+7. 开放 API 应用签名密钥与 Webhook 端点密钥已改为 AES-256-GCM 静态加密（见第 5 节），
+   主密钥由环境注入且不落库；主密钥丢失将无法解密存量密钥，需纳入密钥管理并做好备份。
 8. 限流计数使用 Lua 原子 INCR+EXPIRE；Redis 故障时限流退回单实例内存滑动窗口，
    超限仍拒绝，恢复后配额重新收敛。nonce 去重在 Redis 故障时退回单实例内存，
    重放防护与配额范围降为单实例但不整体放行。
