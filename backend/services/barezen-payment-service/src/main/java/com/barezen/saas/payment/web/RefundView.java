@@ -10,6 +10,7 @@ import java.util.UUID;
  */
 public record RefundView(
         UUID id,
+        UUID tenantId,
         UUID paymentIntentId,
         long amount,
         String status,

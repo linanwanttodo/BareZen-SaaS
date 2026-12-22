@@ -299,6 +299,7 @@ export interface PaymentIntentView {
 
 export interface RefundView {
   id: string;
+  tenantId: string;
   paymentIntentId: string;
   amount: number;
   status: string;

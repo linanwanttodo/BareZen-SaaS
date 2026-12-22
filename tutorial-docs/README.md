@@ -231,6 +231,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 192 | [192-frontend-multitab-refresh.md](192-frontend-multitab-refresh.md) | 前端多标签页续期协调并更新 401 重试令牌 | 已提交 |
 | 193 | [193-frontend-lint-ci.md](193-frontend-lint-ci.md) | 前端接入 ESLint 并纳入持续集成 | 已提交 |
 | 194 | [194-tenant-body-scope.md](194-tenant-body-scope.md) | 租户拦截器解析 JSON 请求体 tenantId | 已提交 |
+| 195 | [195-payment-tenant-resource-guard.md](195-payment-tenant-resource-guard.md) | 支付意图与退款按资源归属校验租户 | 已提交 |
 
 ## 4. 教程结构
 

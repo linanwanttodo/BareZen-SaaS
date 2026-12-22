@@ -78,6 +78,7 @@ public class InternalPaymentController {
     @RequiresPermission("PAYMENT.WRITE")
     public ApiResponse<PaymentIntentView> createIntent(
             @Valid @RequestBody CreatePaymentIntentRequest request) {
+        requireTenantAccess(request == null ? null : request.tenantId());
         return ApiResponse.ok(paymentService.createIntent(request));
     }
 
@@ -86,8 +87,10 @@ public class InternalPaymentController {
     public ApiResponse<com.barezen.saas.payment.web.PaymentIntentView> linkSubscription(
             @PathVariable String id,
             @jakarta.validation.Valid @RequestBody LinkSubscriptionRequest request) {
+        UUID intentId = parseUuid(id, "支付意图 ID");
+        requireIntentAccess(intentId);
         return ApiResponse.ok(paymentService.linkSubscription(
-                parseUuid(id, "支付意图 ID"), request.subscriptionId()));
+                intentId, request.subscriptionId()));
     }
 
     @PostMapping("/intents/{id}/renewal-claim")
@@ -95,15 +98,17 @@ public class InternalPaymentController {
     public ApiResponse<PaymentIntentView> claimForRenewal(
             @PathVariable String id,
             @Valid @RequestBody LinkSubscriptionRequest request) {
+        UUID intentId = parseUuid(id, "支付意图 ID");
+        requireIntentAccess(intentId);
         return ApiResponse.ok(paymentService.claimForRenewal(
-                parseUuid(id, "支付意图 ID"), request.subscriptionId()));
+                intentId, request.subscriptionId()));
     }
 
     @GetMapping("/intents/{id}")
     @RequiresPermission("PAYMENT.READ")
     public ApiResponse<PaymentIntentView> findIntentById(@PathVariable String id) {
         PaymentIntentView view = paymentService.findIntentById(parseUuid(id, "支付意图 ID"));
-        tenantGuard.ifAvailable(guard -> guard.requireAccess(view.tenantId()));
+        requireTenantAccess(view.tenantId());
         return ApiResponse.ok(view);
     }
 
@@ -112,8 +117,10 @@ public class InternalPaymentController {
     public ApiResponse<PaymentIntentView> findIntentByIdempotencyKey(
             @RequestParam String tenantId,
             @RequestParam String idempotencyKey) {
+        UUID requiredTenantId = parseUuid(tenantId, "租户 ID");
+        requireTenantAccess(requiredTenantId);
         return ApiResponse.ok(paymentService.findIntentByIdempotencyKey(
-                parseUuid(tenantId, "租户 ID"), idempotencyKey));
+                requiredTenantId, idempotencyKey));
     }
 
     @GetMapping(value = "/intents", params = "customerId")
@@ -124,11 +131,18 @@ public class InternalPaymentController {
             @RequestParam(defaultValue = "20") int size) {
         org.springframework.data.domain.Page<PaymentIntentView> result =
                 paymentService.listIntentsByCustomer(parseUuid(customerId, "客户 ID"), page, size);
+        var guard = tenantGuard.getIfAvailable();
+        List<PaymentIntentView> visible = guard == null ? result.getContent()
+                : result.getContent().stream()
+                        .filter(view -> guard.hasAccess(view.tenantId()))
+                        .toList();
+        long total = guard == null || visible.size() == result.getNumberOfElements()
+                ? result.getTotalElements() : visible.size();
         return ResponseEntity.ok()
-                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Total-Count", String.valueOf(total))
                 .header("X-Page", String.valueOf(result.getNumber()))
                 .header("X-Page-Size", String.valueOf(result.getSize()))
-                .body(ApiResponse.ok(result.getContent()));
+                .body(ApiResponse.ok(visible));
     }
 
     @PostMapping("/intents/{id}/initiate")
@@ -136,14 +150,17 @@ public class InternalPaymentController {
     public ApiResponse<PaymentIntentView> initiateIntent(
             @PathVariable String id,
             @RequestBody(required = false) InitiatePaymentRequest request) {
-        return ApiResponse.ok(paymentService.initiateIntent(
-                parseUuid(id, "paymentIntentId"), request));
+        UUID intentId = parseUuid(id, "paymentIntentId");
+        requireIntentAccess(intentId);
+        return ApiResponse.ok(paymentService.initiateIntent(intentId, request));
     }
 
     @PostMapping("/intents/{id}/sync")
     @RequiresPermission("PAYMENT.WRITE")
     public ApiResponse<PaymentIntentView> syncIntent(@PathVariable String id) {
-        return ApiResponse.ok(paymentService.syncIntent(parseUuid(id, "paymentIntentId")));
+        UUID intentId = parseUuid(id, "paymentIntentId");
+        requireIntentAccess(intentId);
+        return ApiResponse.ok(paymentService.syncIntent(intentId));
     }
 
     @PostMapping("/intents/{id}/confirm")
@@ -151,14 +168,17 @@ public class InternalPaymentController {
     public ApiResponse<PaymentIntentView> confirmIntent(
             @PathVariable String id,
             @RequestBody(required = false) ConfirmPaymentIntentRequest request) {
-        return ApiResponse.ok(paymentService.confirmIntent(
-                parseUuid(id, "支付意图 ID"), request));
+        UUID intentId = parseUuid(id, "支付意图 ID");
+        requireIntentAccess(intentId);
+        return ApiResponse.ok(paymentService.confirmIntent(intentId, request));
     }
 
     @PostMapping("/intents/{id}/cancel")
     @RequiresPermission("PAYMENT.WRITE")
     public ApiResponse<PaymentIntentView> cancelIntent(@PathVariable String id) {
-        return ApiResponse.ok(paymentService.cancelIntent(parseUuid(id, "支付意图 ID")));
+        UUID intentId = parseUuid(id, "支付意图 ID");
+        requireIntentAccess(intentId);
+        return ApiResponse.ok(paymentService.cancelIntent(intentId));
     }
 
     @PostMapping("/intents/{id}/refunds")
@@ -166,8 +186,9 @@ public class InternalPaymentController {
     public ApiResponse<RefundView> createRefund(
             @PathVariable String id,
             @Valid @RequestBody CreateRefundRequest request) {
-        return ApiResponse.ok(paymentService.createRefund(
-                parseUuid(id, "支付意图 ID"), request));
+        UUID intentId = parseUuid(id, "支付意图 ID");
+        requireIntentAccess(intentId);
+        return ApiResponse.ok(paymentService.createRefund(intentId, request));
     }
 
     @PermittedInternal
@@ -218,13 +239,31 @@ public class InternalPaymentController {
     @PostMapping("/refunds/{id}/retry")
     @RequiresPermission("PAYMENT.REFUND")
     public ApiResponse<RefundView> retryRefund(@PathVariable String id) {
-        return ApiResponse.ok(refundRetryService.retry(parseUuid(id, "refundId")));
+        UUID refundId = parseUuid(id, "refundId");
+        requireRefundAccess(refundId);
+        return ApiResponse.ok(refundRetryService.retry(refundId));
     }
 
     @GetMapping("/refunds/{id}")
     @RequiresPermission("PAYMENT.READ")
     public ApiResponse<RefundView> findRefundById(@PathVariable String id) {
-        return ApiResponse.ok(paymentService.findRefundById(parseUuid(id, "退款 ID")));
+        RefundView view = paymentService.findRefundById(parseUuid(id, "退款 ID"));
+        requireTenantAccess(view.tenantId());
+        return ApiResponse.ok(view);
+    }
+
+    private void requireIntentAccess(UUID intentId) {
+        PaymentIntentView view = paymentService.findIntentById(intentId);
+        requireTenantAccess(view.tenantId());
+    }
+
+    private void requireRefundAccess(UUID refundId) {
+        RefundView view = paymentService.findRefundById(refundId);
+        requireTenantAccess(view.tenantId());
+    }
+
+    private void requireTenantAccess(UUID tenantId) {
+        tenantGuard.ifAvailable(guard -> guard.requireAccess(tenantId));
     }
 
     private static UUID parseUuid(String rawId, String fieldLabel) {

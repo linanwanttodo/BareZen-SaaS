@@ -27,26 +27,34 @@ public class ResourceTenantGuard {
     }
 
     public void requireAccess(UUID tenantId) {
-        if (tenantId == null) {
+        if (tenantId == null || hasAccess(tenantId)) {
             return;
+        }
+        throw new BareZenException(CommonErrorCode.NOT_FOUND,
+                "资源不存在", Map.of("tenantId", "该租户下资源不存在"));
+    }
+
+    /**
+     * 当前调用者是否可访问该租户资源；列表过滤等场景使用，不抛异常。
+     */
+    public boolean hasAccess(UUID tenantId) {
+        if (tenantId == null) {
+            return true;
         }
         if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
             // 定时任务等无请求上下文的调用不受限
-            return;
+            return true;
         }
         HttpServletRequest request = attributes.getRequest();
         String userId = request.getHeader("X-BareZen-User-Id");
         if (userId == null || userId.isBlank()) {
             // 内部服务调用不带调用者身份，由权限点与内部令牌约束
-            return;
+            return true;
         }
         if (hasAdminRole(request.getHeader("X-BareZen-Roles"))) {
-            return;
+            return true;
         }
-        if (!resolver.isMember(tenantId, parseUserId(userId))) {
-            throw new BareZenException(CommonErrorCode.NOT_FOUND,
-                    "资源不存在", Map.of("tenantId", "该租户下资源不存在"));
-        }
+        return resolver.isMember(tenantId, parseUserId(userId));
     }
 
     private static boolean hasAdminRole(String roles) {
