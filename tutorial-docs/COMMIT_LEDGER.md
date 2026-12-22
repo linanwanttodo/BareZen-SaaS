@@ -394,3 +394,4 @@
 | 198 | 198-multicurrency-stats-trends.md | feat: 统计与趋势按币种拆分 | 已提交 |
 | 199 | 199-billing-subscription-tenant-guards.md | fix: 账单与订阅资源补租户归属校验 | 已提交 |
 | 200 | 200-webhook-secret-encryption.md | feat: Webhook 端点密钥静态加密 | 已提交 |
+| 201 | 201-open-api-signature-secret-channel.md | fix: 恢复开放 API 签名密钥校验链路 | 已提交 |

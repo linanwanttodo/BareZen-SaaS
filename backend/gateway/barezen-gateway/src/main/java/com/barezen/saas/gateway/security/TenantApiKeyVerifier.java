@@ -46,7 +46,7 @@ public class TenantApiKeyVerifier implements ApiKeyVerifier {
     @Override
     public Mono<Optional<Identity>> verify(String apiKey) {
         WebClient.RequestHeadersSpec<?> request = webClient.get()
-                .uri("/internal-api/v1/tenants/applications/verify")
+                .uri("/internal-api/v1/open-api-applications/verify")
                 .header("X-Api-Key", apiKey);
         if (!internalToken.isEmpty()) {
             request = request.header(PermissionInterceptor.INTERNAL_TOKEN_HEADER, internalToken);

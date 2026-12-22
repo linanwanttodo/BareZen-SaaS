@@ -439,6 +439,24 @@ public class TenantService {
     }
 
     /**
+     * 网关验签专用：按 API Key 返回应用标识与签名密钥原文。
+     *
+     * <p>只供未挂管理路由的内部接口调用，不能复用到管理端查询。</p>
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<com.barezen.saas.tenant.web.ApplicationCredentialsView>
+            verifySignatureKey(String rawKey) {
+        if (rawKey == null || rawKey.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        return applicationRepository.findByApiKeyHash(hash(rawKey.trim()))
+                .filter(application -> application.getStatus() == ApplicationStatus.ACTIVE)
+                .map(application -> new com.barezen.saas.tenant.web.ApplicationCredentialsView(
+                        application.getId(), application.getTenantId(),
+                        application.getApiSecret()));
+    }
+
+    /**
      * 分页查询租户应用列表。
      */
     @Transactional(readOnly = true)

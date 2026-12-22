@@ -527,6 +527,12 @@ class TenantApiTest {
         assertEquals(200, verify.statusCode(), verify.body());
         assertEquals(tenantId, dataOf(verify.body()).get("tenantId"));
         assertEquals(null, dataOf(verify.body()).get("apiSecret"));
+
+        HttpResponse<String> signatureVerify = verifySignatureKey(apiKey);
+        assertEquals(200, signatureVerify.statusCode(), signatureVerify.body());
+        assertEquals(tenantId, dataOf(signatureVerify.body()).get("tenantId"));
+        assertEquals(data.get("id"), dataOf(signatureVerify.body()).get("id"));
+        assertEquals(apiSecret, dataOf(signatureVerify.body()).get("apiSecret"));
     }
 
     @Test
@@ -582,10 +588,15 @@ class TenantApiTest {
         // verify 只确认 Key 有效，绝不能回传签名密钥
         assertEquals(null, dataOf(verifyKey(newKey).body()).get("apiSecret"));
         assertEquals(tenantId, dataOf(verifyKey(newKey).body()).get("tenantId"));
+        assertEquals(401, verifySignatureKey(oldKey).statusCode());
+        HttpResponse<String> signatureVerify = verifySignatureKey(newKey);
+        assertEquals(200, signatureVerify.statusCode(), signatureVerify.body());
+        assertEquals(newSecret, dataOf(signatureVerify.body()).get("apiSecret"));
 
         assertEquals(200, post("/internal-api/v1/tenants/" + tenantId + "/applications/"
                 + applicationId + "/disable", "").statusCode());
         assertEquals(401, verifyKey(newKey).statusCode());
+        assertEquals(401, verifySignatureKey(newKey).statusCode());
 
         HttpResponse<String> audit = get("/internal-api/v1/tenants/" + tenantId
                 + "/applications/" + applicationId + "/audit");
@@ -598,9 +609,16 @@ class TenantApiTest {
     }
 
     private HttpResponse<String> verifyKey(String apiKey) throws Exception {
+        return verifyAt("/internal-api/v1/tenants/applications/verify", apiKey);
+    }
+
+    private HttpResponse<String> verifySignatureKey(String apiKey) throws Exception {
+        return verifyAt("/internal-api/v1/open-api-applications/verify", apiKey);
+    }
+
+    private HttpResponse<String> verifyAt(String path, String apiKey) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://127.0.0.1:" + serverPort
-                        + "/internal-api/v1/tenants/applications/verify"))
+                .uri(URI.create("http://127.0.0.1:" + serverPort + path))
                 .header("X-Api-Key", apiKey)
                 .GET()
                 .build();

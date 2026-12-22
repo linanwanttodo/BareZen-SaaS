@@ -29,7 +29,7 @@ class TenantApiKeyVerifierTest {
     @BeforeEach
     void startServer() throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/internal-api/v1/tenants/applications/verify", exchange -> {
+        server.createContext("/internal-api/v1/open-api-applications/verify", exchange -> {
             hits.incrementAndGet();
             // 分支按 Key 值选择，校验器把 Key 放在请求头而不是 URL 上
             String apiKey = exchange.getRequestHeaders().getFirst("X-Api-Key");

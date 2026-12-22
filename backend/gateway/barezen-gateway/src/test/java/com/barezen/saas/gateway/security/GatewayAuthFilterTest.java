@@ -8,7 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.barezen.saas.common.security.guard.BareZenSecurityProperties;
 import com.barezen.saas.common.web.security.PermissionInterceptor;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.crypto.Mac;
@@ -30,6 +33,10 @@ class GatewayAuthFilterTest {
     private static final String FORGED_TENANT = "99999999-9999-4999-8999-999999999999";
 
     private static GatewayAuthFilter apiKeyFilter(int rateLimit) {
+        return apiKeyFilter(rateLimit, null);
+    }
+
+    private static GatewayAuthFilter apiKeyFilter(int rateLimit, String apiSecret) {
         BareZenSecurityProperties security = new BareZenSecurityProperties();
         security.setAuthenticationEnabled(true);
         return new GatewayAuthFilter(security,
@@ -38,7 +45,7 @@ class GatewayAuthFilterTest {
                         ? java.util.Optional.of(new ApiKeyVerifier.Identity(
                                 java.util.UUID.fromString(API_KEY_TENANT),
                                 java.util.UUID.fromString(API_KEY_APPLICATION),
-                                null))
+                                apiSecret))
                         : java.util.Optional.empty()),
                 new ApiKeyRateLimiter(rateLimit, 10_000),
                 new GatewayClientAddressProperties());
@@ -327,6 +334,48 @@ class GatewayAuthFilterTest {
         filter.filter(allowed, capture).block();
         assertTrue(called.get());
         assertTrue(tenant.get() != null && !tenant.get().isBlank());
+    }
+
+    @Test
+    void openApiWithSecretRequiresValidSignature() throws Exception {
+        AtomicBoolean called = new AtomicBoolean();
+        GatewayFilterChain chain = exchange -> {
+            called.set(true);
+            return Mono.empty();
+        };
+        GatewayAuthFilter filter = apiKeyFilter(120, "bz_sk_test");
+        ServerWebExchange unsigned = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/open-api/v1/me")
+                        .header("X-Api-Key", "bz_live_ok").build());
+        filter.filter(unsigned, chain).block();
+        assertFalse(called.get());
+        assertEquals(HttpStatus.UNAUTHORIZED, unsigned.getResponse().getStatusCode());
+
+        String timestamp = String.valueOf(Instant.now().getEpochSecond());
+        String nonce = "nonce-verify-12345";
+        String signature = openApiSignature("GET", "/open-api/v1/me", timestamp,
+                nonce, "", "bz_sk_test");
+        ServerWebExchange signed = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/open-api/v1/me")
+                        .header("X-Api-Key", "bz_live_ok")
+                        .header(OpenApiSignatureVerifier.TIMESTAMP_HEADER, timestamp)
+                        .header(OpenApiSignatureVerifier.NONCE_HEADER, nonce)
+                        .header(OpenApiSignatureVerifier.SIGNATURE_HEADER, signature)
+                        .build());
+        filter.filter(signed, chain).block();
+        assertTrue(called.get());
+    }
+
+    private static String openApiSignature(String method, String path, String timestamp,
+                                           String nonce, String body, String secret)
+            throws Exception {
+        String bodyHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(body.getBytes(StandardCharsets.UTF_8)));
+        String canonical = method + "\n" + path + "\n" + timestamp + "\n" + nonce + "\n"
+                + bodyHash;
+        Mac mac = Mac.getInstance(ALGORITHM);
+        mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), ALGORITHM));
+        return HexFormat.of().formatHex(mac.doFinal(canonical.getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test

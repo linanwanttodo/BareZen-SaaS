@@ -39,6 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
                 "spring.datasource.password=",
                 "management.server.port=0",
                 "barezen.security.authentication-enabled=true",
+                "barezen.security.internal-token=test-internal-token",
                 "barezen.security.cors.allowed-origins=http://127.0.0.1:5173",
                 "barezen.security.trust-incoming-trace-parent=false"
         })
@@ -102,6 +103,39 @@ class TenantPermissionTest {
 
         assertEquals(200, response.statusCode(), response.body());
         assertNotNull(dataOf(response.body()).get("service"));
+    }
+
+    @Test
+    void signatureVerifyRequiresInternalTokenAndReturnsSecretWithToken() throws Exception {
+        HttpResponse<String> noToken = get("/internal-api/v1/open-api-applications/verify",
+                null);
+        assertEquals(403, noToken.statusCode(), noToken.body());
+
+        HttpResponse<String> tenant = post("/internal-api/v1/tenants",
+                Map.of("name", "验签租户", "slug", "signature-verify-tenant"), "TENANT.WRITE");
+        assertEquals(200, tenant.statusCode(), tenant.body());
+        String tenantId = String.valueOf(dataOf(tenant.body()).get("id"));
+        HttpResponse<String> application = post(
+                "/internal-api/v1/tenants/" + tenantId + "/applications",
+                Map.of("name", "Signature App"), "TENANT.WRITE");
+        assertEquals(200, application.statusCode(), application.body());
+        Map<String, Object> created = dataOf(application.body());
+        String apiKey = String.valueOf(created.get("apiKey"));
+        String apiSecret = String.valueOf(created.get("apiSecret"));
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + serverPort
+                        + "/internal-api/v1/open-api-applications/verify"))
+                .timeout(Duration.ofSeconds(10))
+                .header("X-Api-Key", apiKey)
+                .header("X-BareZen-Internal-Token", "test-internal-token")
+                .GET()
+                .build();
+        HttpResponse<String> verified = httpClient.send(request,
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, verified.statusCode(), verified.body());
+        assertEquals(apiSecret, dataOf(verified.body()).get("apiSecret"));
+        assertEquals(tenantId, dataOf(verified.body()).get("tenantId"));
     }
 
     @Test
