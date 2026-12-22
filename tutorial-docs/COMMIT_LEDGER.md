@@ -376,3 +376,4 @@
 | 180 | 180-gateway-throwable-redaction.md | fix: 网关日志异常堆栈同样脱敏 | 已提交 |
 | 181 | 181-membership-client-trace.md | fix: 租户成员校验客户端透传 traceparent | 已提交 |
 | 182 | 182-tenant-member-role-auth.md | fix: 租户成员管理校验调用者角色 | 已提交 |
+| 183 | 183-redis-integration-tests.md | fix: Redis 限流脚本参数并补真实 Redis 测试 | 已提交 |

@@ -219,6 +219,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 180 | [180-gateway-throwable-redaction.md](180-gateway-throwable-redaction.md) | 网关日志异常堆栈同样脱敏 | 已提交 |
 | 181 | [181-membership-client-trace.md](181-membership-client-trace.md) | 租户成员校验客户端透传 traceparent | 已提交 |
 | 182 | [182-tenant-member-role-auth.md](182-tenant-member-role-auth.md) | 租户成员管理校验调用者角色 | 已提交 |
+| 183 | [183-redis-integration-tests.md](183-redis-integration-tests.md) | Redis 限流脚本参数并补真实 Redis 测试 | 已提交 |
 
 ## 4. 教程结构
 

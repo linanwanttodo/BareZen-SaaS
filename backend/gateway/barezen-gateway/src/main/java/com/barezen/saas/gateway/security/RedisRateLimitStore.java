@@ -34,7 +34,7 @@ public class RedisRateLimitStore implements RateLimitStore {
     public Mono<Boolean> tryAcquire(String bucket, int limit, long windowMillis) {
         String key = PREFIX + bucket;
         long seconds = Math.max(1L, windowMillis / 1000L);
-        return redis.execute(INCREMENT_WITH_TTL, List.of(key), List.of(seconds))
+        return redis.execute(INCREMENT_WITH_TTL, List.of(key), List.of(String.valueOf(seconds)))
                 .next()
                 .map(count -> count <= limit)
                 .defaultIfEmpty(Boolean.TRUE)
