@@ -366,3 +366,4 @@
 | 170 | 170-redis-rate-limit-lua.md | fix: Redis 限流计数改为原子脚本 | 已提交 |
 | 171 | 171-event-cursor-transaction.md | fix: 订阅事件游标与业务处理同事务 | 已提交 |
 | 172 | 172-scheduling-pool.md | fix: 业务服务配置独立调度线程池 | 已提交 |
+| 173 | 173-task-lock-flyway.md | fix: 任务锁表迁入 Flyway 并上报故障 | 已提交 |

@@ -49,8 +49,8 @@ class WebhookMigrationPostgresIT {
     void migrationScriptsApplyAndCreateKeyConstraints() throws Exception {
         MigrateResult first = flyway("webhook_migration",
                 "filesystem:" + dbRoot() + "/migration").migrate();
-        assertEquals(4, first.migrationsExecuted,
-                "生产迁移路径应有 V1/V2/V3/V4 四个脚本");
+        assertEquals(5, first.migrationsExecuted,
+                "生产迁移路径应有 V1/V2/V3/V4/V5 五个脚本");
 
         try (Connection connection = POSTGRES.createConnection("")) {
             try (PreparedStatement constraint = connection.prepareStatement(
@@ -71,6 +71,15 @@ class WebhookMigrationPostgresIT {
                 try (ResultSet rows = index.executeQuery()) {
                     rows.next();
                     assertTrue(rows.getInt(1) >= 1, "缺少端点租户索引");
+                }
+            }
+            try (PreparedStatement lockTable = connection.prepareStatement(
+                    "select count(*) from information_schema.tables "
+                            + "where table_schema = ? and table_name = 'scheduler_locks'")) {
+                lockTable.setString(1, "webhook_migration");
+                try (ResultSet rows = lockTable.executeQuery()) {
+                    rows.next();
+                    assertEquals(1, rows.getInt(1), "缺少定时任务锁表");
                 }
             }
         }

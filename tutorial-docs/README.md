@@ -209,6 +209,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 | 170 | [170-redis-rate-limit-lua.md](170-redis-rate-limit-lua.md) | Redis 限流计数改为原子脚本 | 已提交 |
 | 171 | [171-event-cursor-transaction.md](171-event-cursor-transaction.md) | 订阅事件游标与业务处理同事务 | 已提交 |
 | 172 | [172-scheduling-pool.md](172-scheduling-pool.md) | 业务服务配置独立调度线程池 | 已提交 |
+| 173 | [173-task-lock-flyway.md](173-task-lock-flyway.md) | 任务锁表迁入 Flyway 并上报故障 | 已提交 |
 
 ## 4. 教程结构
 

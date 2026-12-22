@@ -64,7 +64,7 @@ management:
         liveness:
           include: livenessState
         readiness:
-          include: readinessState,db,rabbit
+          include: readinessState,db,rabbit,schedulerLock
 
 info:
   app:
@@ -72,6 +72,9 @@ info:
     version: 1.0.0-SNAPSHOT
 
 barezen:
+  scheduling:
+    # 定时任务锁表缺失或不可访问时，readiness 变为 DOWN
+    lock-health-enabled: true
   tenant-scope:
     # 开启后按调用者租户成员关系校验目录、订阅、账单等接口的目标租户
     enforcement-enabled: ${BAREZEN_TENANT_SCOPE_ENFORCEMENT:false}

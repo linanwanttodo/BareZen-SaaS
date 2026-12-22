@@ -2,6 +2,7 @@ package com.barezen.saas.payment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.health.registry.HealthContributorRegistry;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 /**
@@ -55,10 +57,18 @@ class PaymentServiceApplicationTest {
     @Autowired
     private ThreadPoolTaskScheduler taskScheduler;
 
+    @Autowired
+    private HealthContributorRegistry healthContributorRegistry;
+
     @Test
     void scheduledTasksUseDedicatedPool() {
         assertTrue(taskScheduler.getScheduledThreadPoolExecutor().getCorePoolSize() >= 4);
         assertEquals("barezen-sched-", taskScheduler.getThreadNamePrefix());
+    }
+
+    @Test
+    void schedulerLockHealthContributorIsRegistered() {
+        assertNotNull(healthContributorRegistry.getContributor("schedulerLock"));
     }
 
     private String get(int port, String path) throws Exception {
