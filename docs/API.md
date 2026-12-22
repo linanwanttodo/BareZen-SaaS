@@ -122,6 +122,7 @@
 |---|---|---|
 | POST | `/admin-api/v1/tenants` | 创建租户 |
 | GET | `/admin-api/v1/tenants` | 租户列表 |
+| GET | `/admin-api/v1/tenants/stats` | 平台租户统计（`total`、`active`） |
 | GET | `/admin-api/v1/tenants/{id}` | 租户详情 |
 | GET | `/admin-api/v1/tenants?slug=` | 按 slug 查询 |
 | POST | `/admin-api/v1/tenants/{id}/members` | 添加成员 |
@@ -178,6 +179,7 @@
 | POST | `/admin-api/v1/subscriptions/subscriptions/{id}/resume-pause` | 从暂停恢复，周期顺延 |
 | POST | `/admin-api/v1/subscriptions/subscriptions/{id}/process-due` | 处理到期订阅（调度器用） |
 | POST | `/admin-api/v1/subscriptions/subscriptions/{id}/expire` | 标记过期订阅（调度器用） |
+| GET | `/admin-api/v1/subscriptions/tenants/{tenantId}/stats` | 租户客户与订阅统计（`customers`、`activeCustomers`、`subscriptions`、`activeSubscriptions`） |
 
 ### 支付
 
@@ -194,9 +196,11 @@
 | POST | `/admin-api/v1/payments/intents/{id}/refunds` | 创建退款，按渠道调用退款接口 |
 | GET | `/admin-api/v1/payments/refunds/{id}` | 退款详情 |
 | POST | `/admin-api/v1/payments/refunds/{id}/retry` | 重试失败退款 |
-| GET | `/admin-api/v1/payments/tenants/{tenantId}/trends?days=` | 近 N 天支付日趋势，缺失日期补零 |
+| GET | `/admin-api/v1/payments/tenants/{tenantId}/stats` | 租户支付统计（`intents`、`succeeded`） |
+| GET | `/admin-api/v1/payments/tenants/{tenantId}/trends?days=` | 近 N 天支付日趋势，按日期与币种补零 |
 
-支付意图创建时写入 `expiresAt`（确认窗口 30 分钟）。超过窗口后 `confirm` 与 `initiate`
+支付趋势数据点包含 `day`、`currency`、`intentCount`、`succeededCount` 与
+`succeededTotal`，同一币种按日期升序。支付意图创建时写入 `expiresAt`（确认窗口 30 分钟）。超过窗口后 `confirm` 与 `initiate`
 返回 409，定时任务把过期的待确认意图置为 CANCELED；`cancel` 对已取消的请求幂等返回。
 渠道异步回调不受确认窗口限制：渠道已实收，必须入账。
 
@@ -213,7 +217,11 @@
 | POST | `/admin-api/v1/billing/invoices/{id}/finalize` | 定稿并生成编号 |
 | POST | `/admin-api/v1/billing/invoices/{id}/mark-paid` | 登记付款 |
 | POST | `/admin-api/v1/billing/invoices/{id}/void` | 作废 |
-| GET | `/admin-api/v1/billing/tenants/{tenantId}/trends?days=` | 近 N 天账单日趋势，缺失日期补零 |
+| GET | `/admin-api/v1/billing/tenants/{tenantId}/stats` | 租户账单统计（`invoices`、`paidInvoices`、`paidByCurrency`），金额按币种汇总 |
+| GET | `/admin-api/v1/billing/tenants/{tenantId}/trends?days=` | 近 N 天账单日趋势，按日期与币种补零 |
+
+账单趋势数据点包含 `day`、`currency`、`invoiceCount`、`invoicedTotal` 与
+`paidTotal`；已收金额不写死币种，作废账单不计入开票金额。
 
 ### 用量
 
@@ -339,7 +347,8 @@ curl -H "X-Api-Key: $API_KEY" \
 开放 API 的 Key 校验调用租户服务：Key 不存在返回 401；租户服务 403、5xx、
 超时或连接失败返回 503（`COMMON_SERVICE_UNAVAILABLE`），与无效 Key 区分，
 避免下游抖动被静默折叠成全部接口未认证。网关生产启动要求 `barezen.security.internal-token`。
-签名校验在网关完成，Nonce 去重是单实例内存实现；多网关实例部署时需要共享存储。
+签名校验在网关完成，Nonce 去重与开放 API 限流优先使用 `BAREZEN_REDIS_URL`
+指定的共享 Redis；未配置或 Redis 故障时退回单实例内存实现，故障期间仅保证单实例配额。
 
 用量聚合的归属校验：计量项不存在或不属于当前租户时返回 404。
 两种情况返回同一种「资源不存在」，`details` 同时包含 `meterId` 与 `customerId`，

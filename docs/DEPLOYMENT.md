@@ -77,6 +77,9 @@
 | `BAREZEN_NOTIFICATION_PROVIDER` | `logging`（仅 dev）或 `smtp`（生产必须） |
 | `BAREZEN_SMTP_*` | 邮件服务器配置；生产必须启用 STARTTLS 或 SSL |
 | `BAREZEN_WEBHOOK_ALLOW_PRIVATE_TARGETS` | 是否允许投递到私网，默认 false |
+| `BAREZEN_WEBHOOK_EXHAUSTED_REPLAY_AFTER_SECONDS` | EXHAUSTED 投递自动重排等待秒数，默认 86400 |
+| `BAREZEN_NOTIFICATION_DLQ_MAX_REPLAY_DEATHS` | 通知死信自动重放的最大 `x-death` 次数，默认 24 |
+| `BAREZEN_TENANT_SCOPE_ENFORCEMENT` | 是否开启租户级资源归属校验；生产覆盖文件强制开启 |
 | `BAREZEN_PAYMENTS_STRIPE_SECRET_KEY` | Stripe 密钥，未配置时 Stripe 渠道不可用 |
 | `BAREZEN_PAYMENTS_STRIPE_WEBHOOK_SECRET` | Stripe Webhook 验签密钥 |
 | `BAREZEN_PAYMENTS_STRIPE_API_BASE` | Stripe API 地址，默认官方地址 |

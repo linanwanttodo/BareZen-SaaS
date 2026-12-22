@@ -49,16 +49,24 @@
 | products | (tenant_id, code) 唯一 | 目录按租户隔离，同租户编码不重复 |
 | plans / prices | 组合唯一 | 套餐与价格不重复 |
 | payment_intents | (tenant_id, idempotency_key) 唯一 | 支付幂等且不被其他租户抢占 |
-| refunds | idempotency_key 唯一 | 退款幂等 |
+| refunds | (tenant_id, idempotency_key) 唯一 | 退款在租户内幂等 |
+| refunds | (tenant_id, payment_intent_id) 索引 | 按租户查询支付意图退款 |
 | invoices | number 唯一 | 账单编号唯一 |
 | invoices | (subscription_id, period_start) 唯一（部分索引） | 订阅周期只出账一次 |
+| invoices | refunded_refund_id 唯一（非空部分索引） | 同一退款冲正同一账单，重复投递幂等 |
 | invoice_counters | period 主键 | 期间编号串行分配，已预置 2020-2040 |
-| usage_events | (meter_id, idempotency_key) 唯一 | 同一计量项幂等 |
+| usage_events | (meter_id, idempotency_key) 唯一 | 同一计量项幂等，不同计量项互不冲突 |
 | usage_events | voided_at 为空参与聚合 | 作废事件保留但不计入用量 |
 | webhook_deliveries | (endpoint_id, event_id) 唯一 | 投递幂等 |
 | email_verification_tokens | token_hash 唯一 | 验证令牌一次性消费 |
 | features | (tenant_id, code) 唯一 | 功能项按租户隔离 |
-| customer_entitlements | (tenant_id, customer_id, feature_code, period_start) 唯一 | 权益按租户与周期唯一 |
+| customer_entitlements | (subscription_id, feature_code, period_start) 唯一（订阅非空部分索引） | 订阅权益按订阅与周期唯一 |
+| customer_entitlements | (tenant_id, customer_id, feature_code, period_start) 唯一（手工授予部分索引） | 手工权益按租户、客户与周期唯一 |
+| subscription_payment_references | payment_reference 主键 | 同一支付引用不能用于两个订阅的结账或续费 |
+| scheduler_locks | task_name 主键 | 多实例定时任务按任务名互斥与续约 |
+
+`scheduler_locks` 在支付、订阅、Webhook 与通知服务各自的数据库中由迁移创建，
+用于定时任务租约；支付与订阅 Outbox 派发使用独立的原子认领，不占用该表。
 
 ## 4. 金额与时间
 
