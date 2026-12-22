@@ -43,7 +43,9 @@ public class InternalBillingController {
     @GetMapping("/tenants/{tenantId}/stats")
     @RequiresPermission("BILLING.READ")
     public ApiResponse<TenantBillingStats> tenantStats(@PathVariable String tenantId) {
-        return ApiResponse.ok(billingService.tenantStats(parseUuid(tenantId, "租户 ID")));
+        UUID requiredTenantId = parseUuid(tenantId, "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        return ApiResponse.ok(billingService.tenantStats(requiredTenantId));
     }
 
     @GetMapping("/tenants/{tenantId}/trends")
@@ -51,13 +53,16 @@ public class InternalBillingController {
     public ApiResponse<List<InvoiceTrendPoint>> tenantTrends(
             @PathVariable String tenantId,
             @RequestParam(defaultValue = "14") int days) {
-        return ApiResponse.ok(billingService.trends(parseUuid(tenantId, "租户 ID"), days));
+        UUID requiredTenantId = parseUuid(tenantId, "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        return ApiResponse.ok(billingService.trends(requiredTenantId, days));
     }
 
     @PostMapping("/invoices")
     @RequiresPermission("BILLING.WRITE")
     public ApiResponse<InvoiceView> createInvoice(
             @RequestBody(required = false) CreateInvoiceRequest request) {
+        requireTenantAccess(request == null ? null : request.tenantId());
         return ApiResponse.ok(billingService.createInvoice(request));
     }
 
@@ -65,7 +70,7 @@ public class InternalBillingController {
     @RequiresPermission("BILLING.READ")
     public ApiResponse<InvoiceView> findInvoiceById(@PathVariable String id) {
         InvoiceView view = billingService.findInvoiceById(parseUuid(id, "账单 ID"));
-        tenantGuard.ifAvailable(guard -> guard.requireAccess(view.tenantId()));
+        requireTenantAccess(view.tenantId());
         return ApiResponse.ok(view);
     }
 
@@ -77,17 +82,26 @@ public class InternalBillingController {
             @RequestParam(defaultValue = "20") int size) {
         Page<InvoiceView> result = billingService.listInvoicesByCustomer(
                 parseUuid(customerId, "客户 ID"), page, size);
+        var guard = tenantGuard.getIfAvailable();
+        List<InvoiceView> visible = guard == null ? result.getContent()
+                : result.getContent().stream()
+                        .filter(view -> guard.hasAccess(view.tenantId()))
+                        .toList();
+        long total = guard == null || visible.size() == result.getNumberOfElements()
+                ? result.getTotalElements() : visible.size();
         return ResponseEntity.ok()
-                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Total-Count", String.valueOf(total))
                 .header("X-Page", String.valueOf(result.getNumber()))
                 .header("X-Page-Size", String.valueOf(result.getSize()))
-                .body(ApiResponse.ok(result.getContent()));
+                .body(ApiResponse.ok(visible));
     }
 
     @GetMapping(value = "/invoices", params = "number")
     @RequiresPermission("BILLING.READ")
     public ApiResponse<InvoiceView> findInvoiceByNumber(@RequestParam String number) {
-        return ApiResponse.ok(billingService.findInvoiceByNumber(number));
+        InvoiceView view = billingService.findInvoiceByNumber(number);
+        requireTenantAccess(view.tenantId());
+        return ApiResponse.ok(view);
     }
 
     @PostMapping("/invoices/{id}/lines")
@@ -95,22 +109,27 @@ public class InternalBillingController {
     public ApiResponse<InvoiceView> addLine(
             @PathVariable String id,
             @RequestBody(required = false) AddInvoiceLineRequest request) {
-        return ApiResponse.ok(billingService.addLine(parseUuid(id, "账单 ID"), request));
+        UUID invoiceId = parseUuid(id, "账单 ID");
+        requireInvoiceAccess(invoiceId);
+        return ApiResponse.ok(billingService.addLine(invoiceId, request));
     }
 
     @DeleteMapping("/invoices/{id}/lines/{lineId}")
     @RequiresPermission("BILLING.WRITE")
     public ApiResponse<Void> deleteLine(@PathVariable String id,
                                         @PathVariable String lineId) {
-        billingService.deleteLine(parseUuid(id, "账单 ID"),
-                parseUuid(lineId, "明细 ID"));
+        UUID invoiceId = parseUuid(id, "账单 ID");
+        requireInvoiceAccess(invoiceId);
+        billingService.deleteLine(invoiceId, parseUuid(lineId, "明细 ID"));
         return ApiResponse.ok();
     }
 
     @PostMapping("/invoices/{id}/finalize")
     @RequiresPermission("BILLING.WRITE")
     public ApiResponse<InvoiceView> finalizeInvoice(@PathVariable String id) {
-        return ApiResponse.ok(billingService.finalizeInvoice(parseUuid(id, "账单 ID")));
+        UUID invoiceId = parseUuid(id, "账单 ID");
+        requireInvoiceAccess(invoiceId);
+        return ApiResponse.ok(billingService.finalizeInvoice(invoiceId));
     }
 
     @PostMapping("/invoices/{id}/mark-paid")
@@ -118,13 +137,26 @@ public class InternalBillingController {
     public ApiResponse<InvoiceView> markPaid(
             @PathVariable String id,
             @RequestBody(required = false) MarkInvoicePaidRequest request) {
-        return ApiResponse.ok(billingService.markPaid(parseUuid(id, "账单 ID"), request));
+        UUID invoiceId = parseUuid(id, "账单 ID");
+        requireInvoiceAccess(invoiceId);
+        return ApiResponse.ok(billingService.markPaid(invoiceId, request));
     }
 
     @PostMapping("/invoices/{id}/void")
     @RequiresPermission("BILLING.WRITE")
     public ApiResponse<InvoiceView> voidInvoice(@PathVariable String id) {
-        return ApiResponse.ok(billingService.voidInvoice(parseUuid(id, "账单 ID")));
+        UUID invoiceId = parseUuid(id, "账单 ID");
+        requireInvoiceAccess(invoiceId);
+        return ApiResponse.ok(billingService.voidInvoice(invoiceId));
+    }
+
+    private void requireInvoiceAccess(UUID invoiceId) {
+        InvoiceView view = billingService.findInvoiceById(invoiceId);
+        requireTenantAccess(view.tenantId());
+    }
+
+    private void requireTenantAccess(UUID tenantId) {
+        tenantGuard.ifAvailable(guard -> guard.requireAccess(tenantId));
     }
 
     private static UUID parseUuid(String rawId, String fieldLabel) {

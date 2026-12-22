@@ -392,3 +392,4 @@
 | 196 | 196-subscription-payment-reference.md | fix: 订阅侧全局占用支付引用防止重复使用 | 已提交 |
 | 197 | 197-gateway-rate-limit-fallback.md | fix: Redis 限流故障时退回内存限流 | 已提交 |
 | 198 | 198-multicurrency-stats-trends.md | feat: 统计与趋势按币种拆分 | 已提交 |
+| 199 | 199-billing-subscription-tenant-guards.md | fix: 账单与订阅资源补租户归属校验 | 已提交 |

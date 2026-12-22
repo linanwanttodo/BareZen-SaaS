@@ -48,13 +48,16 @@ public class InternalSubscriptionController {
     @GetMapping("/tenants/{tenantId}/stats")
     @RequiresPermission("SUBSCRIPTION.READ")
     public ApiResponse<java.util.Map<String, Long>> tenantStats(@PathVariable String tenantId) {
-        return ApiResponse.ok(subscriptionService.tenantStats(parseUuid(tenantId, "租户 ID")));
+        UUID requiredTenantId = parseUuid(tenantId, "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        return ApiResponse.ok(subscriptionService.tenantStats(requiredTenantId));
     }
 
     @PostMapping("/customers")
     @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<CustomerView> createCustomer(
             @Valid @RequestBody CreateCustomerRequest request) {
+        requireTenantAccess(request == null ? null : request.tenantId());
         return ApiResponse.ok(subscriptionService.createCustomer(request));
     }
 
@@ -62,7 +65,7 @@ public class InternalSubscriptionController {
     @RequiresPermission("SUBSCRIPTION.READ")
     public ApiResponse<CustomerView> findCustomerById(@PathVariable String id) {
         CustomerView view = subscriptionService.findCustomerById(parseUuid(id, "客户 ID"));
-        tenantGuard.ifAvailable(guard -> guard.requireAccess(view.tenantId()));
+        requireTenantAccess(view.tenantId());
         return ApiResponse.ok(view);
     }
 
@@ -72,8 +75,10 @@ public class InternalSubscriptionController {
             @PathVariable String tenantId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        UUID requiredTenantId = parseUuid(tenantId, "租户 ID");
+        requireTenantAccess(requiredTenantId);
         Page<CustomerView> result = subscriptionService.listCustomers(
-                parseUuid(tenantId, "租户 ID"), page, size);
+                requiredTenantId, page, size);
         return ResponseEntity.ok()
                 .header("X-Total-Count", String.valueOf(result.getTotalElements()))
                 .header("X-Page", String.valueOf(result.getNumber()))
@@ -86,30 +91,33 @@ public class InternalSubscriptionController {
     public ApiResponse<CustomerView> updateCustomer(
             @PathVariable String id,
             @Valid @RequestBody UpdateCustomerRequest request) {
-        return ApiResponse.ok(subscriptionService.updateCustomer(
-                parseUuid(id, "客户 ID"), request));
+        UUID customerId = parseUuid(id, "客户 ID");
+        CustomerView existing = subscriptionService.findCustomerById(customerId);
+        requireTenantAccess(existing.tenantId());
+        return ApiResponse.ok(subscriptionService.updateCustomer(customerId, request));
     }
 
     @GetMapping(value = "/customers", params = {"email", "tenantId"})
     @RequiresPermission("SUBSCRIPTION.READ")
     public ApiResponse<CustomerView> findCustomerByEmail(@RequestParam String email,
                                                          @RequestParam String tenantId) {
-        return ApiResponse.ok(subscriptionService.findCustomerByEmail(
-                parseUuid(tenantId, "租户 ID"), email));
+        UUID requiredTenantId = parseUuid(tenantId, "租户 ID");
+        requireTenantAccess(requiredTenantId);
+        return ApiResponse.ok(subscriptionService.findCustomerByEmail(requiredTenantId, email));
     }
 
     @PostMapping("/checkout-sessions")
     @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<CheckoutSessionView> createCheckoutSession(
             @Valid @RequestBody CreateCheckoutSessionRequest request) {
+        requireTenantAccess(request == null ? null : request.tenantId());
         return ApiResponse.ok(subscriptionService.createCheckoutSession(request));
     }
 
     @GetMapping("/checkout-sessions/{id}")
     @RequiresPermission("SUBSCRIPTION.READ")
     public ApiResponse<CheckoutSessionView> findCheckoutSessionById(@PathVariable String id) {
-        return ApiResponse.ok(subscriptionService.findCheckoutSessionById(
-                parseUuid(id, "结账会话 ID")));
+        return ApiResponse.ok(requireCheckoutSessionAccess(parseUuid(id, "结账会话 ID")));
     }
 
     @PostMapping("/checkout-sessions/{id}/complete")
@@ -117,8 +125,10 @@ public class InternalSubscriptionController {
     public ApiResponse<SubscriptionView> completeCheckoutSession(
             @PathVariable String id,
             @Valid @RequestBody CompleteCheckoutSessionRequest request) {
+        UUID checkoutSessionId = parseUuid(id, "结账会话 ID");
+        requireCheckoutSessionAccess(checkoutSessionId);
         return ApiResponse.ok(checkoutService.completeCheckoutSession(
-                parseUuid(id, "结账会话 ID"), request));
+                checkoutSessionId, request));
     }
 
     @GetMapping("/subscriptions/{id}")
@@ -126,7 +136,7 @@ public class InternalSubscriptionController {
     public ApiResponse<SubscriptionView> findSubscriptionById(@PathVariable String id) {
         SubscriptionView view = subscriptionService.findSubscriptionById(
                 parseUuid(id, "订阅 ID"));
-        tenantGuard.ifAvailable(guard -> guard.requireAccess(view.tenantId()));
+        requireTenantAccess(view.tenantId());
         return ApiResponse.ok(view);
     }
 
@@ -138,11 +148,18 @@ public class InternalSubscriptionController {
             @RequestParam(defaultValue = "20") int size) {
         Page<SubscriptionView> result = subscriptionService.listSubscriptionsByCustomer(
                 parseUuid(customerId, "客户 ID"), page, size);
+        var guard = tenantGuard.getIfAvailable();
+        List<SubscriptionView> visible = guard == null ? result.getContent()
+                : result.getContent().stream()
+                        .filter(view -> guard.hasAccess(view.tenantId()))
+                        .toList();
+        long total = guard == null || visible.size() == result.getNumberOfElements()
+                ? result.getTotalElements() : visible.size();
         return ResponseEntity.ok()
-                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .header("X-Total-Count", String.valueOf(total))
                 .header("X-Page", String.valueOf(result.getNumber()))
                 .header("X-Page-Size", String.valueOf(result.getSize()))
-                .body(ApiResponse.ok(result.getContent()));
+                .body(ApiResponse.ok(visible));
     }
 
     @PostMapping("/subscriptions/{id}/cancel")
@@ -150,8 +167,10 @@ public class InternalSubscriptionController {
     public ApiResponse<SubscriptionView> cancelSubscription(
             @PathVariable String id,
             @Valid @RequestBody CancelSubscriptionRequest request) {
+        UUID subscriptionId = parseUuid(id, "订阅 ID");
+        requireSubscriptionAccess(subscriptionId);
         return ApiResponse.ok(subscriptionService.cancelSubscription(
-                parseUuid(id, "订阅 ID"), request));
+                subscriptionId, request));
     }
 
     @PostMapping("/subscriptions/{id}/renew")
@@ -159,43 +178,66 @@ public class InternalSubscriptionController {
     public ApiResponse<SubscriptionView> renewSubscription(
             @PathVariable String id,
             @RequestBody(required = false) RenewSubscriptionRequest request) {
+        UUID subscriptionId = parseUuid(id, "subscriptionId");
+        requireSubscriptionAccess(subscriptionId);
         return ApiResponse.ok(checkoutService.renewSubscription(
-                parseUuid(id, "subscriptionId"), request));
+                subscriptionId, request));
     }
 
     @PostMapping("/subscriptions/{id}/resume")
     @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<SubscriptionView> resumeSubscription(@PathVariable String id) {
-        return ApiResponse.ok(subscriptionService.resumeSubscription(
-                parseUuid(id, "订阅 ID")));
+        UUID subscriptionId = parseUuid(id, "订阅 ID");
+        requireSubscriptionAccess(subscriptionId);
+        return ApiResponse.ok(subscriptionService.resumeSubscription(subscriptionId));
     }
 
     @PostMapping("/subscriptions/{id}/pause")
     @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<SubscriptionView> pauseSubscription(@PathVariable String id) {
-        return ApiResponse.ok(subscriptionService.pauseSubscription(
-                parseUuid(id, "订阅 ID")));
+        UUID subscriptionId = parseUuid(id, "订阅 ID");
+        requireSubscriptionAccess(subscriptionId);
+        return ApiResponse.ok(subscriptionService.pauseSubscription(subscriptionId));
     }
 
     @PostMapping("/subscriptions/{id}/resume-pause")
     @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<SubscriptionView> resumePausedSubscription(@PathVariable String id) {
-        return ApiResponse.ok(subscriptionService.resumePausedSubscription(
-                parseUuid(id, "订阅 ID")));
+        UUID subscriptionId = parseUuid(id, "订阅 ID");
+        requireSubscriptionAccess(subscriptionId);
+        return ApiResponse.ok(subscriptionService.resumePausedSubscription(subscriptionId));
     }
 
     @PostMapping("/subscriptions/{id}/process-due")
     @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<SubscriptionView> processDue(@PathVariable String id) {
-        return ApiResponse.ok(subscriptionService.processDueSubscription(
-                parseUuid(id, "订阅 ID")));
+        UUID subscriptionId = parseUuid(id, "订阅 ID");
+        requireSubscriptionAccess(subscriptionId);
+        return ApiResponse.ok(subscriptionService.processDueSubscription(subscriptionId));
     }
 
     @PostMapping("/subscriptions/{id}/expire")
     @RequiresPermission("SUBSCRIPTION.WRITE")
     public ApiResponse<SubscriptionView> expire(@PathVariable String id) {
-        return ApiResponse.ok(subscriptionService.expireSubscription(
-                parseUuid(id, "订阅 ID")));
+        UUID subscriptionId = parseUuid(id, "订阅 ID");
+        requireSubscriptionAccess(subscriptionId);
+        return ApiResponse.ok(subscriptionService.expireSubscription(subscriptionId));
+    }
+
+    private CheckoutSessionView requireCheckoutSessionAccess(UUID checkoutSessionId) {
+        CheckoutSessionView view = subscriptionService.findCheckoutSessionById(
+                checkoutSessionId);
+        requireTenantAccess(view.tenantId());
+        return view;
+    }
+
+    private void requireSubscriptionAccess(UUID subscriptionId) {
+        SubscriptionView view = subscriptionService.findSubscriptionById(subscriptionId);
+        requireTenantAccess(view.tenantId());
+    }
+
+    private void requireTenantAccess(UUID tenantId) {
+        tenantGuard.ifAvailable(guard -> guard.requireAccess(tenantId));
     }
 
     private static UUID parseUuid(String rawId, String fieldLabel) {
