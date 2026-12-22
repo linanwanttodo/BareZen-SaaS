@@ -162,6 +162,8 @@ class SubscriptionRulesTest {
 
         assertTrue(SubscriptionRules.canResume(SubscriptionStatus.ACTIVE, true));
         assertFalse(SubscriptionRules.canResume(SubscriptionStatus.ACTIVE, false));
+        assertTrue(SubscriptionRules.canResume(SubscriptionStatus.TRIALING, true));
+        assertFalse(SubscriptionRules.canResume(SubscriptionStatus.TRIALING, false));
         assertFalse(SubscriptionRules.canResume(SubscriptionStatus.CANCELED, true));
         assertFalse(SubscriptionRules.canResume(SubscriptionStatus.INCOMPLETE, true));
     }

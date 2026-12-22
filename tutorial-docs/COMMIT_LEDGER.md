@@ -369,3 +369,4 @@
 | 173 | 173-task-lock-flyway.md | fix: 任务锁表迁入 Flyway 并上报故障 | 已提交 |
 | 174 | 174-task-lock-renewal.md | fix: 定时任务锁执行期间续租 | 已提交 |
 | 175 | 175-checkout-reconcile-cursor.md | fix: 结账对账改为游标分页并关闭超窗弃单 | 已提交 |
+| 176 | 176-disabled-customer-and-trial-resume.md | fix: 停用客户禁止续费并允许试用订阅恢复 | 已提交 |

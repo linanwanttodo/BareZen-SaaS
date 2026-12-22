@@ -304,6 +304,33 @@ class SubscriptionApiTest {
     }
 
     @Test
+    void resumesTrialingScheduledCancellation() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        String customerId = createCustomer(tenantId, uniqueEmail(), "Trial Resume Customer");
+        String sessionId = createCheckoutSession(tenantId, customerId);
+        HttpResponse<String> completed = post(BASE + "/checkout-sessions/" + sessionId
+                        + "/complete",
+                MAPPER.writeValueAsString(Map.of(
+                        "paymentReference", UUID.randomUUID().toString(),
+                        "billingInterval", "MONTH",
+                        "intervalCount", 1,
+                        "trial", true)));
+        assertEquals(200, completed.statusCode(), completed.body());
+        String subscriptionId = (String) dataOf(completed.body()).get("id");
+        assertEquals("TRIALING", dataOf(completed.body()).get("status"));
+        assertEquals(200, post(BASE + "/subscriptions/" + subscriptionId + "/cancel",
+                MAPPER.writeValueAsString(Map.of("atPeriodEnd", true))).statusCode());
+
+        HttpResponse<String> resumed = post(BASE + "/subscriptions/"
+                + subscriptionId + "/resume", "");
+
+        assertEquals(200, resumed.statusCode(), resumed.body());
+        Map<String, Object> data = dataOf(resumed.body());
+        assertEquals("TRIALING", data.get("status"));
+        assertFalse((Boolean) data.get("cancelAtPeriodEnd"));
+    }
+
+    @Test
     void pausesAndResumesSubscriptionWithPeriodShift() throws Exception {
         Fixture fixture = newSubscription();
         Map<String, Object> before = fixture.subscription();
@@ -663,6 +690,46 @@ class SubscriptionApiTest {
 
         assertEquals(409, response.statusCode(), response.body());
         assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void disabledCustomerCannotRenewSubscription() throws Exception {
+        Fixture fixture = newSubscription();
+        assertEquals(200, put(BASE + "/customers/" + fixture.customerId(),
+                MAPPER.writeValueAsString(Map.of("name", "停用客户", "status", "DISABLED")))
+                .statusCode());
+
+        HttpResponse<String> response = post(BASE + "/subscriptions/"
+                        + fixture.subscriptionId() + "/renew",
+                MAPPER.writeValueAsString(Map.of(
+                        "paymentReference", UUID.randomUUID().toString())));
+
+        assertEquals(409, response.statusCode(), response.body());
+        assertEquals("COMMON_CONFLICT", errorOf(response.body()).get("code"));
+    }
+
+    @Test
+    void disabledCustomerCannotPauseOrResumeSubscription() throws Exception {
+        Fixture pausedFixture = newSubscription();
+        assertEquals(200, post(BASE + "/subscriptions/"
+                + pausedFixture.subscriptionId() + "/pause", "").statusCode());
+        assertEquals(200, put(BASE + "/customers/" + pausedFixture.customerId(),
+                MAPPER.writeValueAsString(Map.of("name", "停用客户", "status", "DISABLED")))
+                .statusCode());
+        assertEquals(409, post(BASE + "/subscriptions/"
+                + pausedFixture.subscriptionId() + "/resume-pause", "").statusCode());
+
+        Fixture scheduledFixture = newSubscription();
+        assertEquals(200, post(BASE + "/subscriptions/"
+                + scheduledFixture.subscriptionId() + "/cancel",
+                MAPPER.writeValueAsString(Map.of("atPeriodEnd", true))).statusCode());
+        assertEquals(200, put(BASE + "/customers/" + scheduledFixture.customerId(),
+                MAPPER.writeValueAsString(Map.of("name", "停用客户", "status", "DISABLED")))
+                .statusCode());
+        assertEquals(409, post(BASE + "/subscriptions/"
+                + scheduledFixture.subscriptionId() + "/resume", "").statusCode());
+        assertEquals(409, post(BASE + "/subscriptions/"
+                + scheduledFixture.subscriptionId() + "/pause", "").statusCode());
     }
 
     @Test

@@ -229,10 +229,11 @@ public final class SubscriptionRules {
     }
 
     /**
-     * 只有仍为 ACTIVE 且已计划周期结束时取消的订阅可以恢复。
+     * 仍为 ACTIVE 或 TRIALING 且已计划周期结束时取消的订阅可以恢复。
      */
     public static boolean canResume(SubscriptionStatus status, boolean cancelAtPeriodEnd) {
-        return status == SubscriptionStatus.ACTIVE && cancelAtPeriodEnd;
+        return (status == SubscriptionStatus.ACTIVE || status == SubscriptionStatus.TRIALING)
+                && cancelAtPeriodEnd;
     }
 
     private static BareZenException invalid(String field, String hint) {

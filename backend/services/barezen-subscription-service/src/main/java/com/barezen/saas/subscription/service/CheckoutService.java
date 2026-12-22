@@ -359,6 +359,7 @@ public class CheckoutService {
                     "支付未成功", Map.of("paymentReference", "只有已成功的支付可以续费"));
         }
         SubscriptionView subscription = subscriptionService.findSubscriptionById(subscriptionId);
+        subscriptionService.requireActiveCustomer(subscription.customerId(), "停用客户不能续费");
         if (intent.customerId() != null
                 && !intent.customerId().equals(subscription.customerId())) {
             throw new BareZenException(CommonErrorCode.CONFLICT,

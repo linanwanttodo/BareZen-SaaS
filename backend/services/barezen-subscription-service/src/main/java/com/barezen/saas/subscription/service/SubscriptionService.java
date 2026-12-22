@@ -373,10 +373,14 @@ public class SubscriptionService {
      */
     @Transactional(readOnly = true)
     public void requireActiveCustomer(UUID customerId) {
+        requireActiveCustomer(customerId, "停用客户不能发起支付");
+    }
+
+    public void requireActiveCustomer(UUID customerId, String hint) {
         CustomerEntity customer = requireCustomer(customerId);
         if (customer.getStatus() != CustomerStatus.ACTIVE) {
             throw new BareZenException(CommonErrorCode.CONFLICT, "客户已停用",
-                    Map.of("status", "停用客户不能发起支付"));
+                    Map.of("status", hint));
         }
     }
 
@@ -452,7 +456,9 @@ public class SubscriptionService {
     @Transactional
     public SubscriptionView resumeSubscription(UUID subscriptionId) {
         SubscriptionEntity subscription = requireSubscriptionForUpdate(subscriptionId);
-        if (subscription.getStatus() == SubscriptionStatus.ACTIVE
+        requireActiveCustomer(subscription.getCustomerId(), "停用客户不能恢复订阅");
+        if ((subscription.getStatus() == SubscriptionStatus.ACTIVE
+                || subscription.getStatus() == SubscriptionStatus.TRIALING)
                 && !subscription.isCancelAtPeriodEnd()) {
             return toView(subscription);
         }
@@ -479,6 +485,7 @@ public class SubscriptionService {
         SubscriptionEntity subscription = subscriptionRepository
                 .findByIdForUpdate(requireId(subscriptionId, "subscriptionId"))
                 .orElseThrow(SubscriptionService::subscriptionNotFound);
+        requireActiveCustomer(subscription.getCustomerId(), "停用客户不能暂停订阅");
         if (subscription.getStatus() == SubscriptionStatus.PAUSED) {
             return toView(subscription);
         }
@@ -512,6 +519,7 @@ public class SubscriptionService {
                     "当前订阅不在暂停状态",
                     Map.of("status", "只有 PAUSED 订阅可以恢复"));
         }
+        requireActiveCustomer(subscription.getCustomerId(), "停用客户不能恢复订阅");
         Instant now = Instant.now();
         Duration paused = subscription.getPausedAt() == null
                 ? Duration.ZERO : Duration.between(subscription.getPausedAt(), now);
@@ -551,6 +559,7 @@ public class SubscriptionService {
             throw new BareZenException(CommonErrorCode.CONFLICT,
                     "当前订阅不能续费", Map.of("status", "只有 ACTIVE 或 PAST_DUE 订阅可以续费"));
         }
+        requireActiveCustomer(subscription.getCustomerId(), "停用客户不能续费");
         if (request == null) {
             throw invalid("request", "请求体不能为空");
         }
